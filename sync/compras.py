@@ -169,22 +169,27 @@ def main():
     # ------------------------------------------------------------ último precio de factura de proveedor por producto
     print("Último precio de factura de cada producto…")
     ULT = {}   # product_id -> (precio unitario neto en la moneda de la factura, moneda, mes)
+    # compras por proveedor: solo líneas de mercadería (sin servicios como flete), sin IVA, en la moneda de la factura.
+    # Los gastos se agregan después con el % de cada proveedor, porque no todos se registran en Odoo.
+    CM = collections.defaultdict(lambda: collections.defaultdict(lambda: [0.0] * MESES))
     try:
         hace = (dt.date.today() - dt.timedelta(days=365 * 6)).isoformat()
-        for l in o.search_read_all("account.move.line", [["move_id.move_type", "=", "in_invoice"], ["parent_state", "=", "posted"], ["product_id", "!=", False],
-                                                         ["display_type", "=", "product"], ["date", ">=", hace], ["quantity", ">", 0]],
-                                   ["product_id", "price_unit", "discount", "currency_id", "date"], order="date desc, id desc"):
-            pid = l["product_id"][0]
-            if pid in ULT or not float(l.get("price_unit") or 0):
+        for l in o.search_read_all("account.move.line", [["move_id.move_type", "in", ["in_invoice", "in_refund"]], ["parent_state", "=", "posted"], ["product_id", "!=", False],
+                                                         ["product_id.type", "!=", "service"], ["display_type", "=", "product"], ["date", ">=", hace]],
+                                   ["product_id", "partner_id", "price_unit", "price_subtotal", "discount", "currency_id", "date", "move_type", "quantity"], order="date desc, id desc"):
+            pid, mo = l["product_id"][0], mon_idx((l.get("currency_id") or [0])[0])
+            m = mi.get((l.get("date") or "")[:7])
+            if m is not None and l.get("partner_id"):
+                CM[l["partner_id"][0]][mo][m] += (-1 if l.get("move_type") == "in_refund" else 1) * float(l.get("price_subtotal") or 0)
+            if l.get("move_type") != "in_invoice" or pid in ULT or not float(l.get("price_unit") or 0) or float(l.get("quantity") or 0) <= 0:
                 continue
-            ULT[pid] = (float(l["price_unit"]) * (1 - float(l.get("discount") or 0) / 100), mon_idx((l.get("currency_id") or [0])[0]), (l.get("date") or "")[:7])
+            ULT[pid] = (float(l["price_unit"]) * (1 - float(l.get("discount") or 0) / 100), mo, (l.get("date") or "")[:7])
     except SystemExit as e:
         print("  Aviso: no se pudieron leer las líneas de factura:", str(e)[:200])
 
     # ------------------------------------------------------------ compras por proveedor y mes
     print("Compras por proveedor (facturas de proveedor)…")
-    CO = collections.defaultdict(lambda: [0.0] * MESES)    # partner_id -> quetzales, facturas menos notas de crédito
-    CM = collections.defaultdict(lambda: collections.defaultdict(lambda: [0.0] * MESES))   # partner -> moneda -> monto en esa moneda
+    CO = collections.defaultdict(lambda: [0.0] * MESES)    # partner_id -> quetzales (total de factura, referencia)
     try:
         for f in o.search_read_all("account.move", [["move_type", "in", ["in_invoice", "in_refund"]], ["state", "=", "posted"], ["invoice_date", ">=", desde[:10]]],
                                    ["partner_id", "invoice_date", "amount_total_signed", "amount_total", "currency_id", "move_type"]):
@@ -193,8 +198,6 @@ def main():
                 continue
             # amount_total_signed va en quetzales: negativo en facturas y positivo en notas de crédito
             CO[f["partner_id"][0]][m] += -float(f.get("amount_total_signed") or 0)
-            signo = -1 if f.get("move_type") == "in_refund" else 1
-            CM[f["partner_id"][0]][mon_idx((f.get("currency_id") or [0])[0])][m] += signo * float(f.get("amount_total") or 0)
     except SystemExit as e:
         print("  Aviso: no se pudieron leer las facturas de proveedor:", str(e)[:200])
 
