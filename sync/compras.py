@@ -190,14 +190,16 @@ def main():
     # ------------------------------------------------------------ compras por proveedor y mes
     print("Compras por proveedor (facturas de proveedor)…")
     CO = collections.defaultdict(lambda: [0.0] * MESES)    # partner_id -> quetzales (total de factura, referencia)
+    CMI = collections.defaultdict(lambda: collections.defaultdict(lambda: [0.0] * MESES))   # total sin IVA de la factura, en su moneda
     try:
         for f in o.search_read_all("account.move", [["move_type", "in", ["in_invoice", "in_refund"]], ["state", "=", "posted"], ["invoice_date", ">=", desde[:10]]],
-                                   ["partner_id", "invoice_date", "amount_total_signed", "amount_total", "currency_id", "move_type"]):
+                                   ["partner_id", "invoice_date", "amount_total_signed", "amount_untaxed", "currency_id", "move_type"]):
             m = mi.get((f.get("invoice_date") or "")[:7])
             if m is None or not f.get("partner_id"):
                 continue
             # amount_total_signed va en quetzales: negativo en facturas y positivo en notas de crédito
             CO[f["partner_id"][0]][m] += -float(f.get("amount_total_signed") or 0)
+            CMI[f["partner_id"][0]][mon_idx((f.get("currency_id") or [0])[0])][m] += (-1 if f.get("move_type") == "in_refund" else 1) * float(f.get("amount_untaxed") or 0)
     except SystemExit as e:
         print("  Aviso: no se pudieron leer las facturas de proveedor:", str(e)[:200])
 
@@ -306,6 +308,13 @@ def main():
                 VTF.append([fila, ti, round(q, 1)])
     for partner_id, serie in CO.items():
         PROV[prov_idx(partner_id, pais.get(partner_id, ("", ""))[1])]["co"] = [round(x) for x in serie]
+    # líneas de mercadería si cubren al menos 80 % de lo facturado ese mes; si no (facturas sin detalle), el total sin IVA de la factura
+    for partner_id, por_mon in CMI.items():
+        for mo, serie in por_mon.items():
+            lin = CM[partner_id][mo]
+            for k in range(MESES):
+                if serie[k] and abs(lin[k]) < 0.8 * abs(serie[k]):
+                    lin[k] = serie[k]
     for partner_id, por_mon in CM.items():
         PROV[prov_idx(partner_id, pais.get(partner_id, ("", ""))[1])]["cm"] = {str(mo): [round(x, 2) for x in serie] for mo, serie in por_mon.items()}
 
