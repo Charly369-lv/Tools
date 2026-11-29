@@ -138,8 +138,17 @@ def main():
 
     # ------------------------------------------------------------ monedas (tasa = unidades por 1 quetzal)
     tasas = {}
-    for c in o.search_read_all("res.currency", [["active", "=", True]], ["name", "rate"]):
+    for c in o.search_read_all("res.currency", [["active", "in", [True, False]]], ["name", "rate"]):
         tasas[c["id"]] = (c["name"], float(c.get("rate") or 1) or 1)
+    MON, MI = [], {}   # monedas usadas: nombre y quetzales por unidad según Odoo
+
+    def mon_idx(cid):
+        n, r = tasas.get(cid, ("GTQ", 1))
+        if n not in MI:
+            MI[n] = len(MON)
+            MON.append({"n": n, "q": round(1 / (r or 1), 6)})
+        return MI[n]
+    mon_idx(next((cid for cid, (n, r) in tasas.items() if n == "GTQ"), 0))
     usd = next((r for n, r in tasas.values() if n == "USD"), None)
     a_q = lambda cid, monto: monto / (tasas.get(cid, ("", 1))[1] or 1)
 
@@ -155,20 +164,37 @@ def main():
     prov_t = {}
     for s in o.search_read_all("product.supplierinfo", [], ["partner_id", "product_tmpl_id", "price", "currency_id", "sequence"], order="sequence, id"):
         if s.get("product_tmpl_id") and s.get("partner_id") and s["product_tmpl_id"][0] not in prov_t:
-            precio = a_q((s.get("currency_id") or [0])[0], float(s.get("price") or 0))
-            prov_t[s["product_tmpl_id"][0]] = (s["partner_id"][0], as_text(s["partner_id"]), precio)
+            prov_t[s["product_tmpl_id"][0]] = (s["partner_id"][0], as_text(s["partner_id"]), float(s.get("price") or 0), mon_idx((s.get("currency_id") or [0])[0]))
+
+    # ------------------------------------------------------------ último precio de factura de proveedor por producto
+    print("Último precio de factura de cada producto…")
+    ULT = {}   # product_id -> (precio unitario neto en la moneda de la factura, moneda, mes)
+    try:
+        hace = (dt.date.today() - dt.timedelta(days=365 * 6)).isoformat()
+        for l in o.search_read_all("account.move.line", [["move_id.move_type", "=", "in_invoice"], ["parent_state", "=", "posted"], ["product_id", "!=", False],
+                                                         ["display_type", "=", "product"], ["date", ">=", hace], ["quantity", ">", 0]],
+                                   ["product_id", "price_unit", "discount", "currency_id", "date"], order="date desc, id desc"):
+            pid = l["product_id"][0]
+            if pid in ULT or not float(l.get("price_unit") or 0):
+                continue
+            ULT[pid] = (float(l["price_unit"]) * (1 - float(l.get("discount") or 0) / 100), mon_idx((l.get("currency_id") or [0])[0]), (l.get("date") or "")[:7])
+    except SystemExit as e:
+        print("  Aviso: no se pudieron leer las líneas de factura:", str(e)[:200])
 
     # ------------------------------------------------------------ compras por proveedor y mes
     print("Compras por proveedor (facturas de proveedor)…")
     CO = collections.defaultdict(lambda: [0.0] * MESES)    # partner_id -> quetzales, facturas menos notas de crédito
+    CM = collections.defaultdict(lambda: collections.defaultdict(lambda: [0.0] * MESES))   # partner -> moneda -> monto en esa moneda
     try:
         for f in o.search_read_all("account.move", [["move_type", "in", ["in_invoice", "in_refund"]], ["state", "=", "posted"], ["invoice_date", ">=", desde[:10]]],
-                                   ["partner_id", "invoice_date", "amount_total_signed", "move_type"]):
+                                   ["partner_id", "invoice_date", "amount_total_signed", "amount_total", "currency_id", "move_type"]):
             m = mi.get((f.get("invoice_date") or "")[:7])
             if m is None or not f.get("partner_id"):
                 continue
             # amount_total_signed va en quetzales: negativo en facturas y positivo en notas de crédito
             CO[f["partner_id"][0]][m] += -float(f.get("amount_total_signed") or 0)
+            signo = -1 if f.get("move_type") == "in_refund" else 1
+            CM[f["partner_id"][0]][mon_idx((f.get("currency_id") or [0])[0])][m] += signo * float(f.get("amount_total") or 0)
     except SystemExit as e:
         print("  Aviso: no se pudieron leer las facturas de proveedor:", str(e)[:200])
 
@@ -264,9 +290,11 @@ def main():
         ultimo = max((i for i in range(MESES) if vu[i] > 0), default=-1)
         filas.append([
             pid, p.get("barcode") or p.get("default_code") or "", clean(p.get("name") or ""), pv, cat_idx(as_text(p.get("categ_id"))),
-            round(float(p.get("list_price") or 0), 2), round(float(p.get("standard_price") or 0), 2), round(sup[2], 2) if sup else 0,
+            round(float(p.get("list_price") or 0), 2), round(float(p.get("standard_price") or 0), 2), round(sup[2], 4) if sup else 0,
             round(EX.get(pid, 0), 2), [round(x, 1) for x in vu], [round(x) for x in vq], (p.get("create_date") or "")[:7], ultimo,
             round(CAMINO.get(pid, 0), 2),
+            round(ULT[pid][0], 4) if pid in ULT else 0, ULT[pid][1] if pid in ULT else 0, ULT[pid][2] if pid in ULT else "",
+            sup[3] if sup else 0,
         ])
         fila = len(filas) - 1
         for ti, t in enumerate(tiendas):
@@ -275,14 +303,16 @@ def main():
                 VTF.append([fila, ti, round(q, 1)])
     for partner_id, serie in CO.items():
         PROV[prov_idx(partner_id, pais.get(partner_id, ("", ""))[1])]["co"] = [round(x) for x in serie]
+    for partner_id, por_mon in CM.items():
+        PROV[prov_idx(partner_id, pais.get(partner_id, ("", ""))[1])]["cm"] = {str(mo): [round(x, 2) for x in serie] for mo, serie in por_mon.items()}
 
     oc = [[prov_idx(pp, pais.get(pp, ("", ""))[1]), f, round(m)] for pp, f, m in OC if m > 0]
     cxp = [[prov_idx(pp, pais.get(pp, ("", ""))[1]), f, round(m)] for pp, f, m in CXP if m > 0]
     datos = {
         "generado": dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
         "meses": meses, "tc": round(1 / usd, 4) if usd else 7.7,
-        "cols": ["id", "codigo", "nombre", "prov", "cat", "pvp", "costo_odoo", "precio_prov", "existencia", "venta_uni", "venta_q", "alta", "ult_mes", "en_camino"],
-        "prov": PROV, "cats": CATS, "prod": filas,
+        "cols": ["id", "codigo", "nombre", "prov", "cat", "pvp", "costo_odoo", "precio_prov", "existencia", "venta_uni", "venta_q", "alta", "ult_mes", "en_camino", "precio_factura", "moneda_factura", "mes_factura", "moneda_prov"],
+        "prov": PROV, "cats": CATS, "prod": filas, "mon": MON, "v": 3,
     }
     zip_ = lambda d: gzip.compress(json.dumps(d, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
     plano = zip_(datos)   # compradores: proveedores, productos y pedido sugerido

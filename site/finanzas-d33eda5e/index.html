@@ -164,7 +164,7 @@ async function bajar(url) { const r = await fetch(url + "?t=" + Date.now(), { ca
 let D = null, ROL = null, CLAVE = null, DEMO = false;
 let V = { tab: "resumen", area: "todo", periodo: "12m", vistaProv: "rent", moneda: "USD", prov: null, filtro: "", color: "", orden: ["inv", -1] };
 const AJ_DEF = {
-  ver: 2, tc: null, modoCosto: "pvp", factPvp: 40, factProv: {}, consig: {}, pctOtro: 25,
+  ver: 3, tc: null, modoCosto: "factura", tcCost: { USD: 7.8 }, meta: 61, factPvp: 40, factProv: {}, consig: {}, pctOtro: 25,
   pctPais: { "Guatemala": 0, "México": 20, "Mexico": 20, "España": 25, "Spain": 25, "Argentina": 35, "Estados Unidos": 20, "United States": 20, "Colombia": 30, "China": 35, "India": 35 },
   pctProv: {}, estrategico: {}, entrega: {}, minimo: {},
   umb: { vG: 2, vA: 0.75, aG: 1.2, aA: 1.25, nG: 0.75, nA: 2, muerto: 30 },
@@ -216,12 +216,28 @@ function pctDe(pi) {
   return (ps != null ? Number(ps) : Number(AJ.pctOtro)) / 100;
 }
 function factDe(pi) { const n = D.prov[pi].n; return (AJ.factProv[n] != null && AJ.factProv[n] !== "" ? Number(AJ.factProv[n]) : Number(AJ.factPvp) || 40) / 100; }
-const esConsig = pi => !!AJ.consig[D.prov[pi].n];
+const esConsig = pi => { const p = D.prov[pi], v = AJ.consig[p.n]; return v === true || (v !== false && p.pais === "Guatemala"); };
+// quetzales por unidad de moneda para costear: el que fija la gerencia (USD 7.8) o, si no, el de Odoo
+function tcCosto(mi) {
+  const m = (D.mon || [])[mi]; if (!m || m.n === "GTQ") return 1;
+  return AJ.tcCost[m.n] != null && AJ.tcCost[m.n] !== "" ? Number(AJ.tcCost[m.n]) : m.q;
+}
+// de dónde sale el costo: f = última factura, p = precio del proveedor en el producto, e = estimado con la meta de margen
+function fuente(r) { return r[14] > 0 ? "f" : (D.v >= 3 && r[7] > 0) ? "p" : "e"; }
 function costoUnit(r, pi) {
+  if (AJ.modoCosto === "factura") {
+    const g = 1 + pctDe(pi);
+    if (r[14] > 0) return r[14] * tcCosto(r[15]) * g;
+    if (D.v >= 3 && r[7] > 0) return r[7] * tcCosto(r[17]) * g;
+    return (r[5] || 0) * (1 - Number(AJ.meta) / 100);
+  }
   if (AJ.modoCosto === "pvp") return (r[5] || 0) * factDe(pi);
-  if (AJ.modoCosto === "odoo") return r[6] || 0;
-  const base = r[7] > 0 ? r[7] : r[6];
-  return base * (1 + pctDe(pi));
+  return r[6] || 0;
+}
+function comprasDe(pi, idx) {
+  const p = D.prov[pi], g = 1 + pctDe(pi);
+  if (p.cm) return sum(Object.entries(p.cm).map(([mi, s]) => idx.reduce((a, k) => a + (s[k] || 0), 0) * tcCosto(+mi))) * g;
+  return idx.reduce((s, k) => s + ((p.co || [])[k] || 0), 0) * g;
 }
 function semaforo(g, a, m, inv, v12) {
   const U = AJ.umb;
@@ -247,7 +263,7 @@ function periodo() {
 }
 function calcular() {
   const n = D.meses.length, i12 = n - 12, PER = periodo(), enP = new Set(PER.idx), enPrev = new Set(PER.prev);
-  const P = D.prov.map((p, i) => ({ i, n: p.n, pais: p.pais, v12: 0, v12p: 0, u12: 0, cv12: 0, inv: 0, invN: 0, ex: 0, invpvp: 0, muerto: 0, unidades: 0, prods: 0, consig: esConsig(i),
+  const P = D.prov.map((p, i) => ({ i, n: p.n, pais: p.pais, v12: 0, v12p: 0, u12: 0, cv12: 0, inv: 0, invN: 0, ex: 0, invpvp: 0, muerto: 0, unidades: 0, prods: 0, consig: esConsig(i), vEst: 0, nEst: 0, nProd: 0,
     vm: new Array(n).fill(0), cvm: new Array(n).fill(0), co: p.co || new Array(n).fill(0), cats: {} }));
   const T = { v12: 0, cv12: 0, inv: 0, muerto: 0, v12p: 0 };
   for (const r of D.prod) {
@@ -261,6 +277,7 @@ function calcular() {
     }
     const ex = Math.max(0, r[8]), invN = ex * cu, inv = p.consig ? 0 : invN;
     const muerto = ex > 0 && uU <= 0 && (r[11] || "0") <= D.meses[i12] ? inv : 0;
+    if (u12 > 0 || ex > 0) { p.nProd++; if (AJ.modoCosto === "factura" && fuente(r) === "e") { p.nEst++; p.vEst += q12; } }
     p.v12 += q12; p.v12p += q12p; p.u12 += u12; p.cv12 += u12 * cu; p.inv += inv; p.invN += invN; p.ex += ex; p.invpvp += ex * (r[5] || 0); p.muerto += muerto; p.prods++;
     p.cats[r[4]] = (p.cats[r[4]] || 0) + q12 + inv;
     T.v12 += q12; T.v12p += q12p; T.cv12 += u12 * cu; T.inv += inv; T.muerto += muerto;
@@ -274,7 +291,9 @@ function calcular() {
     p.a = p.cv12 > 0 ? p.invN / (p.cv12 * PER.anual) : (p.invN > 0 ? Infinity : 0);
     p.aU = p.u12 > 0 ? p.ex / (p.u12 * PER.anual) : (p.ex > 0 ? Infinity : 0);
     p.m = p.inv > 0 ? p.muerto / p.inv : 0;
-    p.c12 = PER.idx.reduce((s, k) => s + (p.co[k] || 0), 0) * (1 + pctDe(p.i));
+    p.c12 = comprasDe(p.i, PER.idx);
+    p.meta = Number(AJ.meta) / 100;
+    p.deja = p.v12 > 0 ? Math.max(0, p.v12 * p.meta - p.mg) : 0;
     p.gan = p.v12 - p.c12;
     p.crec = p.v12p > 0 ? p.v12 / p.v12p - 1 : NaN;
     p.s = p.consig ? (p.v12 <= 0 && p.invN <= 0 ? null : p.a > AJ.umb.nA ? "n" : "v") : semaforo(p.g, p.a, p.m, p.inv, p.v12);
@@ -294,6 +313,8 @@ function razones(p) {
     out.push(`<b>GMROI ${veces(p.g)}:</b> cada ${V.moneda === "USD" ? "$" : "Q"}1 invertido en su inventario deja ${V.moneda === "USD" ? "$" : "Q"}${num(p.g, 2)} de margen al año ${p.g < U.nG ? "(menos de lo invertido)" : p.g >= U.vG ? "(muy bueno)" : ""}.`);
     out.push(`<b>${anios(p.a)} de inventario:</b> es lo que tardaría en venderse lo que ya hay, al ritmo actual${p.a > U.nA ? ". Es demasiado" : ""}.`);
   }
+  if (!p.consig && p.v12 > 0 && isFinite(p.mgp)) out.push(`<b>Margen real ${pct(p.mgp)}</b> contra la meta de ${num(AJ.meta)} %${p.deja > 0 ? `: se dejaron de ganar ${dinero(p.deja)} en ${CALC.PER.nombre}` : ""}.`);
+  if (p.nEst && p.nProd) out.push(`<span class="small">${num(p.nEst)} de ${num(p.nProd)} productos no tienen factura ni precio de proveedor en Odoo; su costo se estimó con la meta de margen.</span>`);
   if (p.m > 0.05) out.push(`<b>${pct(p.m)} del inventario está muerto</b> (sin una sola venta en 12 meses): ${dinero(p.muerto)} que se pueden liquidar.`);
   if (!p.consig && p.c12 > p.cv12 * 1.15 && p.cv12 > 0) out.push(`En ${CALC.PER.nombre} se le compró ${dinero(p.c12)} pero solo se vendió ${dinero(p.cv12)} a costo: <b>el inventario sigue creciendo</b>.`);
   return out;
@@ -307,7 +328,7 @@ function cab() {
     .concat(ROL === "fin" ? [["tiendas", "Tiendas"], ["flujo", "Flujo de caja"]] : []).concat([["ajustes", "Ajustes"]]);
   return `<section class="stack">
     <div class="row between"><div><h1>Compras y rentabilidad</h1>
-      <p class="muted" style="margin:4px 0 0">${DEMO ? "<b>Datos de ejemplo</b> (inventados para ver cómo funciona)" : "Datos de Odoo del " + esc(D.generado)}. Ventas y compras de ${esc(periodo().nombre)}; costo ${AJ.modoCosto === "odoo" ? "de Odoo" : AJ.modoCosto === "pvp" ? "como % del PVP" : "de compra más el % de importación"}. GMROI y años, llevados a un año.</p></div>
+      <p class="muted" style="margin:4px 0 0">${DEMO ? "<b>Datos de ejemplo</b> (inventados para ver cómo funciona)" : "Datos de Odoo del " + esc(D.generado)}. Ventas y compras de ${esc(periodo().nombre)}; costo ${AJ.modoCosto === "odoo" ? "de Odoo" : AJ.modoCosto === "pvp" ? "como % del PVP" : "de la última factura con gastos"}. GMROI y años, llevados a un año.</p></div>
       <div class="row">
         <label class="f">Período<select id="selPer">${periodos().map(o => `<option value="${o[0]}"${V.periodo === o[0] ? " selected" : ""}>${esc(o[1])}</option>`).join("")}</select></label>
         <label class="f">Área<select id="selArea">${opts.map(o => `<option value="${o[0]}"${V.area === o[0] ? " selected" : ""}>${esc(o[1])}</option>`).join("")}</select></label>
@@ -432,12 +453,14 @@ const COLS_REP = [
   ["c12", "Compras con gastos (Q)", p => p.c12, 1, p => qz(p.c12)],
   ["v12", "Ventas con IVA (Q)", p => p.v12, 1, p => qz(p.v12)],
   ["gan", "Ganancia / pérdida (Q)", p => p.gan, 1, p => `<span class="${p.gan < 0 ? "down" : ""}">${qz(p.gan)}</span>`],
+  ["mr", "Margen real", p => isFinite(p.mgp) ? p.mgp : -9, 1, p => `<span class="${p.mgp < p.meta ? "down" : ""}">${pct(p.mgp)}</span>`],
+  ["dj", "Dejado de ganar vs. meta (Q)", p => p.deja, 1, p => p.deja ? qz(p.deja) : "—"],
   ["um", "Venta unid. prom. mes", p => p.u12 / CALC.PER.nm, 1, p => num(p.u12 / CALC.PER.nm)],
   ["u", "Unidades al año", p => p.u12 * CALC.PER.anual, 1, p => num(p.u12 * CALC.PER.anual)],
   ["ex", "Existencias", p => p.ex, 1, p => num(p.ex)],
   ["aU", "Años de inventario", p => isFinite(p.aU) ? p.aU : 99, 1, p => isFinite(p.aU) ? num(p.aU, 2) : "sin venta"],
-  ["ci", "Costo inventario (Q)", p => p.invpvp * factDe(p.i), 1, p => qz(p.invpvp * factDe(p.i))],
-  ["fc", "% costo s/ PVP", p => factDe(p.i), 1, p => num(factDe(p.i) * 100) + " %"],
+  ["ci", "Costo inventario (Q)", p => p.invN, 1, p => qz(p.invN)],
+  ["fc", "% costo s/ PVP", p => p.invpvp ? p.invN / p.invpvp : 0, 1, p => p.invpvp ? num(p.invN / p.invpvp * 100) + " %" : "—"],
   ["ip", "Inventario a PVP (Q)", p => p.invpvp, 1, p => qz(p.invpvp)],
 ];
 const qz = q => (q < 0 ? "−" : "") + Math.round(Math.abs(q)).toLocaleString("es-GT");
@@ -456,7 +479,7 @@ function vProveedores() {
         <input id="fBus" type="search" placeholder="Buscar proveedor…" value="${esc(V.filtro)}" style="width:220px">
         <select id="fCol"><option value="">Todos los colores</option>${["v", "a", "n", "r"].map(k => `<option value="${k}"${V.color === k ? " selected" : ""}>${NOMBRE[k]}</option>`).join("")}<option value="e"${V.color === "e" ? " selected" : ""}>Estratégicos</option><option value="c"${V.color === "c" ? " selected" : ""}>Consignación</option></select></div>
       <button type="button" class="ghost" id="bXls">Descargar Excel</button></div>
-    ${V.vistaProv === "rep" ? `<p class="small" style="margin:0">Igual que tu hoja de política de compras: compras de ${esc(CALC.PER.nombre)} (facturas de proveedor menos notas de crédito) con su % de gastos, contra ventas con IVA. Siempre en quetzales. El costo del inventario es el inventario a PVP por el % de costo de cada proveedor.</p>` : ""}
+    ${V.vistaProv === "rep" ? `<p class="small" style="margin:0">Igual que tu hoja de política de compras: compras de ${esc(CALC.PER.nombre)} (facturas de proveedor menos notas de crédito) con su % de gastos, contra ventas con IVA. Siempre en quetzales. Compras y costos con el tipo de cambio de costeo de cada moneda (Ajustes). Margen real = 1 − costo ÷ precio de venta, contra la meta de ${num(AJ.meta)} %.</p>` : ""}
     <p class="small" style="margin:0" id="cuenta"></p>
     <div class="tbl"><table><thead><tr>${C.map(c => `<th class="ord${c[3] ? " n" : ""}" data-c="${c[0]}"${V.orden[0] === c[0] ? ` data-dir="${V.orden[1] > 0 ? "▲" : "▼"}"` : ""}>${c[1]}</th>`).join("")}</tr></thead><tbody id="tb"></tbody><tfoot id="tf"></tfoot></table></div>
   </section>`;
@@ -465,7 +488,7 @@ function vProveedores() {
     $("cuenta").textContent = `${l.length} proveedores, con ${dinero(sum(l.map(p => p.inv)))} de inventario propio y ${dinero(sum(l.map(p => p.v12)))} de venta`;
     $("tb").innerHTML = l.slice(0, 800).map(p => `<tr class="clic" tabindex="0" data-p="${p.i}">${C.map(c => `<td${c[3] ? ' class="n"' : ""}>${c[4](p)}</td>`).join("")}</tr>`).join("");
     if (V.vistaProv === "rep") { const s = k => sum(l.map(p => k(p)));
-      $("tf").innerHTML = `<tr><td colspan="3"><b>Total</b></td><td class="n"><b>${qz(s(p => p.c12))}</b></td><td class="n"><b>${qz(s(p => p.v12))}</b></td><td class="n"><b>${qz(s(p => p.gan))}</b></td><td></td><td class="n"><b>${num(s(p => p.u12 * CALC.PER.anual))}</b></td><td class="n"><b>${num(s(p => p.ex))}</b></td><td></td><td class="n"><b>${qz(s(p => p.invpvp * factDe(p.i)))}</b></td><td></td><td class="n"><b>${qz(s(p => p.invpvp))}</b></td></tr>`; } else $("tf").innerHTML = "";
+      $("tf").innerHTML = `<tr><td colspan="3"><b>Total</b></td><td class="n"><b>${qz(s(p => p.c12))}</b></td><td class="n"><b>${qz(s(p => p.v12))}</b></td><td class="n"><b>${qz(s(p => p.gan))}</b></td><td></td><td class="n"><b>${qz(s(p => p.deja))}</b></td><td></td><td class="n"><b>${num(s(p => p.u12 * CALC.PER.anual))}</b></td><td class="n"><b>${num(s(p => p.ex))}</b></td><td></td><td class="n"><b>${qz(s(p => p.invN))}</b></td><td></td><td class="n"><b>${qz(s(p => p.invpvp))}</b></td></tr>`; } else $("tf").innerHTML = "";
     $("tb").querySelectorAll("tr").forEach(tr => { tr.onclick = () => abrirFicha(+tr.dataset.p); tr.onkeydown = e => { if (e.key === "Enter") abrirFicha(+tr.dataset.p); }; });
   };
   llenar();
@@ -501,7 +524,7 @@ function vFicha() {
   v.innerHTML = `<section class="card">
     <div class="row between"><label class="f" style="min-width:min(420px,100%)">Proveedor<select id="selProv">${opts.map(o => `<option value="${o.i}"${o.i === p.i ? " selected" : ""}>${esc(o.n)}</option>`).join("")}</select></label>
       <button type="button" class="ghost" id="bXlsF">Descargar ficha en Excel</button></div>
-    <div class="row" style="gap:14px"><h1 style="font-size:clamp(22px,4vw,30px)">${esc(p.n)}</h1>${semHtml(p)}<span class="muted">${esc(p.pais ? p.pais + ", " : "")}${p.prods} productos, costo ${num(factDe(p.i) * 100)} % del PVP, gastos ${num(pctDe(p.i) * 100)} %</span></div>
+    <div class="row" style="gap:14px"><h1 style="font-size:clamp(22px,4vw,30px)">${esc(p.n)}</h1>${semHtml(p)}<span class="muted">${esc(p.pais ? p.pais + ", " : "")}${p.prods} productos, gastos de importación ${num(pctDe(p.i) * 100)} %</span></div>
     ${p.est ? `<p class="notice info" style="margin:0"><b>Proveedor estratégico:</b> ${esc(p.est)}</p>` : ""}
     <div class="porque ${p.s}"><b>Por qué está en «${NOMBRE[p.s]}»</b>${razones(p).map(t => `<span>${t}</span>`).join("")}</div>
     <div class="kpis">
@@ -526,8 +549,8 @@ function vFicha() {
   </div>
   <section class="card"><h2>Ajustes de este proveedor</h2>
     ${puedeEditar ? `<div class="row" style="align-items:end">
-      <label class="f">Costo como % del PVP<input class="num" id="fFac" type="number" min="1" max="100" step="1" placeholder="${num(factDe(p.i) * 100)}" value="${AJ.factProv[p.n] != null ? esc(AJ.factProv[p.n]) : ""}"></label>
-      <label class="row small" style="align-self:center"><input type="checkbox" id="fCon"${AJ.consig[p.n] ? " checked" : ""}> Consignación</label>
+      <label class="f"${AJ.modoCosto === "pvp" ? "" : " hidden"}>Costo como % del PVP<input class="num" id="fFac" type="number" min="1" max="100" step="1" placeholder="${num(factDe(p.i) * 100)}" value="${AJ.factProv[p.n] != null ? esc(AJ.factProv[p.n]) : ""}"></label>
+      <label class="row small" style="align-self:center"><input type="checkbox" id="fCon"${esConsig(p.i) ? " checked" : ""}> Consignación</label>
       <label class="f">% de gastos de importación<input class="num" id="fPct" type="number" min="0" max="200" step="1" placeholder="${num(pctDe(p.i) * 100)}" value="${AJ.pctProv[p.n] != null ? esc(AJ.pctProv[p.n]) : ""}"></label>
       <label class="f">Tiempo de entrega (días)<input class="num" id="fEnt" type="number" min="0" value="${esc(AJ.entrega[p.n] || "")}"></label>
       <label class="f">Pedido mínimo (USD)<input class="num" id="fMin" type="number" min="0" value="${esc(AJ.minimo[p.n] || "")}"></label>
@@ -542,7 +565,7 @@ function vFicha() {
     const put = (obj, val) => { if (val === "" || val == null) delete obj[p.n]; else obj[p.n] = val; };
     put(AJ.pctProv, $("fPct").value === "" ? "" : Number($("fPct").value));
     put(AJ.factProv, $("fFac").value === "" ? "" : Number($("fFac").value));
-    put(AJ.consig, $("fCon").checked ? true : "");
+    AJ.consig[p.n] = $("fCon").checked;
     put(AJ.entrega, $("fEnt").value === "" ? "" : Number($("fEnt").value));
     put(AJ.minimo, $("fMin").value === "" ? "" : Number($("fMin").value));
     put(AJ.estrategico, $("fEst").value.trim());
@@ -577,9 +600,14 @@ function vAjustes() {
     <label class="f">Tipo de cambio (quetzales por 1 USD)<input class="num" id="aTc" type="number" step="0.01" value="${esc(AJ.tc || "")}" placeholder="${num(D.tc, 2)}"${dis}></label>
     <p class="small" style="margin:0">Vacío = el de Odoo (${num(D.tc, 4)}).</p>
     <div class="f" style="font-size:13px;font-weight:700;color:var(--muted)">Cómo se calcula el costo de cada producto</div>
+    <label class="row"><input type="radio" name="aModo" value="factura"${AJ.modoCosto === "factura" ? " checked" : ""}${dis}> <span><b>Última factura del proveedor</b><br><span class="small">Precio de la factura × (1 + % de gastos) × tipo de cambio de costeo. Sin factura: el precio del proveedor en el producto; sin ninguno: PVP × (1 − meta de margen).</span></span></label>
     <label class="row"><input type="radio" name="aModo" value="pvp"${AJ.modoCosto === "pvp" ? " checked" : ""}${dis}> <span><b>Porcentaje del PVP</b> <input class="num" id="aFac" type="number" min="1" max="100" value="${AJ.factPvp}"${dis}> %<br><span class="small">Como en la política de compras: el costo de cada producto es su PVP por este %. Se cambia por proveedor en su ficha.</span></span></label>
-    <label class="row"><input type="radio" name="aModo" value="compra"${AJ.modoCosto === "compra" ? " checked" : ""}${dis}> <span><b>Precio del proveedor + % de importación</b><br><span class="small">Mientras los costos de Odoo no estén completos. Si un producto no tiene precio de proveedor, se usa el costo de Odoo + %.</span></span></label>
     <label class="row"><input type="radio" name="aModo" value="odoo"${AJ.modoCosto === "odoo" ? " checked" : ""}${dis}> <span><b>Costo de Odoo tal cual</b><br><span class="small">Cuando Odoo ya tenga el costo bruto puesto en CEDIS al 100 %.</span></span></label>
+  </section>
+  <section class="card"><h2>Tipo de cambio de costeo y meta de margen</h2>
+    <p class="small" style="margin:0">Quetzales por cada unidad de moneda al costear facturas y compras. Vacío = el de Odoo.</p>
+    <div class="row">${(D.mon || []).filter(m => m.n !== "GTQ").map(m => `<label class="f">${esc(m.n)}<input class="num" data-tcm="${esc(m.n)}" type="number" step="0.01" min="0" value="${AJ.tcCost[m.n] != null ? AJ.tcCost[m.n] : ""}" placeholder="${num(m.q, 4)}"${dis}></label>`).join("") || '<span class="small">Las monedas aparecen después de la próxima sincronización.</span>'}</div>
+    <label class="f">Meta de margen sobre el PVP (%)<input class="num" id="aMeta" type="number" min="1" max="95" value="${AJ.meta}"${dis}></label>
   </section>
   <section class="card"><h2>Reglas del semáforo</h2>
     <table><thead><tr><th></th><th class="n">GMROI</th><th class="n">Años de inventario</th></tr></thead><tbody>
@@ -604,7 +632,7 @@ function vAjustes() {
   </section>
   <section class="card"><h2>Proveedores con ajustes propios</h2>
     <div class="tbl" style="max-height:340px"><table><thead><tr><th>Proveedor</th><th class="n">Costo s/ PVP</th><th>Consignación</th><th class="n">% gastos</th><th class="n">Entrega (días)</th><th class="n">Pedido mínimo</th><th>Estratégico</th></tr></thead><tbody>
-    ${[...new Set([...Object.keys(AJ.pctProv), ...Object.keys(AJ.estrategico), ...Object.keys(AJ.entrega), ...Object.keys(AJ.minimo), ...Object.keys(AJ.factProv), ...Object.keys(AJ.consig)])].sort().map(n => `<tr><td><b>${esc(n)}</b></td><td class="n">${AJ.factProv[n] != null ? num(AJ.factProv[n]) + " %" : "—"}</td><td>${AJ.consig[n] ? "Sí" : ""}</td><td class="n">${AJ.pctProv[n] != null ? num(AJ.pctProv[n]) + " %" : "—"}</td><td class="n">${esc(AJ.entrega[n] || "—")}</td><td class="n">${AJ.minimo[n] ? "$" + num(AJ.minimo[n]) : "—"}</td><td class="small">${esc(AJ.estrategico[n] || "")}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">Ninguno todavía. Se agregan desde la ficha de cada proveedor.</td></tr>`}
+    ${[...new Set([...Object.keys(AJ.pctProv), ...Object.keys(AJ.estrategico), ...Object.keys(AJ.entrega), ...Object.keys(AJ.minimo), ...Object.keys(AJ.factProv), ...Object.keys(AJ.consig)])].sort().map(n => `<tr><td><b>${esc(n)}</b></td><td class="n">${AJ.factProv[n] != null ? num(AJ.factProv[n]) + " %" : "—"}</td><td>${AJ.consig[n] === true ? "Sí" : AJ.consig[n] === false ? "No" : ""}</td><td class="n">${AJ.pctProv[n] != null ? num(AJ.pctProv[n]) + " %" : "—"}</td><td class="n">${esc(AJ.entrega[n] || "—")}</td><td class="n">${AJ.minimo[n] ? "$" + num(AJ.minimo[n]) : "—"}</td><td class="small">${esc(AJ.estrategico[n] || "")}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">Ninguno todavía. Se agregan desde la ficha de cada proveedor.</td></tr>`}
     </tbody></table></div>
   </section>
   ${fin ? `<section class="card"><h2>Guardar y compartir</h2>
@@ -614,8 +642,10 @@ function vAjustes() {
   if (!fin) return;
   const leer = () => {
     AJ.tc = $("aTc").value ? Number($("aTc").value) : null;
-    AJ.modoCosto = (v.querySelector("input[name=aModo]:checked") || {}).value || "pvp";
+    AJ.modoCosto = (v.querySelector("input[name=aModo]:checked") || {}).value || "factura";
     AJ.factPvp = Number($("aFac").value) || 40;
+    AJ.meta = Number($("aMeta").value) || 61;
+    v.querySelectorAll("[data-tcm]").forEach(i => { if (i.value === "") delete AJ.tcCost[i.dataset.tcm]; else AJ.tcCost[i.dataset.tcm] = Number(i.value); });
     AJ.umb = { vG: +$("uvG").value, vA: +$("uvA").value, aG: +$("uaG").value, aA: +$("uaA").value, nG: +$("unG").value, nA: +$("unA").value, muerto: +$("uM").value };
     v.querySelectorAll("[data-pais]").forEach(i => { if (i.value === "") delete AJ.pctPais[i.dataset.pais]; else AJ.pctPais[i.dataset.pais] = Number(i.value); });
     AJ.pctOtro = Number($("aOtro").value || 0);
@@ -1035,7 +1065,9 @@ async function cargarAjustesCompartidos() {
   try { const s = await bajar("ajustes.enc"); const r = await descifrar(ROL === "fin" ? s.fin : s.com, CLAVE); base = r.aj || {}; basef = r.ajf || {}; } catch (e) {}
   const local = ROL === "fin" ? lsGet("fin-ajustes", null) : null;
   AJ = mezclar(mezclar(AJ_DEF, base), local || {});
-  if (!(local && local.ver) && !(base && base.ver)) { AJ.modoCosto = "pvp"; AJ.umb = Object.assign({}, AJ_DEF.umb); AJ.ver = 2; }
+  const verAnt = Math.max((local && local.ver) || 0, (base && base.ver) || 0);
+  if (verAnt < 2) AJ.umb = Object.assign({}, AJ_DEF.umb);
+  if (verAnt < 3) { AJ.modoCosto = "factura"; AJ.ver = 3; }
   AJF = ROL === "fin" ? mezclar(mezclar(AJF_DEF, basef), lsGet("fin-privado", null) || {}) : JSON.parse(JSON.stringify(AJF_DEF));
 }
 async function entrar(clave, recordar) {
@@ -1075,7 +1107,7 @@ function login(err) {
     e.preventDefault(); $("lBtn").disabled = true; $("lBtn").textContent = "Abriendo…";
     try { await entrar($("lClave").value.trim(), $("lRec").checked); } catch (er) { login(er.message); }
   };
-  $("lDemo").onclick = () => { D = demo(); ROL = "fin"; DEMO = true; CLAVE = "demo-demo-demo"; V.tab = "resumen"; AJ = mezclar(AJ_DEF, lsGet("fin-ajustes-demo", null) || {}); AJF = mezclar(D.ajfDemo, lsGet("fin-privado-demo", null) || {}); mostrarSesion(); pintar(); };
+  $("lDemo").onclick = () => { D = demo(); ROL = "fin"; DEMO = true; CLAVE = "demo-demo-demo"; V.tab = "resumen"; AJ = mezclar(AJ_DEF, lsGet("fin-ajustes-demo", null) || {}); if ((AJ.ver || 0) < 3) { AJ.modoCosto = "factura"; AJ.ver = 3; } AJF = mezclar(D.ajfDemo, lsGet("fin-privado-demo", null) || {}); mostrarSesion(); pintar(); };
 }
 
 // ================================================================ datos de ejemplo (inventados)
@@ -1115,12 +1147,16 @@ function demo() {
       const pc = Math.round(costo / 1.25 * 100) / 100;
       const ult = vu.reduce((m, x, k) => x > 0 ? k : m, -1);
       const cam = !muerto && rnd() < 0.15 ? Math.round(u12 / 12 * (1 + rnd() * 2)) : 0;
-      prod.push([id, String(7500000000000 + id), t[0].split(" ")[0] + " PRODUCTO " + (j + 1), pi, t[2], precio, costo, pc, ex, vu, vq, "2022-01", ult, cam]);
+      const mo = t[1] === "Guatemala" ? 0 : t[1] === "España" ? 2 : 1, tcm = [1, 7.7, 8.4][mo];
+      const pf = rnd() < 0.9 ? Math.round(costo / (1 + ({ "México": 0.2, "España": 0.25, "Argentina": 0.35 }[t[1]] || (t[1] === "Guatemala" ? 0 : 0.25))) / tcm * 100) / 100 : 0;
+      prod.push([id, String(7500000000000 + id), t[0].split(" ")[0] + " PRODUCTO " + (j + 1), pi, t[2], precio, costo, pf ? pf * 1.05 : 0, ex, vu, vq, "2022-01", ult, cam, pf, mo, pf ? "2026-03" : "", mo]);
       if (cam) oc.push([pi, iso(masDias(HOY, 10 + rnd() * 70)), Math.round(cam * pc * 1.1)]);
       for (let k = 0; k < 36; k++) prov[pi].co[k] += vu[k] * pc * (t[6] > 20 ? 1.6 : 1.05) * (0.4 + rnd() * 1.2);
       id++;
     }
     prov[pi].co = prov[pi].co.map(Math.round);
+    const mo = t[1] === "Guatemala" ? 0 : t[1] === "España" ? 2 : 1;
+    prov[pi].cm = { [mo]: prov[pi].co.map(x => Math.round(x / [1, 7.7, 8.4][mo] * 100) / 100) };
   });
   const tiendas = [["PRADE", "Galerías La Pradera", 1.4], ["CONCE", "Pradera Concepción", 1], ["ANTIG", "La Antigua Guatemala", 1.2], ["MIRAF", "Miraflores", 1.3], ["PORTA", "Portales", 0.8], ["INTER", "Interplaza Xela", 0.7],
     ["COBAN", "Plaza Magdalena Cobán", 0.45], ["AMERI", "Parque Las Américas", 0.9], ["ZONA1", "Centro Histórico", 0.6], ["SANC", "SanKris Mall", 0.5], ["VIDER", "Vidēre", 0.55], ["MAJAD", "Majadas ONCE", 0.35]];
@@ -1130,7 +1166,7 @@ function demo() {
   const gastos = {}; tiendas.forEach(t => { gastos[t[0]] = { sueldos: Math.round(32000 * (0.6 + t[2] * 0.5)), renta: Math.round(30000 * (0.5 + t[2] * 0.6)), servicios: Math.round(6000 * (0.6 + t[2] * 0.4)), otros: 4000 }; });
   const ajfDemo = { saldo: 3500000, colchon: 1500000, credito: 30, quitarIva: true, incluirPedido: true, gastos, corp: { sueldos: 160000, renta: 45000, servicios: 15000, otros: 25000 },
     deudas: [{ c: "Préstamo bancario (ejemplo)", monto: 180000, cada: "mensual", fecha: iso(masDias(HOY, 12)), hasta: "" }, { c: "Acuerdo de pago proveedor (ejemplo)", monto: 250000, cada: "trimestral", fecha: iso(masDias(HOY, 40)), hasta: "" }, { c: "Bono 14 (ejemplo)", monto: 420000, cada: "anual", fecha: (HOY.getMonth() >= 6 ? HOY.getFullYear() + 1 : HOY.getFullYear()) + "-07-15", hasta: "" }, { c: "Aguinaldo (ejemplo)", monto: 420000, cada: "anual", fecha: (HOY.getMonth() === 11 && HOY.getDate() > 15 ? HOY.getFullYear() + 1 : HOY.getFullYear()) + "-12-15", hasta: "" }] };
-  return { generado: "ejemplo", meses, tc: 7.7, prov, cats, prod, tiendas: tiendas.map(t => ({ c: t[0], n: t[1] })), vt, oc, cxp, ajfDemo };
+  return { generado: "ejemplo", v: 3, mon: [{ n: "GTQ", q: 1 }, { n: "USD", q: 7.7 }, { n: "EUR", q: 8.4 }], meses, tc: 7.7, prov, cats, prod, tiendas: tiendas.map(t => ({ c: t[0], n: t[1] })), vt, oc, cxp, ajfDemo };
 }
 
 // ---------------------------------------------------------------- inicio
