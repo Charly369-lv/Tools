@@ -64,6 +64,8 @@ label.f { display: grid; gap: 4px; font-size: 13px; font-weight: 700; color: var
 /* Mensaje grande después de cada escaneo */
 .flash { border-radius: 12px; padding: 14px 18px; font-weight: 800; font-size: 20px; line-height: 1.25; display: grid; gap: 2px; }
 .flash small { font-size: 14px; font-weight: 600; }
+details.cjc { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+details.cjc summary { cursor: pointer; font-weight: 600; }
 .precio { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-top: 6px; padding-top: 8px; border-top: 1px solid currentColor; }
 .precio span { font-size: 14px; font-weight: 600; }
 .precio b { font-family: "Archivo", sans-serif; font-weight: 700; font-size: 34px; letter-spacing: -.01em; }
@@ -295,10 +297,11 @@ const OPCIONES = {
   man: ["Reimprimir el último manifiesto de carga", () => { const m = lsGet("despacho-ultimo-manifiesto", null); m ? pantallaManifiesto(m) : (FLASH = { t: "err", h: "No hay manifiesto guardado en este equipo" }, menu()); }],
   gaf: ["Imprimir gafetes de operadores", () => gafetes()],
   aud: ["Auditar cajas (revisión al azar antes de cargar)", () => listaAuditar()],
+  con: ["Consultar un documento (cajas, sellos y contenido)", () => consultaDoc()],
 };
 function menu() {
   if (OP.rol === "PILOTO") return misEntregas();
-  const ks = OP.rol === "TIENDA" ? ["lle", "rec", "empT", "sp"] : OP.rol === "SUPERVISOR" ? ["ola", "emp", "aud", "car", "man", "lle", "rec", "sp", "apr", "ind", "gaf"] : ["ola", "emp", "aud", "car", "man", "dev", "sp"];
+  const ks = OP.rol === "TIENDA" ? ["lle", "rec", "empT", "sp"] : OP.rol === "SUPERVISOR" ? ["ola", "emp", "aud", "car", "man", "lle", "rec", "sp", "apr", "con", "ind", "gaf"] : ["ola", "emp", "aud", "car", "man", "dev", "sp", "con"];
   const sp = lsGet("despacho-sp-actual", null);
   const olaG = OP.rol !== "TIENDA" ? lsGet("despacho-ola", null) : null;
   app.innerHTML = `<section class="card"><h1>¿Qué vas a hacer?</h1>
@@ -355,12 +358,14 @@ async function empacar(id) {
 }
 const enCajas = pid => T.cajas.reduce((s, c) => s + (c.contenido.find(i => i.pid === pid)?.qty || 0), 0);
 const enBox = pid => BOX.items[pid]?.qty || 0;
+// Número de la caja abierta: el de la caja reabierta, o el siguiente libre
+const numCaja = () => BOX.caja || (T.cajas.length ? Math.max(...T.cajas.map(c => c.caja)) + 1 : 1);
 let FLASH = null;
 function pintarEmpaque() {
   const pide = T.lineas.reduce((s, l) => s + l.pide, 0);
   const lleva = T.lineas.reduce((s, l) => s + Math.min(l.pide, enCajas(l.pid) + enBox(l.pid)), 0);
   const uBox = Object.values(BOX.items).reduce((s, i) => s + i.qty, 0);
-  const nCaja = T.cajas.length + 1;
+  const nCaja = numCaja();
   const orden = [...T.lineas].sort((a, b) => ((a.pide - enCajas(a.pid) - enBox(a.pid)) <= 0) - ((b.pide - enCajas(b.pid) - enBox(b.pid)) <= 0) || a.nombre.localeCompare(b.nombre, "es"));
   app.innerHTML = `
   <section class="card">
@@ -373,7 +378,7 @@ function pintarEmpaque() {
     </div>
     <div class="bar"><i style="width:${pide ? Math.round(lleva / pide * 100) : 0}%"></i></div>
     <form class="scan" id="fScan" autocomplete="off"><input id="sc" placeholder="Escanea cada unidad" inputmode="none"><button type="submit">+1</button></form>
-    ${FLASH ? `<div class="flash ${FLASH.t}">${FLASH.h}${FLASH.s ? `<small>${FLASH.s}</small>` : ""}</div>` : '<div class="flash info">Escanea una unidad a la vez. Si algo no va en el pedido, la app te avisa.</div>'}
+    ${FLASH ? `<div class="flash ${FLASH.t}" id="eFlash">${FLASH.h}${FLASH.s ? `<small>${FLASH.s}</small>` : ""}${FLASH.precio || ""}</div>` : '<div class="flash info">Escanea una unidad a la vez. Si algo no va en el pedido, la app te avisa.</div>'}
     <div class="row">
       <button type="button" class="ok" id="bCerrar" ${uBox ? "" : "disabled"}>Cerrar caja ${nCaja} y sellar</button>
       <button type="button" class="ghost" id="bDeshacer" ${BOX.hist.length ? "" : "disabled"}>Quitar el último</button>
@@ -387,8 +392,10 @@ function pintarEmpaque() {
       <tbody>${orden.map(l => { const c = enCajas(l.pid), b = enBox(l.pid), f = l.pide - c - b;
         return `<tr class="${f < 0 ? "over" : f === 0 ? "done" : b ? "cur" : ""}"><td><b>${esc(l.nombre)}</b><div class="small mono">${esc(l.codigo)}${l.ref ? " · " + esc(l.ref) : ""}</div></td>
         <td class="n">${l.pide}</td><td class="n">${c}</td><td class="n">${b}</td><td class="n big">${f > 0 ? f : f === 0 ? "✓" : "+" + -f}</td></tr>`; }).join("")}</tbody></table></div></section>
-    <section class="card"><h2>Caja ${nCaja}</h2>${uBox ? `<div class="tbl"><table><tbody>${Object.values(BOX.items).map(i => `<tr><td>${esc(i.nombre)}${i.manual ? ' <span class="chip a">a mano</span>' : ""}</td><td class="n big">${i.qty}</td></tr>`).join("")}</tbody></table></div>` : '<p class="muted">Vacía. Empieza a escanear.</p>'}
-      ${T.cajas.length ? `<h3>Cajas cerradas</h3><div class="list">${T.cajas.map(c => `<div class="row between"><span>Caja ${c.caja} · ${c.unidades} uds. · sello <b class="mono">${esc(c.sello)}</b></span><button type="button" class="ghost sm" data-re="${c.caja}">Etiqueta</button></div>`).join("")}</div>` : ""}
+    <section class="card"><h2>Caja ${nCaja}${BOX.caja ? ' <span class="chip a">reabierta</span>' : ""}</h2>${uBox ? `<div class="tbl"><table><tbody>${Object.values(BOX.items).map(i => `<tr><td>${esc(i.nombre)}${i.manual ? ' <span class="chip a">a mano</span>' : ""}<div class="small mono">${esc(i.ref || i.codigo || "")}</div></td><td class="n big">${i.qty}</td><td class="n"><button type="button" class="ghost sm" data-menos="${i.pid}" title="Quitar una unidad" aria-label="Quitar una unidad de ${esc(i.nombre)}">−</button></td></tr>`).join("")}</tbody></table></div>` : '<p class="muted">Vacía. Empieza a escanear.</p>'}
+      ${T.cajas.length ? `<h3>Cajas cerradas</h3><div class="list">${T.cajas.map(c => `<details class="cjc"><summary><span>Caja ${c.caja} · ${c.unidades} uds. · sello <b class="mono">${esc(c.sello)}</b></span></summary>
+        <div class="tbl" style="margin-top:8px"><table><tbody>${(c.contenido || []).map(i => `<tr><td>${esc(i.nombre)}<div class="small mono">${esc(i.ref || i.codigo || "")}</div></td><td class="n big">${i.qty}</td></tr>`).join("")}</tbody></table></div>
+        <div class="row" style="margin-top:8px"><button type="button" class="ghost sm" data-re="${c.caja}">Etiqueta</button><button type="button" class="ghost sm" data-reabrir="${c.caja}">Reabrir caja</button></div></details>`).join("")}</div>` : ""}
     </section>
   </div>`;
   const sc = $("sc"); sc.focus();
@@ -399,6 +406,46 @@ function pintarEmpaque() {
   $("bCerrar").onclick = cerrarCaja;
   $("bTerminar").onclick = terminar;
   app.querySelectorAll("[data-re]").forEach(b => b.onclick = () => { const c = T.cajas.find(x => x.caja === +b.dataset.re); imprimirEtiqueta(c.caja, c.sello, c.armo || OP.codigo, c.unidades); });
+  app.querySelectorAll("[data-menos]").forEach(b => b.onclick = () => quitarUno(+b.dataset.menos));
+  app.querySelectorAll("[data-reabrir]").forEach(b => b.onclick = () => reabrir(+b.dataset.reabrir));
+}
+// Quitar una unidad de cualquier producto de la caja abierta (no solo el último escaneo)
+function quitarUno(pid) {
+  const it = BOX.items[pid]; if (!it) return;
+  it.qty -= 1;
+  for (let k = BOX.hist.length - 1; k >= 0; k--) if (BOX.hist[k].pid === pid) { BOX.hist[k].qty -= 1; if (BOX.hist[k].qty <= 0) BOX.hist.splice(k, 1); break; }
+  if (it.qty <= 0) delete BOX.items[pid];
+  guardarBox(); sonar("ok");
+  FLASH = { t: "info", h: `Quitado: 1 ${esc(it.nombre)}`, s: "Sácalo de la caja." }; pintarEmpaque();
+}
+// Reabrir una caja cerrada mientras el pedido se empaca: pide el PIN de un supervisor y después un sello nuevo
+function reabrir(n) {
+  const c = T.cajas.find(x => x.caja === n); if (!c) return;
+  if (Object.keys(BOX.items).length) { sonar("err"); FLASH = { t: "err", h: "Primero cierra la caja abierta", s: `No puedes reabrir la caja ${n} con otra caja a medias.` }; return pintarEmpaque(); }
+  const d = dialogo(`<h2>Reabrir caja ${n}</h2><p class="small">Un supervisor tiene que autorizarlo. El sello <b class="mono">${esc(c.sello)}</b> queda anulado: al volver a cerrar la caja vas a necesitar un sello nuevo y una etiqueta nueva.</p>
+    <label class="f">Motivo<select id="raM"><option>No cabe en la caja</option><option>Hay que quitar un artículo</option><option>Hay que agregar un artículo</option><option>Artículo dañado</option><option>Error al empacar</option><option>Otro</option></select></label>
+    <label class="f">Código del supervisor<input id="raS" autocomplete="off" required></label>
+    <label class="f">PIN del supervisor<input id="raP" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required style="font:600 20px var(--f-mono);letter-spacing:.3em"></label>
+    <p class="notice bad" id="raErr" hidden></p>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="raNo">Cancelar</button><button type="submit">Reabrir</button></div>`, () => $("raS").focus());
+  $("raNo").onclick = () => d.close();
+  $("dlgForm").onsubmit = async e => {
+    e.preventDefault();
+    const bt = $("dlgForm").querySelector("[type=submit]"); bt.disabled = true; bt.textContent = "Reabriendo…";
+    try {
+      const r = await api("reabrirCaja", { traslado: T.nombre, trasladoId: T.id, caja: n, motivo: $("raM").value, autoriza: limpio($("raS").value), pinAutoriza: $("raP").value.trim() });
+      T.cajas = T.cajas.filter(x => x.caja !== n);
+      BOX = { items: {}, inicio: new Date().toISOString(), hist: [], caja: r.caja, selloAnterior: r.selloAnterior };
+      for (const i of r.items || []) {
+        const l = T.lineas.find(x => x.pid === i.pid) || {};
+        BOX.items[i.pid] = { pid: i.pid, codigo: i.codigo, ref: i.ref || l.ref, nombre: i.nombre, alternos: i.alternos || l.alternos || [], cajas: i.cajas || l.cajas || [], qty: Number(i.qty), manual: !!i.manual, motivo: i.motivo };
+        BOX.hist.push({ pid: i.pid, qty: Number(i.qty) });
+      }
+      guardarBox(); d.close(); sonar("bien");
+      FLASH = { t: "info", h: `Caja ${n} reabierta`, s: "Rompe el sello viejo y quita la etiqueta. Agrega o quita lo que haga falta y ciérrala con un sello nuevo." };
+      pintarEmpaque();
+    } catch (er) { sonar("err"); $("raErr").textContent = er.message; $("raErr").hidden = false; bt.disabled = false; bt.textContent = "Reabrir"; }
+  };
 }
 function guardarBox() { if (T.sinPedido) lsSet("despacho-sp-caja", BOX); else lsSet(boxKey(), BOX); }
 function agregar(l, qty, manual, motivo) {
@@ -415,7 +462,8 @@ function agregar(l, qty, manual, motivo) {
   guardarBox();
   const f = falta - qty;
   sonar("ok");
-  FLASH = { t: "ok", h: `+${qty} ${l.nombre}${qty > 1 && !manual ? " (caja cerrada)" : ""}`, s: f ? `Faltan ${f} de ${l.pide}` : `Completo (${l.pide} de ${l.pide}) ✓` };
+  FLASH = { t: "ok", h: `+${qty} ${esc(l.nombre)}${qty > 1 && !manual ? " (caja cerrada)" : ""}`, s: (l.ref ? `PLU <b class="mono">${esc(l.ref)}</b> · ` : "") + (f ? `Faltan ${f} de ${l.pide}` : `Completo (${l.pide} de ${l.pide}) ✓`) };
+  if (!T.sinPedido) mostrarPrecio(FLASH, codsDe(l), "eFlash", "PVP");
   pintarEmpaque();
 }
 function escanear(v) {
@@ -446,7 +494,7 @@ function manual() {
   $("dlgForm").onsubmit = e => { e.preventDefault(); const l = T.lineas.find(x => x.pid === +$("mP").value); const q = Math.max(1, Math.round(+$("mQ").value || 1)); d.close(); agregar(l, q, true, $("mM").value); };
 }
 function cerrarCaja() {
-  const n = T.cajas.length + 1, u = Object.values(BOX.items).reduce((s, i) => s + i.qty, 0);
+  const n = T.sinPedido ? T.cajas.length + 1 : numCaja(), u = Object.values(BOX.items).reduce((s, i) => s + i.qty, 0);
   const d = dialogo(`<h2>Cerrar caja ${n} (${u} uds.)</h2><p class="small">Cierra la caja, ponle el sello de seguridad y escanea el número del sello.</p>
     <label class="f">Número de sello<input id="sS" autocomplete="off" required style="font:600 22px var(--f-mono)"></label>
     <p class="notice bad" id="sErr" hidden></p>
@@ -457,11 +505,12 @@ function cerrarCaja() {
     const sello = limpio($("sS").value); if (!sello) return;
     const bt = $("dlgForm").querySelector("[type=submit]"); bt.disabled = true; bt.textContent = "Guardando…";
     try {
+      if (BOX.selloAnterior && sello === limpio(BOX.selloAnterior)) throw new Error("Usa un sello nuevo: el anterior se anuló al reabrir la caja.");
       const items = Object.values(BOX.items).map(({ pid, codigo, ref, nombre, alternos, cajas, qty, manual, motivo }) => ({ pid, codigo, ref, nombre, alternos, cajas, qty, manual, motivo }));
       const r = await api("guardarCaja", { traslado: T.nombre, trasladoId: T.id, tienda: T.tienda, sello, items, inicio: BOX.inicio,
-        sinPedido: !!T.sinPedido, origen: T.origen, motivo: T.motivo });
+        sinPedido: !!T.sinPedido, origen: T.origen, motivo: T.motivo, caja: BOX.caja || undefined, selloAnterior: BOX.selloAnterior || undefined });
       if (T.sinPedido) { T.nombre = r.traslado; T.id = r.trasladoId; }
-      T.cajas.push({ caja: r.caja, sello, unidades: r.unidades, armo: OP.codigo, contenido: items });
+      T.cajas.push({ caja: r.caja, sello, unidades: r.unidades, armo: OP.codigo, contenido: items }); T.cajas.sort((a, b) => a.caja - b.caja);
       BOX = { items: {}, inicio: null, hist: [] };
       if (T.sinPedido) { lsSet("despacho-sp-actual", T); lsDel("despacho-sp-caja"); } else lsDel(boxKey());
       d.close(); sonar("bien");
@@ -499,13 +548,69 @@ function terminar() {
       const r = await api("terminarTraslado", { traslado: T.nombre, faltantes }); d.close(); sonar("bien"); listaEmpacar();
       const malSist = r && r.sistema && !/^OK/.test(r.sistema);
       dialogo(`<h2>Pedido terminado ✓</h2><p><b>${hj.cajas.length} ${hj.cajas.length === 1 ? "caja" : "cajas"}</b> para ${esc(hj.tienda)}. Imprime la <b>hoja de envío</b> ("caja 1 de ${hj.cajas.length}"…) y pégala en la caja 1.</p>
-        ${malSist ? `<p class="notice bad">Las cajas quedaron guardadas, pero el inventario no se pudo actualizar todavía. Avisa a tu supervisor.</p><p class="small">${esc(r.sistema)}</p>` : ""}
+        ${malSist ? `<p class="notice bad">Las cajas quedaron guardadas, pero el inventario no se pudo actualizar todavía. Avisa a tu supervisor.</p><p class="small">${esc(r.sistema)}</p>`
+          : r && r.llegada ? `<p class="notice">La mercadería ya salió de bodega y está en tránsito. Falta preparar la entrega a la tienda; se reintenta sola y no frena la carga. Avísale a tu supervisor.</p><p class="small">${esc(r.llegada)}</p>` : ""}
         <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="hjNo">Cerrar</button><button type="submit">Imprimir hoja de envío</button></div>`);
       $("hjNo").onclick = () => $("dlg").close();
       $("dlgForm").onsubmit = e => { e.preventDefault(); $("dlg").close(); hojaEnvio([hj]); };
     }
     catch (er) { sonar("err"); alert(er.message); }
   };
+}
+
+// ---------------------------------------------------------------- consulta de un documento (solo lectura, CEDIS y gerencia)
+let DOC = null;
+function consultaDoc(valor) {
+  app.innerHTML = `<section class="card"><h1>Consultar un documento</h1>
+    <p class="muted">Escanea el número del pedido o la etiqueta de cualquier caja. Verás las cajas, los sellos y lo que lleva cada una. Solo lectura.</p>
+    <form class="scan" id="fDoc" autocomplete="off"><input id="dDoc" placeholder="Ej. BOD/INT/106604 o etiqueta de caja" value="${esc(valor || "")}"><button type="submit">Buscar</button></form>
+    <div id="dRes"></div></section>`;
+  $("dDoc").focus();
+  $("fDoc").onsubmit = async e => {
+    e.preventDefault();
+    const v = $("dDoc").value.trim(); if (!v) return;
+    $("dRes").innerHTML = '<p class="muted">Buscando…</p>';
+    try { DOC = await api("consulta", { buscar: v }); pintarDoc(); }
+    catch (er) { sonar("err"); $("dRes").innerHTML = `<p class="notice bad">${esc(er.message)}</p>`; $("dDoc").select(); }
+  };
+  if (valor) $("fDoc").requestSubmit();
+}
+const estadoCaja = c => c.estado === "recibida" ? "Recibida en tienda" : c.entregada ? "Entregada, sin revisar" : c.cargada ? "En camino" : "En el CEDIS";
+function pintarDoc() {
+  const d = DOC, uds = d.cajas.reduce((s, c) => s + c.unidades, 0), rec = d.cajas.filter(c => c.estado === "recibida").length;
+  $("dRes").innerHTML = `<div class="row between" style="margin-top:12px"><div><h2 class="mono">${esc(d.traslado)}</h2><p class="small">Para ${esc(d.tiendaNombre || d.tienda)}${d.operadorNombre || d.operador ? " · empacó " + esc(d.operadorNombre || d.operador) : ""}${d.fin ? " · terminado " + esc(d.fin) : ""}</p></div>
+      <button type="button" id="bPdf">Descargar PDF</button></div>
+    <div class="kpis"><div class="kpi"><span>Cajas</span><b>${d.cajas.length}</b></div><div class="kpi"><span>Unidades</span><b>${uds}</b></div><div class="kpi"><span>Recibidas</span><b>${rec}</b> <span style="display:inline">de ${d.cajas.length}</span></div></div>
+    ${d.reaperturas.length ? `<p class="notice">Cajas reabiertas: ${d.reaperturas.map(x => esc(x.fecha + " · " + x.detalle.replace(d.traslado + " ", ""))).join("<br>")}</p>` : ""}
+    <div class="list">${d.cajas.map(c => `<details class="cjc"><summary>Caja ${c.caja} · ${c.unidades} uds. · sello <b class="mono">${esc(c.sello)}</b> <span class="chip ${c.estado === "recibida" ? (c.faltantes || c.sobrantes ? "a" : "") : ""}">${estadoCaja(c)}</span></summary>
+      <p class="small" style="margin-top:6px">Armó ${esc(c.armoNombre || c.armo)} · cerrada ${esc(c.cierre)}${c.piloto ? " · piloto " + esc(c.pilotoNombre || c.piloto) : ""}${c.recibio ? ` · recibió ${esc(c.recibioNombre || c.recibio)} ${esc(c.finRecepcion)} · sello ${c.selloOk === "SI" ? "OK" : "con incidente"}` : ""}${c.faltantes || c.sobrantes ? ` · <b>faltantes ${c.faltantes}, sobrantes ${c.sobrantes}</b>` : ""}</p>
+      <div class="tbl"><table><thead><tr><th>Producto</th><th>PLU</th><th class="n">Empacado</th>${c.estado === "recibida" ? '<th class="n">Recibido</th>' : ""}</tr></thead><tbody>${filasDoc(c).map(x => `<tr class="${x.r != null && x.r !== x.q ? "over" : ""}"><td>${esc(x.nombre)}<div class="small mono">${esc(x.codigo)}</div></td><td class="mono">${esc(x.ref)}</td><td class="n">${x.q}</td>${c.estado === "recibida" ? `<td class="n">${x.r}</td>` : ""}</tr>`).join("")}</tbody></table></div></details>`).join("")}</div>`;
+  $("bPdf").onclick = pdfDoc;
+}
+// Junta lo empacado y lo recibido de una caja por producto
+function filasDoc(c) {
+  const m = new Map(), k = i => i.codigo || i.nombre;
+  for (const i of c.contenido) { const x = m.get(k(i)) || { nombre: i.nombre, codigo: i.codigo || "", ref: i.ref || "", q: 0, r: c.estado === "recibida" ? 0 : null }; x.q += i.qty; m.set(k(i), x); }
+  if (c.estado === "recibida") for (const i of c.recibido) { const x = m.get(k(i)) || { nombre: i.nombre, codigo: i.codigo || "", ref: "", q: 0, r: 0 }; x.r += i.qty; m.set(k(i), x); }
+  return [...m.values()];
+}
+function pdfDoc() {
+  const d = DOC, w = window.open("", "_blank");
+  if (!w) { alert("Permite las ventanas emergentes para descargar el PDF."); return; }
+  const uds = d.cajas.reduce((s, c) => s + c.unidades, 0);
+  w.document.write(`<!doctype html><meta charset="utf-8"><title>${esc(d.traslado)} · cajas y sellos</title>
+  <style>@page{size:letter;margin:.5in}body{font:11px Arial,sans-serif;color:#000}h1{font:700 20px Arial;margin:0}h2{font:700 13px Arial;margin:14px 0 4px;page-break-after:avoid}
+  .m{color:#444}table{width:100%;border-collapse:collapse;page-break-inside:auto}td,th{border-bottom:1px solid #999;padding:3px 4px;text-align:left}th{font-size:9px;text-transform:uppercase}.n{text-align:right}.d{background:#fde2e1}.k{display:flex;gap:24px;margin:8px 0}.k b{font-size:16px}</style>
+  <h1>De Museo · ${esc(d.traslado)}</h1><div class="m">Para ${esc(d.tiendaNombre || d.tienda)} · impreso ${esc(new Date().toLocaleString("es-GT"))} por ${esc(OP.nombre)}</div>
+  <div class="k"><span>Cajas <b>${d.cajas.length}</b></span><span>Unidades <b>${uds}</b></span><span>Empacó <b>${esc(d.operadorNombre || d.operador || "—")}</b></span><span>Terminado <b>${esc(d.fin || "—")}</b></span></div>
+  <table><thead><tr><th>Caja</th><th>Sello</th><th class="n">Uds.</th><th>Armó</th><th>Estado</th><th>Recibió</th><th class="n">Falt.</th><th class="n">Sobr.</th></tr></thead><tbody>
+  ${d.cajas.map(c => `<tr><td>${c.caja} de ${d.cajas.length}</td><td>${esc(c.sello)}</td><td class="n">${c.unidades}</td><td>${esc(c.armoNombre || c.armo)}</td><td>${estadoCaja(c)}</td><td>${esc(c.recibioNombre || c.recibio)}</td><td class="n">${c.estado === "recibida" ? c.faltantes : ""}</td><td class="n">${c.estado === "recibida" ? c.sobrantes : ""}</td></tr>`).join("")}</tbody></table>
+  ${d.reaperturas.length ? `<h2>Cajas reabiertas</h2>${d.reaperturas.map(x => `<div>${esc(x.fecha)} · ${esc(x.detalle)}</div>`).join("")}` : ""}
+  ${d.cajas.map(c => `<h2>Caja ${c.caja} · sello ${esc(c.sello)} · ${c.unidades} uds.</h2><table><thead><tr><th>Producto</th><th>Código</th><th>PLU</th><th class="n">Empacado</th>${c.estado === "recibida" ? '<th class="n">Recibido</th>' : ""}</tr></thead><tbody>
+    ${filasDoc(c).map(x => `<tr class="${x.r != null && x.r !== x.q ? "d" : ""}"><td>${esc(x.nombre)}</td><td>${esc(x.codigo)}</td><td>${esc(x.ref)}</td><td class="n">${x.q}</td>${c.estado === "recibida" ? `<td class="n">${x.r}</td>` : ""}</tr>`).join("")}</tbody></table>`).join("")}
+  <p class="m">En la ventana de impresión elige «Guardar como PDF».</p>
+  <script>setTimeout(()=>print(),300)<\/script>`);
+  w.document.close();
 }
 
 // ---------------------------------------------------------------- hoja de envío (se imprime al terminar el pedido)
@@ -1153,14 +1258,14 @@ async function buscarPrecio(cods) {
   return null;
 }
 const codsDe = (p, c) => [c, p && p.codigo, p && p.ref, ...((p && p.alternos) || [])];
-function htmlPrecio(q) {
+function htmlPrecio(q, titulo) {
   if (!q || !(q[5] > 0)) return '<div class="precio"><span>Precio: no se encontró en el catálogo. Avisa a tu supervisor si la etiqueta no trae precio.</span></div>';
   const bz = q.length > 7 && q[7] != null;
-  return `<div class="precio"><span>Precio en la etiqueta</span><b>Q${Math.round(q[5]).toLocaleString("es-GT")}</b>${bz ? `<i>Bazar ${q[8]}%: Q${Math.round(q[7]).toLocaleString("es-GT")}</i>` : ""}</div>`;
+  return `<div class="precio"><span>${titulo || "Precio en la etiqueta"}</span><b>Q${Math.round(q[5]).toLocaleString("es-GT")}</b>${bz ? `<i>Bazar ${q[8]}%: Q${Math.round(q[7]).toLocaleString("es-GT")}</i>` : ""}</div>`;
 }
 // Muestra el precio en el aviso del último escaneo sin redibujar la pantalla (así no se pierde un escaneo en curso)
-function mostrarPrecio(f, cods) {
-  buscarPrecio(cods).then(q => { f.precio = htmlPrecio(q); const el = $("rFlash"); if (FLASH === f && el && !el.querySelector(".precio")) el.insertAdjacentHTML("beforeend", f.precio); }).catch(() => {});
+function mostrarPrecio(f, cods, elId, titulo) {
+  buscarPrecio(cods).then(q => { f.precio = htmlPrecio(q, titulo); const el = $(elId || "rFlash"); if (FLASH === f && el && !el.querySelector(".precio")) el.insertAdjacentHTML("beforeend", f.precio); }).catch(() => {});
 }
 async function abrirCaja(tid, caja) {
   cargando("Abriendo caja…");
@@ -1287,7 +1392,7 @@ async function finCaja() {
       ${r.selloOk ? '<p class="notice good">El sello coincide. ✓</p>' : `<p class="notice bad">Incidente de sello: ${RC.selloRoto ? "sello roto" : `se leyó ${esc(RC.sello || "nada")}, debía ser ${esc(r.selloEsperado)}`}. Queda registrado.</p>`}
       ${r.diferencias.length ? `<div class="tbl"><table><thead><tr><th>Producto</th><th class="n">Enviado</th><th class="n">Recibido</th><th class="n">Diferencia</th></tr></thead><tbody>${r.diferencias.map(x => `<tr class="${x.diferencia < 0 ? "over" : "cur"}"><td>${esc(x.nombre)}<div class="small mono">${esc(x.codigo)}</div></td><td class="n">${x.enviado}</td><td class="n">${x.recibido}</td><td class="n big">${x.diferencia > 0 ? "+" : ""}${x.diferencia}</td></tr>`).join("")}</tbody></table></div>
         <p class="small">Las diferencias quedan registradas a nombre de quien armó la caja (${esc(r.armo)}) y de quien la recibió.</p>` : ""}
-      ${r.sistema ? (/^OK/.test(r.sistema) ? '<p class="notice good">Inventario actualizado: el pedido quedó recibido. ✓</p>' : `<p class="notice bad">El escaneo quedó guardado, pero el inventario no se pudo actualizar todavía. Avisa a tu supervisor.<br><span class="small">${esc(r.sistema)}</span></p>`) : ""}
+      ${r.sistema ? (/^OK/.test(r.sistema) ? `<p class="notice good">Inventario actualizado: lo de esta caja ya está en la tienda. ✓${r.quedan ? ` Faltan ${r.quedan} ${r.quedan === 1 ? "caja" : "cajas"} de este pedido.` : ""}${r.faltantes ? " Lo que no llegó se queda en tránsito y pasa a revisión." : ""}</p>` : `<p class="notice bad">El escaneo quedó guardado, pero el inventario no se pudo actualizar todavía. Avisa a tu supervisor.<br><span class="small">${esc(r.sistema)}</span></p>`) : ""}
       <div class="row"><button type="button" id="bOtra">Recibir otra caja</button></div></section>`;
     $("bOtra").onclick = listaRecibir;
   } catch (e) { sonar("err"); b.disabled = false; b.textContent = "Terminar caja"; FLASH = { t: "err", h: "No se pudo guardar", s: esc(e.message) + ". Revisa la conexión e intenta de nuevo; lo contado no se pierde." }; pintarRecepcion(); }
