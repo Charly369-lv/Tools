@@ -87,6 +87,7 @@
     <div>
       <div class="head"><h2>El resultado</h2></div>
       <p>Si todo cuadra, dice <b>todo correcto</b>. Si no, muestra qué faltó o sobró. Las diferencias quedan a nombre de quien armó y de quien recibió, y el encargado de diferencias las revisa antes de ajustar Odoo.</p>
+      <p><b>Cada caja entra al inventario de la tienda al terminarla.</b> No hace falta esperar a que lleguen todas las cajas del pedido. Lo que no llegó se queda en tránsito y pasa a <b>Diferencias de traslados</b> para darle seguimiento.</p>
     </div>
   </section>
 
@@ -99,6 +100,34 @@
     </div>
   </section>
 
+  <section id="cedis">
+    <div class="head"><h2>En el CEDIS: empacar</h2><p class="muted">Lo nuevo al empacar pedidos del sistema.</p></div>
+    <div class="split">
+      <figure class="shot"><img src="empacar.jpg" width="1080" height="416" alt="Cuadro verde después de escanear: nombre del libro, PLU y PVP." loading="lazy"></figure>
+      <div><h3>PLU y precio al escanear</h3><p>El cuadro verde muestra el nombre, el <b>PLU</b> y el <b>PVP</b> del artículo que escaneaste, para validar que es el correcto.</p>
+        <h3>Quitar cualquier artículo</h3><p>En la caja abierta, cada producto tiene un botón <b>−</b> que quita una unidad. Sirve cuando algo no cabe o hay que sacarlo. «Quitar el último» sigue funcionando igual.</p></div>
+    </div>
+    <div class="split" style="margin-top:56px">
+      <figure class="shot"><img src="reabrir.jpg" width="1080" height="612" alt="Caja 1 reabierta, con su contenido y el botón para quitar una unidad." loading="lazy"></figure>
+      <div><h3>Ver y reabrir una caja cerrada</h3><p>En «Cajas cerradas», toca una caja para ver lo que lleva. Con <b>Reabrir caja</b> vuelves a abrirla para agregar o quitar algo.</p>
+        <ul class="keys">
+          <li><span class="k">1</span><p>Solo mientras el pedido se está empacando (antes de «Terminar pedido»).</p></li>
+          <li><span class="k">2</span><p>Un <b>supervisor</b> pone su código y su PIN, y eliges el motivo.</p></li>
+          <li><span class="k">3</span><p>Rompe el sello viejo y quita la etiqueta: ese sello queda anulado.</p></li>
+          <li><span class="k">4</span><p>Haz el cambio y cierra la caja con un <b>sello nuevo</b>. Conserva su número y sale una etiqueta nueva.</p></li>
+        </ul></div>
+    </div>
+  </section>
+
+  <section id="consulta" class="split">
+    <figure class="shot"><img src="consulta.jpg" width="1080" height="632" alt="Consulta de un documento: cajas, sellos, estado y contenido de cada caja." loading="lazy"></figure>
+    <div>
+      <div class="head"><h2>Consultar un documento</h2></div>
+      <p>Para el CEDIS y gerencia. En el menú, <b>Consultar un documento</b>: escanea el número del pedido o la etiqueta de cualquier caja.</p>
+      <p>Verás cada caja con su sello, quién la armó, si está en el CEDIS, en camino o recibida, y lo que lleva. Si alguna se reabrió, aparece el sello anulado. Con <b>Descargar PDF</b> lo imprimes o lo guardas. Solo se consulta: no cambia nada.</p>
+    </div>
+  </section>
+
   <section id="problemas">
     <div class="head"><h2>Si algo falla</h2></div>
     <dl class="fail">
@@ -106,6 +135,9 @@
       <div><dt>El sello no corresponde a esta caja</dt><dd>Escanea otra vez el sello de esa caja. Si sigue, no la abras y avisa al supervisor.</dd></div>
       <div><dt>No hay cajas en camino</dt><dd>El CEDIS aún no carga tu envío.</dd></div>
       <div><dt>No hay conexión con el servidor</dt><dd>Revisa el internet. Lo que llevas contado no se pierde.</dd></div>
+      <div><dt>El inventario no se pudo actualizar todavía</dt><dd>El escaneo quedó guardado. Avisa al supervisor: cuando se corrija, la caja entra sola a la tienda.</dd></div>
+      <div><dt>Falta preparar la entrega a la tienda</dt><dd>Sale al terminar un pedido en el CEDIS. La mercadería ya está en tránsito y la carga sigue normal; el supervisor lo reintenta.</dd></div>
+      <div><dt>Usa un sello nuevo</dt><dd>El sello de una caja reabierta ya no sirve. Pon otro.</dd></div>
       <div><dt>PIN incorrecto</dt><dd>Si lo olvidaste, pídelo a tu supervisor.</dd></div>
     </dl>
   </section>
