@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Manual de Recepción de facturas De Museo: qué productos de una factura ya existen en Odoo y cuáles hay que crear.">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="../../favicon-32.png" sizes="32x32">
+<title>Manual · Recepción de facturas</title>
+<link rel="stylesheet" href="../../fuentes/fuentes.css">
+<link rel="stylesheet" href="../../estilo/manual.css">
+</head>
+<body>
+<header class="bar"><div class="wrap">
+  <a href="../"><img src="../../checador/logo.png" alt="De Museo, volver a Recepción de facturas" width="800" height="143"></a>
+  <nav aria-label="Secciones del manual"><a href="#revisar">Revisar</a><a href="#amarillo">Lo amarillo</a><a href="#descargar">Descargar</a><a href="#problemas">Si algo falla</a></nav>
+</div></header>
+
+<main class="wrap">
+  <div class="hero">
+    <div class="copy">
+      <h1>Saber qué es nuevo antes de ingresar</h1>
+      <p class="lead">Subes la factura y cada línea se busca en Odoo. Ves qué ya existe, qué hay que crear y en qué categoría.</p>
+      <div class="acts"><a class="btn" href="../">Abrir la app</a><a class="btn alt" href="#revisar">Cómo se usa</a></div>
+    </div>
+    <div>
+      <div class="head"><h2>Antes de empezar</h2><p class="muted">Quién la usa: CEDIS al recibir una factura de proveedor.</p></div>
+      <ul class="keys"><li><span class="k">1</span><p>La factura en <b>Excel o CSV</b>.</p></li><li><span class="k">2</span><p>El archivo no sale de tu equipo: se revisa aquí mismo.</p></li></ul>
+    </div>
+  </div>
+
+  <section id="revisar">
+    <div class="head"><h2>Revisar una factura</h2></div>
+    <ol class="steps"><li><span class="n">1</span><h3>Sube la factura</h3><p>Elige el archivo y, si tiene varias, la hoja.</p></li><li><span class="n">2</span><h3>Indica las columnas</h3><p>Cuál es el ISBN o código, el item y el título. Cantidad y costo son opcionales.</p></li><li><span class="n">3</span><h3>Toca Revisar factura</h3><p>Cada línea sale como <b>existe</b>, <b>nuevo</b> o <b>revisar</b>.</p></li></ol>
+  </section>
+  <section id="amarillo">
+    <div class="head"><h2>Las líneas en amarillo</h2><p class="muted">Hay que mirarlas a mano.</p></div>
+    <ul class="keys"><li><span class="k">1</span><p><b>ISBN con error,</b> producto archivado en Odoo o parecido solo por título (puede ser otra edición).</p></li><li><span class="k">2</span><p><b>Elige en la lista</b> si es el mismo producto, o <b>Ninguno: es un producto nuevo</b>.</p></li><li><span class="k">3</span><p><b>La categoría</b> se propone sola para los nuevos. Cámbiala si no cuadra.</p></li></ul>
+  </section>
+  <section id="descargar">
+    <div class="head"><h2>Qué te llevas</h2></div>
+    <ul class="keys"><li><span class="k">1</span><p><b>Descargar nuevos para Odoo:</b> el Excel para crear los productos que faltan.</p></li><li><span class="k">2</span><p><b>Descargar factura revisada:</b> la factura con el estado de cada línea.</p></li></ul><p class="note" style="margin-top:24px">Precios y demás datos se completan en Odoo. Odoo es siempre la fuente de verdad.</p>
+  </section>
+
+  <section id="problemas">
+    <div class="head"><h2>Si algo falla</h2></div>
+    <dl class="fail"><div><dt>Nada coincide</dt><dd>Revisa que elegiste bien la columna del ISBN.</dd></div><div><dt>Sale como nuevo y sí existe</dt><dd>Puede tener otro código en Odoo. Búscalo y corrige el código de barras en Odoo.</dd></div></dl>
+  </section>
+</main>
+
+<footer><div class="wrap">
+  <div><h2>Lista para recibir</h2><p>Crea los nuevos en Odoo antes de ingresar la factura.</p></div>
+  <a class="btn" href="../">Abrir la app</a>
+</div></footer>
+</body>
+</html>

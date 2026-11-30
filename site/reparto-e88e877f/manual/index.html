@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Manual de Reparto de pedidos De Museo: cuánto mandar a cada tienda cuando llega un pedido de proveedor.">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="../../favicon-32.png" sizes="32x32">
+<title>Manual · Reparto de pedidos</title>
+<link rel="stylesheet" href="../../fuentes/fuentes.css">
+<link rel="stylesheet" href="../../estilo/manual.css">
+</head>
+<body>
+<header class="bar"><div class="wrap">
+  <a href="../"><img src="../../checador/logo.png" alt="De Museo, volver a Reparto de pedidos" width="800" height="143"></a>
+  <nav aria-label="Secciones del manual"><a href="#pedido">Un pedido</a><a href="#rondas">Rondas</a><a href="#problemas">Si algo falla</a></nav>
+</div></header>
+
+<main class="wrap">
+  <div class="hero">
+    <div class="copy">
+      <h1>Un pedido, repartido en minutos</h1>
+      <p class="lead">Subes el Excel del pedido y la app propone cuánto mandar a cada tienda. Ajustas y se crean los traslados en Odoo.</p>
+      <div class="acts"><a class="btn" href="../">Abrir la app</a><a class="btn alt" href="#pedido">Cómo se usa</a></div>
+    </div>
+    <div>
+      <div class="head"><h2>Antes de empezar</h2><p class="muted">Quién la usa: CEDIS cuando llega mercadería de un proveedor.</p></div>
+      <ul class="keys"><li><span class="k">1</span><p>El <b>Excel del pedido</b> o de la factura.</p></li><li><span class="k">2</span><p>La <b>clave de existencias</b>.</p></li><li><span class="k">3</span><p>Código de supervisor y PIN para crear los borradores.</p></li></ul>
+    </div>
+  </div>
+
+  <section id="pedido">
+    <div class="head"><h2>Repartir un pedido</h2></div>
+    <ol class="steps"><li><span class="n">1</span><h3>Sube el Excel</h3><p>Toca <b>Calcular el reparto de un pedido</b> y elige el archivo.</p></li><li><span class="n">2</span><h3>Revisa las reglas</h3><p>Lo que ya existe se reparte por lo que vende cada tienda. Lo nuevo, por cómo vende cada tienda a ese proveedor.</p></li><li><span class="n">3</span><h3>Ajusta</h3><p>Cambia cualquier cantidad. Elige <b>Piezas</b> o <b>Exhibidor</b> por producto.</p></li><li><span class="n">4</span><h3>Crea los borradores</h3><p><b>Crear borradores en el sistema</b>: un traslado de BOD a cada tienda.</p></li></ol><p class="note" style="margin-top:24px">Los borradores se revisan en Odoo. Con <b>Marcar como por hacer</b> aparecen en Despachos para empacar.</p>
+  </section>
+  <section id="rondas">
+    <div class="head"><h2>Rondas ya repartidas</h2></div>
+    <ul class="keys"><li><span class="k">1</span><p><b>Sube varios Excel</b> con el reparto por tienda ya lleno (uno por ronda).</p></li><li><span class="k">2</span><p><b>Si un archivo no dice la tienda,</b> elígela junto al nombre del archivo.</p></li><li><span class="k">3</span><p><b>Crea un borrador por tienda</b> juntando todas las rondas.</p></li></ul>
+  </section>
+
+  <section id="problemas">
+    <div class="head"><h2>Si algo falla</h2></div>
+    <dl class="fail"><div><dt>Clave incorrecta</dt><dd>Es la clave de existencias, la misma del Checador y Resurtido. Pídela a gerencia.</dd></div><div><dt>Falta conectar el servidor</dt><dd>Abre una vez Despachos en este equipo y entra con tu código. Después regresa: la conexión queda guardada.</dd></div><div><dt>Falta elegir tienda</dt><dd>Hay un archivo de ronda sin tienda. Elígela en la lista junto al archivo.</dd></div></dl>
+  </section>
+</main>
+
+<footer><div class="wrap">
+  <div><h2>Listo para repartir</h2><p>Revisa los productos nuevos: son los que más ajuste piden.</p></div>
+  <a class="btn" href="../">Abrir la app</a>
+</div></footer>
+</body>
+</html>

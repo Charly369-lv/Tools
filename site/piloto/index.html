@@ -136,10 +136,20 @@ body :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible 
 body .mast :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline-color: var(--gold); }
 </style>
 <body>
+<style>
+.man-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 14px 6px 10px; margin-left: auto; border: 1.5px solid rgba(242,189,60,.75); border-radius: 999px;
+  color: #fff; text-decoration: none; font-weight: 700; font-size: 14px; background: rgba(255,255,255,.06); white-space: nowrap; transition: background .15s, border-color .15s, transform .15s; }
+.man-btn svg { width: 20px; height: 20px; flex: none; color: #f2bd3c; }
+.man-btn:hover { background: rgba(242,189,60,.16); border-color: #f2bd3c; transform: translateY(-1px); }
+.man-btn:focus-visible { outline: 3px solid #f2bd3c; outline-offset: 3px; }
+.mast .inner:has(> .man-btn), .mast .wrap:has(> .man-btn) { display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap; }
+@media (prefers-reduced-motion: reduce) { .man-btn { transition: none; } .man-btn:hover { transform: none; } }
+</style>
+
 <header class="mast pad"><div class="inner">
   <a class="logo-link" href="../cedis/" aria-label="Volver a las herramientas de CEDIS" title="Volver a CEDIS"><img src="../checador/logo.png" alt="De Museo" width="800" height="144"></a>
   <div class="who" id="who" hidden><span id="whoTxt"></span><button type="button" class="ghost sm" id="btnInicio">Inicio</button><button type="button" class="ghost sm" id="btnSalir">Salir</button></div>
-</div></header>
+<a class="man-btn" href="manual/" title="Cómo usar esta app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M8 7.5h8M8 11h6"/></svg>Manual</a></div></header>
 <main class="pad"><div class="inner" id="app"></div></main>
 <dialog id="dlg"><form id="dlgForm" method="dialog"></form></dialog>
 <script>
