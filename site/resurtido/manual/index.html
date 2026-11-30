@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Manual de Resurtido de tiendas De Museo: qué mandar de la Bodega Central a cada tienda.">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="../../favicon-32.png" sizes="32x32">
+<title>Manual · Resurtido de tiendas</title>
+<link rel="stylesheet" href="../../fuentes/fuentes.css">
+<link rel="stylesheet" href="../../estilo/manual.css">
+</head>
+<body>
+<header class="bar"><div class="wrap">
+  <a href="../"><img src="../../checador/logo.png" alt="De Museo, volver a Resurtido de tiendas" width="800" height="143"></a>
+  <nav aria-label="Secciones del manual"><a href="#dia">Tu día</a><a href="#analisis">Análisis</a><a href="#problemas">Si algo falla</a></nav>
+</div></header>
+
+<main class="wrap">
+  <div class="hero">
+    <div class="copy">
+      <h1>Lo que cada tienda necesita</h1>
+      <p class="lead">Cada noche la app calcula qué mandar de BOD a cada tienda según lo que vende. Tú revisas, ajustas y apruebas.</p>
+      <div class="acts"><a class="btn" href="../">Abrir la app</a><a class="btn alt" href="#dia">Cómo se usa</a></div>
+    </div>
+    <div>
+      <div class="head"><h2>Antes de empezar</h2><p class="muted">Quién la usa: CEDIS y supervisores que aprueban envíos.</p></div>
+      <ul class="keys"><li><span class="k">1</span><p>La <b>clave de existencias</b>.</p></li><li><span class="k">2</span><p>Tu <b>código de supervisor y PIN</b> para aprobar.</p></li><li><span class="k">3</span><p>Despachos configurado en este equipo.</p></li></ul>
+    </div>
+  </div>
+
+  <section id="dia">
+    <div class="head"><h2>Resurtir en cuatro pasos</h2><p class="muted">Los datos vienen de Odoo cada noche. Lo que se vendió o movió hoy aparece mañana.</p></div>
+    <ol class="steps"><li><span class="n">1</span><h3>Marca las tiendas</h3><p>Salen marcadas las que tocan hoy. Toca una tienda para quitarla o agregarla.</p></li><li><span class="n">2</span><h3>Revisa cada tienda</h3><p>Toca <b>Revisar</b>. Ves cuánto vendió, cuánto tiene y cuánto le alcanza con lo que se manda.</p></li><li><span class="n">3</span><h3>Ajusta</h3><p>Con <b>−</b> y <b>+</b> cambias unidades. <b>Quitar todo</b> o <b>Incluir todo</b> para una tienda completa.</p></li><li><span class="n">4</span><h3>Aprueba</h3><p><b>Aprobar</b> con tu código y PIN. El envío pasa a Despachos para empacar.</p></li></ol>
+  </section>
+  <section id="analisis">
+    <div class="head"><h2>Análisis: por dónde empezar</h2></div>
+    <ul class="keys"><li><span class="k">1</span><p><b>Por dónde empezar hoy:</b> proveedores con producto que se vende, se está acabando en tiendas y sí hay en bodega.</p></li><li><span class="k">2</span><p><b>Agotados urgentes:</b> lo que ya no hay en una tienda y se vende bien. Va primero.</p></li><li><span class="k">3</span><p><b>Plan de resurtido:</b> <b>Automático</b> (recomendado) o <b>Personalizado</b> por días, proveedores o categorías.</p></li></ul>
+  </section>
+
+  <section id="problemas">
+    <div class="head"><h2>Si algo falla</h2></div>
+    <dl class="fail"><div><dt>Clave incorrecta</dt><dd>Es la clave de existencias, la misma del Checador y Resurtido. Pídela a gerencia.</dd></div><div><dt>Falta conectar el servidor</dt><dd>Abre una vez Despachos en este equipo y entra con tu código. Después regresa: la conexión queda guardada.</dd></div><div><dt>Todavía no se ha calculado</dt><dd>Falta la sincronización de la noche. Vuelve a intentar mañana o avisa a gerencia.</dd></div><div><dt>Cambié costos y nadie los ve</dt><dd>Descarga <b>costos.enc</b>, súbelo al repo y toca <b>Ya lo subí</b>.</dd></div></dl>
+  </section>
+</main>
+
+<footer><div class="wrap">
+  <div><h2>Lista para resurtir</h2><p>Primero las tiendas que tocan hoy, luego los agotados urgentes.</p></div>
+  <a class="btn" href="../">Abrir la app</a>
+</div></footer>
+</body>
+</html>

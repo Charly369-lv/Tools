@@ -102,7 +102,7 @@ footer p { color: var(--on-navy); opacity: .8; font-size: 15px; margin-top: 8px;
 <body>
 <header class="bar"><div class="wrap">
   <a href="../"><img src="../../checador/logo.png" alt="De Museo · volver a Diferencias de traslados" width="800" height="143"></a>
-  <nav aria-label="Secciones del manual"><a href="#dia">Tu día</a><a href="#bandeja">La bandeja</a><a href="#resolver">Resolver</a><a href="#problemas">Si algo falla</a><a href="#mes">Cada mes</a></nav>
+  <nav aria-label="Secciones del manual"><a href="#dia">Tu día</a><a href="#bandeja">La bandeja</a><a href="#resolver">Resolver</a><a href="#negativos">Negativos</a><a href="#problemas">Si algo falla</a><a href="#mes">Cada mes</a></nav>
 </div></header>
 
 <main class="wrap">
@@ -164,6 +164,24 @@ footer p { color: var(--on-navy); opacity: .8; font-size: 15px; margin-top: 8px;
       <div><b>Sello roto o distinto</b><p>Revisa la foto y decide: armador, piloto o tienda.</p></div>
       <div><b>No se pudo saber</b><p>“No se pudo determinar”: no baja el score de nadie.</p></div>
     </div>
+  </section>
+
+  <section id="negativos">
+    <div class="head"><h2>Negativos: cada semana</h2><p class="muted">Pestaña <b>Negativos</b>. Se actualiza cada noche. Pide la clave de existencias, la misma del Checador.</p></div>
+    <ol class="steps">
+      <li><span class="n">1</span><h3>Detén lo rojo</h3><p><b>Traslados por detener:</b> van a una tienda que tiene ese producto en negativo. Avisa al CEDIS que no lo valide hasta que la tienda explique el negativo.</p></li>
+      <li><span class="n">2</span><h3>Revisa lo recibido</h3><p><b>Recibidos que taparon un negativo:</b> pide a la tienda una foto del producto en el anaquel. Si la tienda pidió ese traslado, es señal de riesgo.</p></li>
+      <li><span class="n">3</span><h3>Pide explicación</h3><p>Descarga el Excel de su tienda. La tienda llena la columna <b>Explicación</b>. Empieza por los que llevan más de 7 días.</p></li>
+    </ol>
+    <table style="margin-top:20px">
+      <thead><tr><th>Si la tienda explica que…</th><th>Qué se hace</th></tr></thead>
+      <tbody>
+        <tr><td>Un traslado llegó y no se validó</td><td>Validar ese traslado en Odoo.</td></tr>
+        <tr><td>Se cobró con el código de otro producto</td><td>Conteo físico de los dos y ajuste con motivo.</td></tr>
+        <tr><td>No sabe</td><td>Conteo físico y ajuste de inventario. Se anota en su historial.</td></tr>
+      </tbody>
+    </table>
+    <p class="note" style="margin-top:20px">Un negativo se corrige <b>con conteo y ajuste, nunca con un traslado</b>. Ninguna tienda pide traslados para cuadrar.</p>
   </section>
 
   <section id="problemas">

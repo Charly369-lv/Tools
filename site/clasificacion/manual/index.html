@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Manual de Revisión de clasificación De Museo: cómo revisar categorías, autores y editoriales de los libros en Odoo.">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="../../favicon-32.png" sizes="32x32">
+<title>Manual · Revisión de clasificación</title>
+<link rel="stylesheet" href="../../fuentes/fuentes.css">
+<link rel="stylesheet" href="../../estilo/manual.css">
+</head>
+<body>
+<header class="bar"><div class="wrap">
+  <a href="../"><img src="../../checador/logo.png" alt="De Museo, volver a Revisión de clasificación" width="800" height="143"></a>
+  <nav aria-label="Secciones del manual"><a href="#pestanas">Pestañas</a><a href="#decidir">Decidir</a><a href="#odoo">A Odoo</a><a href="#problemas">Si algo falla</a></nav>
+</div></header>
+
+<main class="wrap">
+  <div class="hero">
+    <div class="copy">
+      <h1>Odoo bien clasificado</h1>
+      <p class="lead">Compara la categoría de cada libro con lo que dice la pestaña Metadatos. Tú decides y la app prepara los cambios para Odoo.</p>
+      <div class="acts"><a class="btn" href="../">Abrir la app</a><a class="btn alt" href="#pestanas">Cómo se usa</a></div>
+    </div>
+    <div>
+      <div class="head"><h2>Antes de empezar</h2><p class="muted">Quién la usa: gerencia.</p></div>
+      <ul class="keys"><li><span class="k">1</span><p>La <b>clave de existencias</b>.</p></li><li><span class="k">2</span><p>Solo revisa: Odoo cambia hasta que se aplican los cambios desde GitHub.</p></li></ul>
+    </div>
+  </div>
+
+  <section id="pestanas">
+    <div class="head"><h2>Las cuatro pestañas</h2></div>
+    <ul class="keys"><li><span class="k">1</span><p><b>Categorías:</b> la subcategoría de Odoo contra la que sugiere Metadatos.</p></li><li><span class="k">2</span><p><b>Autores y Editoriales:</b> nombres repetidos o escritos distinto.</p></li><li><span class="k">3</span><p><b>Recuperar bazar:</b> la categoría que tenían los libros antes de pasar a Bazar 1, 2 o 3.</p></li></ul>
+  </section>
+  <section id="decidir">
+    <div class="head"><h2>Decidir rápido</h2></div>
+    <ol class="steps"><li><span class="n">1</span><h3>Mira las combinaciones</h3><p><b>Combinaciones que más se repiten</b> corrige muchos libros de una vez.</p></li><li><span class="n">2</span><h3>Decide</h3><p><b>Dejar la actual</b>, <b>La de Metadatos</b> u otra.</p></li><li><span class="n">3</span><h3>Usa la confianza alta</h3><p><b>Aceptar todas las sugerencias de confianza alta</b> ahorra tiempo.</p></li></ol>
+  </section>
+  <section id="odoo">
+    <div class="head"><h2>Llevar lo aprobado a Odoo</h2></div>
+    <ol class="steps"><li><span class="n">1</span><h3>Prepara</h3><p><b>Preparar cambios para Odoo</b> junta lo decidido en las cuatro pestañas.</p></li><li><span class="n">2</span><h3>Sube</h3><p>El archivo va al repo como <code>sync/cambios/pendiente.json</code>.</p></li><li><span class="n">3</span><h3>Aplica</h3><p>En GitHub, <b>Aplicar cambios en Odoo</b>: primero en modo simular.</p></li></ol>
+  </section>
+
+  <section id="problemas">
+    <div class="head"><h2>Si algo falla</h2></div>
+    <dl class="fail"><div><dt>Clave incorrecta</dt><dd>Es la clave de existencias, la misma del Checador y Resurtido. Pídela a gerencia.</dd></div><div><dt>Una sugerencia no tiene sentido</dt><dd>Metadatos puede traer errores. Deja la actual o elige otra.</dd></div></dl>
+  </section>
+</main>
+
+<footer><div class="wrap">
+  <div><h2>Lista para revisar</h2><p>Empieza por los más vendidos: son los que más se notan en los reportes.</p></div>
+  <a class="btn" href="../">Abrir la app</a>
+</div></footer>
+</body>
+</html>
