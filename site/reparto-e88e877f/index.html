@@ -162,6 +162,7 @@ body .mast :is(a, button, input, select, textarea, summary, [tabindex]):focus-vi
       <div class="row between"><h2 id="rTit">Rondas ya repartidas</h2><span class="small">Juntas: un documento por tienda</span></div>
       <p class="muted" id="rAyu">Sube uno o varios Excel de rondas con el reparto por tienda ya lleno (AME2, DPRD, DPRC…). Se juntan todas, puedes ajustar cualquier cantidad y se crea <b>un borrador por tienda</b> listo para revisar y empacar.</p>
       <label class="drop" id="dropR"><b id="rDropT">Toca aquí o arrastra los Excel de las rondas</b><span class="small" id="rDropS">Puedes elegir varios a la vez. El mismo formato de siempre.</span><input type="file" id="archivosR" multiple accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+      <div class="row" id="pPlant" hidden><button type="button" class="ghost" id="pPlantB">Descargar plantilla para las tiendas</button><span class="small">Excel con PLU, CANTIDAD y TIENDA. Se arma aquí, en tu equipo.</span></div>
       <p class="notice bad" id="rErr" hidden></p>
       <div id="rLista"></div>
     </section>
@@ -170,7 +171,7 @@ body .mast :is(a, button, input, select, textarea, summary, [tabindex]):focus-vi
       <div class="kpis" id="rKpis"></div>
       <div class="leg">Bajo el producto: lo que hay en BOD según el último cálculo. <span class="tag sv">Falta en BOD</span> lo repartido es más de lo que hay · <span class="tag nu">No existe</span> el código no está en el sistema.</div>
       <div class="tbl"><table id="rTabla"></table></div>
-      <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="rOtro">Quitar todo</button><button type="button" id="rCrear">Crear borradores por tienda</button></div>
+      <div class="row" style="justify-content:flex-end"><span id="pExtra" hidden style="display:contents"><button type="button" class="ghost" id="pAjus" title="Si piden más de lo que hay en BOD, lo reparte en proporción a lo que pidió cada tienda">Ajustar a lo que hay en BOD</button><button type="button" class="ghost" id="pNo">Descargar lo que no se puede enviar</button></span><button type="button" class="ghost" id="rOtro">Quitar todo</button><button type="button" id="rCrear">Crear borradores por tienda</button></div>
     </section>
   </div>
 
@@ -634,6 +635,7 @@ function modo(m) {
   if (m === "calc") return;
   const T = TXT[m];
   $("rTit").textContent = T.tit; $("rAyu").innerHTML = T.ayu; $("rDropT").textContent = T.dt; $("rDropS").textContent = T.ds;
+  $("pPlant").hidden = m !== "ped"; $("pExtra").hidden = m !== "ped";
   $("rErr").hidden = true; RON = ESTADO[m]; juntarRondas();
 }
 $("mCalc").onclick = () => modo("calc");
@@ -758,6 +760,57 @@ function pintarRondas() {
     <tfoot><tr class="tot"><td class="c0"><b>Total</b></td>${RT.map(t => `<td class="n"><b>${n0(filas.reduce((s, m) => s + (m.st[t] || 0), 0))}</b></td>`).join("")}<td class="n"><b>${n0(u)}</b></td><td></td></tr></tfoot>`;
   $("rTabla").querySelectorAll("input[data-i]").forEach(inp => inp.onchange = () => { filas[+inp.dataset.i].st[inp.dataset.t] = Math.max(0, Math.round(+inp.value || 0)); pintarRondas(); });
 }
+
+// ---------------------------------------------------------------- pedidos de tiendas: plantilla, ajustar a BOD y lo que no se puede enviar
+const bodDe = plu => { const pid = pidDe(plu); return pid ? Number(D.p[pid][7]) || 0 : null; };
+async function bajarExcel(nombre, hojas) {
+  await window.excelListo; const wb = new ExcelJS.Workbook();
+  for (const h of hojas) {
+    const ws = wb.addWorksheet(h.nombre); ws.columns = h.cols.map(([header, width]) => ({ header, width }));
+    ws.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } }; ws.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF112369" } };
+    h.filas.forEach(f => ws.addRow(f));
+  }
+  const b = new Blob([await wb.xlsx.writeBuffer()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
+}
+$("pPlantB").onclick = () => bajarExcel("Plantilla pedido de tienda.xlsx", [
+  { nombre: "Pedido", cols: [["PLU", 16], ["CANTIDAD", 12], ["TIENDA", 12]], filas: [["123456", 3, D.tiendas[0] || ""]] },
+  { nombre: "Tiendas", cols: [["TIENDA", 12], ["NOMBRE", 30]], filas: D.tiendas.map(t => [t, (D.nombres || {})[t] || ""]) },
+  { nombre: "Cómo llenarla", cols: [["Instrucciones", 90]], filas: [["Una fila por producto. PLU: el código del producto. CANTIDAD: unidades que pide la tienda."], ["TIENDA: el código de la hoja Tiendas. Si el archivo es de una sola tienda, puedes borrar esa columna y poner la tienda en el nombre del archivo (ej. MIRAF pedido.xlsx)."], ["Borra la fila de ejemplo antes de enviarla."]] }
+]);
+$("pAjus").onclick = () => {
+  const cambios = [];
+  for (const m of RM.values()) {
+    const b = bodDe(m.plu); if (b == null) continue;
+    const pedido = RT.reduce((s, t) => s + (m.st[t] || 0), 0); if (pedido <= b) continue;
+    // reparto proporcional con residuos mayores: nadie recibe más de lo que pidió
+    const base = RT.map(t => { const x = (m.st[t] || 0) * b / pedido; return { t, q: Math.floor(x), r: x - Math.floor(x) }; });
+    let sobra = b - base.reduce((s, x) => s + x.q, 0);
+    base.slice().sort((a, c) => c.r - a.r).forEach(x => { if (sobra > 0 && x.r > 0) { x.q++; sobra--; } });
+    base.forEach(x => { if (m.st[x.t] != null || x.q) m.st[x.t] = x.q; });
+    cambios.push(m.plu);
+  }
+  if (!cambios.length) { dialogo(`<h2>Todo cabe</h2><p class="muted">Ningún producto pide más de lo que hay en BOD.</p><div class="row" style="justify-content:flex-end"><button value="x">Entendido</button></div>`); return; }
+  pintarRondas();
+  dialogo(`<h2>Ajustados ${cambios.length} productos</h2><p class="muted">Se bajaron a lo que había en BOD en el último cálculo, en proporción a lo que pidió cada tienda. Lo que falta sale en <b>Descargar lo que no se puede enviar</b>.</p><div class="row" style="justify-content:flex-end"><button value="x">Entendido</button></div>`);
+};
+$("pNo").onclick = () => {
+  const filas = [];
+  for (const m of RM.values()) {
+    const b = bodDe(m.plu), pedidoPor = {};
+    for (const t of RON) for (const r of t.raw) { const ti = r.t || t.fija; if (ti && norm(r.plu) === norm(m.plu)) pedidoPor[ti] = (pedidoPor[ti] || 0) + r.q; }
+    for (const ti of Object.keys(pedidoPor)) {
+      const va = m.st[ti] || 0, falta = pedidoPor[ti] - va; if (falta <= 0) continue;
+      const motivo = b == null ? "El código no existe en el sistema" : b === 0 ? "Sin existencia en bodega central" : va === 0 ? "Se quitó en la revisión" : "No alcanzó: se repartió lo que había";
+      filas.push([ti, (D.nombres || {})[ti] || "", m.plu, m.desc, pedidoPor[ti], va, falta, motivo]);
+    }
+  }
+  if (!filas.length) { dialogo(`<h2>Todo se envía</h2><p class="muted">Cada tienda recibe lo que pidió.</p><div class="row" style="justify-content:flex-end"><button value="x">Entendido</button></div>`); return; }
+  filas.sort((a, c) => D.tiendas.indexOf(a[0]) - D.tiendas.indexOf(c[0]));
+  bajarExcel("Pedidos de tiendas - lo que no se envía " + new Date().toLocaleDateString("es-GT").replace(/\//g, "-") + ".xlsx", [
+    { nombre: "No se envía", cols: [["TIENDA", 10], ["NOMBRE TIENDA", 24], ["PLU", 16], ["DESCRIPCIÓN", 42], ["PIDIÓ", 9], ["VA", 9], ["FALTA", 9], ["MOTIVO", 36]], filas }
+  ]);
+};
 $("rOtro").onclick = () => { RON = []; juntarRondas(); };
 $("rCrear").onclick = () => {
   if (!CFG()) { dialogo(`<h2>Falta conectar el servidor</h2><p class="muted">Abre una vez la app de <b>Despachos</b> en este equipo y entra con tu código: así queda guardada la conexión.</p><div class="row" style="justify-content:flex-end"><button value="x">Entendido</button></div>`); return; }
