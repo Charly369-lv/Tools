@@ -13,7 +13,7 @@
 <body>
 <header class="bar"><div class="wrap">
   <a href="../"><img src="../../checador/logo.png" alt="De Museo, volver a Reparto de pedidos" width="800" height="143"></a>
-  <nav aria-label="Secciones del manual"><a href="#pedido">Un pedido</a><a href="#rondas">Rondas</a><a href="#problemas">Si algo falla</a></nav>
+  <nav aria-label="Secciones del manual"><a href="#pedido">Un pedido</a><a href="#rondas">Rondas</a><a href="#pedidos-tiendas">Pedidos de tiendas</a><a href="#problemas">Si algo falla</a></nav>
 </div></header>
 
 <main class="wrap">
@@ -38,9 +38,15 @@
     <ul class="keys"><li><span class="k">1</span><p><b>Sube varios Excel</b> con el reparto por tienda ya lleno (uno por ronda).</p></li><li><span class="k">2</span><p><b>Si un archivo no dice la tienda,</b> elígela junto al nombre del archivo.</p></li><li><span class="k">3</span><p><b>Crea un borrador por tienda</b> juntando todas las rondas.</p></li></ul>
   </section>
 
+  <section id="pedidos-tiendas">
+    <div class="head"><h2>Pedidos de tiendas</h2><p class="muted">Cuando las tiendas mandan un Excel con lo que necesitan.</p></div>
+    <ol class="steps"><li><span class="n">1</span><h3>Comparte la plantilla</h3><p>En <b>Pedidos de tiendas</b>, toca <b>Descargar plantilla para las tiendas</b> y envíala. Lleva PLU, CANTIDAD y TIENDA.</p></li><li><span class="n">2</span><h3>Sube los pedidos</h3><p>Uno o varios Excel. La tienda sale de la columna TIENDA o del nombre del archivo; si no, elígela junto al archivo.</p></li><li><span class="n">3</span><h3>Ajusta a lo que hay</h3><p>Si un producto dice <b>Falta en BOD</b>, toca <b>Ajustar a lo que hay en BOD</b>: reparte lo disponible en proporción a lo que pidió cada tienda.</p></li><li><span class="n">4</span><h3>Avisa lo que no va</h3><p><b>Descargar lo que no se puede enviar</b> da un Excel por tienda con lo que falta y el motivo. Después crea los borradores.</p></li></ol>
+    <p class="note" style="margin-top:24px">La existencia de BOD es la del último cálculo de la noche. Si acaba de entrar mercadería, revisa que la recepción esté validada antes de ajustar.</p>
+  </section>
+
   <section id="problemas">
     <div class="head"><h2>Si algo falla</h2></div>
-    <dl class="fail"><div><dt>Clave incorrecta</dt><dd>Es la clave de existencias, la misma del Checador y Resurtido. Pídela a gerencia.</dd></div><div><dt>Falta conectar el servidor</dt><dd>Abre una vez Despachos en este equipo y entra con tu código. Después regresa: la conexión queda guardada.</dd></div><div><dt>Falta elegir tienda</dt><dd>Hay un archivo de ronda sin tienda. Elígela en la lista junto al archivo.</dd></div></dl>
+    <dl class="fail"><div><dt>Clave incorrecta</dt><dd>Es la clave de existencias, la misma del Checador y Resurtido. Pídela a gerencia.</dd></div><div><dt>Falta conectar el servidor</dt><dd>Abre una vez Despachos en este equipo y entra con tu código. Después regresa: la conexión queda guardada.</dd></div><div><dt>No reconocí la tienda</dt><dd>La columna TIENDA trae un nombre que no existe. Usa los códigos de la hoja Tiendas de la plantilla.</dd></div><div><dt>Falta elegir tienda</dt><dd>Hay un archivo de ronda sin tienda. Elígela en la lista junto al archivo.</dd></div></dl>
   </section>
 </main>
 
