@@ -800,7 +800,7 @@ $("pNo").onclick = () => {
     const b = bodDe(m.plu), pedidoPor = {};
     for (const t of RON) for (const r of t.raw) { const ti = r.t || t.fija; if (ti && norm(r.plu) === norm(m.plu)) pedidoPor[ti] = (pedidoPor[ti] || 0) + r.q; }
     for (const ti of Object.keys(pedidoPor)) {
-      const va = m.st[ti] || 0, falta = pedidoPor[ti] - va; if (falta <= 0) continue;
+      const va = b == null ? 0 : m.st[ti] || 0, falta = pedidoPor[ti] - va; if (falta <= 0) continue;
       const motivo = b == null ? "El código no existe en el sistema" : b === 0 ? "Sin existencia en bodega central" : va === 0 ? "Se quitó en la revisión" : "No alcanzó: se repartió lo que había";
       filas.push([ti, (D.nombres || {})[ti] || "", m.plu, m.desc, pedidoPor[ti], va, falta, motivo]);
     }
