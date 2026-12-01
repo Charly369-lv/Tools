@@ -639,38 +639,46 @@ function hojaEnvio(pedidos) {
 // 1) Recolectar: una sola lista con el total de cada producto para todas las tiendas, ordenada por ubicación.
 // 2) Repartir: se escanea cada unidad y la app dice a qué tienda va (una caja abierta por tienda).
 // Cada caja se guarda en el pedido de su tienda, igual que al empacar un pedido solo.
-let OLA = null;   // { ids, pedidos:[{id,nombre,tienda,lineas,cajas}], ubic, fase, rec:{pid:n}, boxes:{id:{items,inicio}}, hist:[] }
+// Recolección por ubicación: se elige una ubicación y se ven sus artículos. "Solo hay X" marca lo que no apareció.
+// Al confirmar "Ya recogí todo" se recalcula a qué tienda va cada unidad cuando falta mercadería (olaRecalcular).
+let OLA = null;   // { ids, pedidos, ubic, planes, fase, rec:{pid:n}, cap:{pid:n}, base:{id:{pid:n}}, obj:{id:{pid:n}}, fin, ub, boxes, hist }
 let OIDX = new Map(), OCJ = new Map();
-const olaGuardar = () => lsSet("despacho-ola", { ids: OLA.ids, fase: OLA.fase, rec: OLA.rec, boxes: OLA.boxes, hist: OLA.hist });
+const olaGuardar = () => lsSet("despacho-ola", { ids: OLA.ids, fase: OLA.fase, rec: OLA.rec, cap: OLA.cap, base: OLA.base, obj: OLA.obj, fin: OLA.fin, boxes: OLA.boxes, hist: OLA.hist });
 async function listaOla() {
   cargando("Buscando pedidos por empacar…");
   try {
-    const ts = (await api("traslados", {})).filter(t => t.estado !== "terminado");
+    const [ts0, asig] = await Promise.all([api("traslados", {}), api("asignaciones", {}).catch(() => [])]);
+    const A = new Map(asig.map(a => [a.id, a])), mio = t => A.get(t.id) && A.get(t.id).asignado === OP.codigo;
+    const ts = ts0.filter(t => t.estado !== "terminado").sort((a, b) => (mio(b) ? 1 : 0) - (mio(a) ? 1 : 0));
+    const nMio = ts.filter(mio).length;
     app.innerHTML = `<section class="card"><div class="row between"><h1>Surtir varias tiendas</h1><button type="button" class="ghost sm" id="oVolver">Menú</button></div>
       <p class="muted">Marca los pedidos que vas a surtir juntos. Primero recoges todo en un solo recorrido y después repartes por tienda escaneando.</p>
+      ${nMio ? `<p class="notice good">Tienes <b>${nMio}</b> ${nMio === 1 ? "pedido asignado" : "pedidos asignados"}: ya están marcados arriba.</p>` : ""}
       <div class="row"><button type="button" class="ghost sm" id="oTodos">Marcar todos</button><button type="button" class="ghost sm" id="oNinguno">Quitar todos</button></div>
-      <div class="list">${ts.map(t => `<label class="item" style="cursor:pointer"><span class="row" style="gap:12px;flex-wrap:nowrap"><input type="checkbox" data-oid="${t.id}" style="width:22px;height:22px">
+      <div class="list">${ts.map(t => `<label class="item" style="cursor:pointer"><span class="row" style="gap:12px;flex-wrap:nowrap"><input type="checkbox" data-oid="${t.id}" style="width:22px;height:22px" ${mio(t) ? "checked" : ""}>
         <span><b class="mono">${esc(t.nombre)}</b> · <b>${esc(t.tienda)}</b><br><span class="small">${t.fecha ? esc(hora(t.fecha.replace(" ", "T") + "Z")) : ""}${t.origen ? " · " + esc(t.origen) : ""}</span></span></span>
-        <span class="chip ${t.estado === "en empaque" ? "a" : ""}">${esc(t.estado)}</span></label>`).join("") || '<p class="muted">No hay pedidos pendientes.</p>'}</div>
+        <span class="row" style="gap:6px">${A.get(t.id) ? `<span class="chip ${mio(t) ? "g" : ""}">${mio(t) ? "Asignado a ti" : "Asignado a " + esc(A.get(t.id).asignadoNombre || A.get(t.id).asignado)}</span>` : ""}<span class="chip ${t.estado === "en empaque" ? "a" : ""}">${esc(t.estado)}</span></span></label>`).join("") || '<p class="muted">No hay pedidos pendientes.</p>'}</div>
       <div class="row" style="justify-content:flex-end"><button type="button" id="oEmpezar">Empezar con los marcados</button></div></section>`;
     const cks = () => [...app.querySelectorAll("[data-oid]")];
     $("oVolver").onclick = menu;
     $("oTodos").onclick = () => cks().forEach(c => c.checked = true);
     $("oNinguno").onclick = () => cks().forEach(c => c.checked = false);
-    $("oEmpezar").onclick = () => { const ids = cks().filter(c => c.checked).map(c => +c.dataset.oid); if (ids.length < 1) { sonar("err"); return; } abrirOla({ ids, fase: "rec", rec: {}, boxes: {}, hist: [] }); };
+    $("oEmpezar").onclick = () => { const ids = cks().filter(c => c.checked).map(c => +c.dataset.oid); if (ids.length < 1) { sonar("err"); return; } abrirOla({ ids, fase: "rec", rec: {}, cap: {}, boxes: {}, hist: [] }); };
   } catch (e) { error(e, listaOla); }
 }
 async function abrirOla(est) {
   cargando(`Abriendo ${est.ids.length} pedidos…`);
   try {
     const r = await api("ola", { ids: est.ids });
-    OLA = Object.assign({}, est, { pedidos: r.pedidos.sort((a, b) => a.tienda.localeCompare(b.tienda)), ubic: r.ubicaciones || {} });
+    OLA = Object.assign({ cap: {}, obj: null, fin: false }, est, { pedidos: r.pedidos.sort((a, b) => a.tienda.localeCompare(b.tienda)), ubic: r.ubicaciones || {}, planes: r.planes || {}, ub: null });
     OIDX = new Map(); OCJ = new Map();
     for (const p of OLA.pedidos) for (const l of p.lineas) {
       for (const c of [l.codigo, l.ref, ...(l.alternos || [])]) if (c && !OIDX.has(limpio(c))) OIDX.set(limpio(c), l.pid);
       for (const c of (l.cajas || [])) if (c.codigo && c.qty > 1) OCJ.set(limpio(c.codigo), { pid: l.pid, qty: c.qty });
     }
     for (const p of OLA.pedidos) OLA.boxes[p.id] = OLA.boxes[p.id] || { items: {}, inicio: null };
+    // Lo que ya estaba en cajas cerradas al empezar la ola no se vuelve a recoger
+    if (!OLA.base) { OLA.base = {}; for (const p of OLA.pedidos) { OLA.base[p.id] = {}; for (const l of p.lineas) OLA.base[p.id][l.pid] = olaCajas(p, l.pid); } }
     olaGuardar(); FLASH = null;
     (OLA.fase === "rep" ? pintarRepartir : pintarRecolectar)();
   } catch (e) { error(e, () => abrirOla(est)); }
@@ -678,46 +686,125 @@ async function abrirOla(est) {
 // Totales por producto
 const olaCajas = (p, pid) => p.cajas.reduce((s, c) => s + (c.contenido.find(i => i.pid === pid)?.qty || 0), 0);
 const olaBox = (p, pid) => OLA.boxes[p.id].items[pid]?.qty || 0;
-const olaFalta = (p, l) => l.pide - olaCajas(p, l.pid) - olaBox(p, l.pid);
+// Lo que lleva cada tienda: lo del pedido, o lo recalculado si faltó mercadería al recoger
+const olaPide = (p, l) => OLA.obj && OLA.obj[p.id] && OLA.obj[p.id][l.pid] != null ? OLA.obj[p.id][l.pid] : l.pide;
+const olaBase = (p, pid) => (OLA.base && OLA.base[p.id] && OLA.base[p.id][pid]) || 0;
+const olaFalta = (p, l) => olaPide(p, l) - olaCajas(p, l.pid) - olaBox(p, l.pid);
+const olaGrupo = x => (String(x.ubic || "").split(" · ")[0] || "").trim() || "Sin ubicación";
+const olaLim = x => OLA.cap[x.pid] != null ? Math.min(OLA.cap[x.pid], x.falta) : x.falta;   // lo que se puede recoger
+const olaRec = x => Math.min(olaLim(x), OLA.rec[x.pid] || 0);
+// Productos a recoger: x.falta = lo que hay que tomar de bodega en esta ola (todas las tiendas juntas)
 function olaProductos() {
   const m = new Map();
   for (const p of OLA.pedidos) for (const l of p.lineas) {
-    const x = m.get(l.pid) || { pid: l.pid, nombre: l.nombre, codigo: l.codigo, ref: l.ref, alternos: l.alternos, ubic: OLA.ubic[l.pid] || "", total: 0, falta: 0, tiendas: [] };
-    const f = Math.max(0, olaFalta(p, l));
+    const x = m.get(l.pid) || { pid: l.pid, nombre: l.nombre, codigo: l.codigo, ref: l.ref, precio: l.precio || 0, alternos: l.alternos, ubic: OLA.ubic[l.pid] || "", total: 0, falta: 0, tiendas: [] };
+    const f = Math.max(0, l.pide - olaBase(p, l.pid));
     x.total += l.pide; x.falta += f; x.tiendas.push({ t: p.tienda, n: l.pide, f });
     m.set(l.pid, x);
   }
   return [...m.values()].sort((a, b) => (a.ubic ? 0 : 1) - (b.ubic ? 0 : 1) || a.ubic.localeCompare(b.ubic, "es", { numeric: true }) || a.nombre.localeCompare(b.nombre, "es"));
 }
 function pintarRecolectar() {
-  const ps = olaProductos(), total = ps.reduce((s, x) => s + x.falta, 0), rec = ps.reduce((s, x) => s + Math.min(x.falta, OLA.rec[x.pid] || 0), 0);
+  const ps = olaProductos().filter(x => x.falta), total = ps.reduce((s, x) => s + olaLim(x), 0), rec = ps.reduce((s, x) => s + olaRec(x), 0);
+  const grupos = new Map(); for (const x of ps) { const g = olaGrupo(x); if (!grupos.has(g)) grupos.set(g, []); grupos.get(g).push(x); }
+  const G = [...grupos.entries()].sort((a, b) => (a[0] === "Sin ubicación") - (b[0] === "Sin ubicación") || a[0].localeCompare(b[0], "es", { numeric: true }));
+  if (OLA.ub && !grupos.has(OLA.ub)) OLA.ub = null;
+  const lista = OLA.ub ? grupos.get(OLA.ub) : null;
+  const fmtQ = n => n ? "Q" + Number(n).toLocaleString("es-GT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "";
   app.innerHTML = `<section class="card">
-    <div class="row between"><div><h3>Ola · ${OLA.pedidos.length} tiendas · paso 1 de 2</h3><h1>Recolectar</h1></div>
-      <div class="row"><button type="button" class="ghost sm" id="oSalir">Salir</button><button type="button" class="ghost sm" id="oImp">Imprimir lista</button></div></div>
-    <p class="muted">Recoge el total de cada producto para todas las tiendas en un solo recorrido. Si quieres llevar la cuenta, escanea lo que vas tomando (es opcional).</p>
-    <div class="kpis"><div class="kpi"><span>Unidades</span><b>${total}</b></div><div class="kpi"><span>Productos</span><b>${ps.filter(x => x.falta).length}</b></div><div class="kpi"><span>Escaneado</span><b>${rec}</b></div></div>
+    <div class="row between"><div><h3>Ola · ${OLA.pedidos.length} tiendas · paso 1 de 2</h3><h1>${lista ? esc(OLA.ub) : "Recolectar"}</h1></div>
+      <div class="row">${lista ? '<button type="button" class="ghost sm" id="oUbs">← Ubicaciones</button>' : ""}<button type="button" class="ghost sm" id="oSalir">Salir</button><button type="button" class="ghost sm" id="oImp">Imprimir lista</button></div></div>
+    <p class="muted">${lista ? "Toma estos artículos y escanea cada unidad. Si no encuentras todo, toca <b>Solo hay…</b> y pon cuántas hay." : "Ve a cada ubicación y tócala para ver lo que tienes que tomar ahí. Puedes recoger por tandas: sales y continúas después en este equipo."}</p>
+    <div class="kpis"><div class="kpi"><span>Unidades</span><b>${total}</b></div><div class="kpi"><span>Recogido</span><b>${rec}</b></div><div class="kpi"><span>Ubicaciones</span><b>${G.filter(([, xs]) => xs.some(x => olaRec(x) < olaLim(x))).length}</b> <span style="display:inline">de ${G.length}</span></div></div>
     <div class="bar"><i style="width:${total ? Math.round(rec / total * 100) : 0}%"></i></div>
-    <form class="scan" id="fScan" autocomplete="off"><input id="sc" placeholder="Escanea lo que tomas (opcional)" inputmode="none"><button type="submit">+1</button></form>
+    <form class="scan" id="fScan" autocomplete="off"><input id="sc" placeholder="Escanea cada unidad que tomas" inputmode="none"><button type="submit">+1</button></form>
     ${FLASH ? `<div class="flash ${FLASH.t}">${FLASH.h}${FLASH.s ? `<small>${FLASH.s}</small>` : ""}</div>` : ""}
-    <div class="row" style="justify-content:flex-end"><button type="button" class="ok" id="oRepartir">Ya recogí: repartir por tienda</button></div>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="oTanda" ${rec ? "" : "disabled"}>Repartir lo que llevo</button><button type="button" class="ok" id="oRepartir">Ya recogí todo: repartir</button></div>
   </section>
-  <section class="card"><div class="tbl" style="max-height:none"><table><thead><tr><th>Ubicación</th><th>Producto</th><th class="n">Tomar</th><th class="n">Escaneado</th><th>Tiendas</th></tr></thead><tbody>
-    ${ps.filter(x => x.falta).map(x => { const r = Math.min(x.falta, OLA.rec[x.pid] || 0); return `<tr class="${r >= x.falta ? "done" : r ? "cur" : ""}"><td class="mono small">${esc(x.ubic || "—")}</td>
-      <td><b>${esc(x.nombre)}</b><div class="small mono">${esc(x.codigo)}${x.ref ? " · " + esc(x.ref) : ""}</div></td><td class="n big">${x.falta}</td><td class="n">${r >= x.falta ? "✓" : r}</td>
-      <td class="small">${x.tiendas.filter(t => t.f).map(t => `${esc(t.t)} ${t.f}`).join(" · ")}</td></tr>`; }).join("") || '<tr><td colspan="5" class="muted">Todo está repartido.</td></tr>'}
-  </tbody></table></div></section>`;
+  ${lista ? `<section class="card"><div class="tbl" style="max-height:none"><table><thead><tr><th>Producto</th><th class="n">Precio</th><th class="n">Tomar</th><th class="n">Recogido</th><th>Tiendas</th><th></th></tr></thead><tbody>
+    ${lista.map(x => { const r = olaRec(x), L = olaLim(x); return `<tr class="${r >= L ? "done" : r ? "cur" : ""}">
+      <td><b>${esc(x.nombre)}</b><div class="small mono">${esc(x.ref || "")}${x.codigo ? " · " + esc(x.codigo) : ""}</div>${String(x.ubic).includes(" · ") ? `<div class="small">También en: ${esc(String(x.ubic).split(" · ").slice(1).join(" · "))}</div>` : ""}</td>
+      <td class="n small">${fmtQ(x.precio)}</td>
+      <td class="n big">${L}${OLA.cap[x.pid] != null ? `<div class="small" style="font-weight:600">de ${x.falta}</div>` : ""}</td><td class="n">${r >= L ? "✓" : r}</td>
+      <td class="small">${x.tiendas.filter(t => t.f).map(t => `${esc(t.t)} ${t.f}`).join(" · ")}</td>
+      <td><button type="button" class="ghost sm" data-solo="${x.pid}">${OLA.cap[x.pid] != null ? "Cambiar" : "Solo hay…"}</button></td></tr>`; }).join("")}
+  </tbody></table></div></section>`
+  : `<section class="list">${G.map(([g, xs]) => { const t = xs.reduce((s, x) => s + olaLim(x), 0), r = xs.reduce((s, x) => s + olaRec(x), 0);
+      return `<button type="button" class="item" data-ub="${esc(g)}"><span><b>${esc(g)}</b><br><span class="small">${xs.length} ${xs.length === 1 ? "artículo" : "artículos"} · ${t} uds.</span></span><span class="chip ${r >= t ? "g" : r ? "a" : ""}">${r >= t ? "Listo ✓" : r + " de " + t}</span></button>`; }).join("") || '<p class="muted">No hay nada que recoger.</p>'}</section>`}`;
   const sc = $("sc"); sc.focus();
   $("fScan").onsubmit = e => {
     e.preventDefault(); const c = limpio(sc.value); sc.value = ""; if (!c) return;
     const cj = OCJ.get(c), pid = cj ? cj.pid : OIDX.get(c), n = cj ? cj.qty : 1, x = pid && ps.find(y => y.pid === pid);
     if (!x) { sonar("err"); FLASH = { t: "err", h: "Este producto no va en ninguno de estos pedidos", s: "Regrésalo a su lugar." }; return pintarRecolectar(); }
-    if ((OLA.rec[pid] || 0) + n > x.falta) { sonar("err"); FLASH = { t: "err", h: (OLA.rec[pid] || 0) >= x.falta ? `Ya tienes todo: ${esc(x.nombre)}` : `Esa caja trae ${n} y solo faltan ${x.falta - (OLA.rec[pid] || 0)}`, s: `Se necesitan ${x.falta}. Regresa el sobrante.` }; return pintarRecolectar(); }
-    OLA.rec[pid] = (OLA.rec[pid] || 0) + n; olaGuardar(); sonar("ok");
-    FLASH = { t: "ok", h: `+${n} ${esc(x.nombre)}${cj ? " (caja cerrada)" : ""}`, s: `Llevas ${OLA.rec[pid]} de ${x.falta}` }; pintarRecolectar();
+    const L = olaLim(x), ya = OLA.rec[pid] || 0;
+    if (ya + n > L) { sonar("err"); FLASH = { t: "err", h: ya >= L ? `Ya tienes todo: ${esc(x.nombre)}` : `Esa caja trae ${n} y solo faltan ${L - ya}`, s: `Se necesitan ${L}. Regresa el sobrante.` }; return pintarRecolectar(); }
+    OLA.rec[pid] = ya + n; olaGuardar(); sonar("ok");
+    FLASH = { t: "ok", h: `+${n} ${esc(x.nombre)}${cj ? " (caja cerrada)" : ""}`, s: `Llevas ${OLA.rec[pid]} de ${L}${olaGrupo(x) !== OLA.ub ? " · ubicación " + esc(olaGrupo(x)) : ""}` }; pintarRecolectar();
   };
-  $("oSalir").onclick = () => { if (confirm("¿Salir de la ola? Puedes retomarla después desde el menú.")) menu(); };
-  $("oImp").onclick = () => imprimirRecoleccion(ps.filter(x => x.falta));
-  $("oRepartir").onclick = () => { OLA.fase = "rep"; olaGuardar(); FLASH = null; pintarRepartir(); };
+  app.querySelectorAll("[data-ub]").forEach(b => b.onclick = () => { OLA.ub = b.dataset.ub; FLASH = null; pintarRecolectar(); });
+  if ($("oUbs")) $("oUbs").onclick = () => { OLA.ub = null; FLASH = null; pintarRecolectar(); };
+  app.querySelectorAll("[data-solo]").forEach(b => b.onclick = () => olaSoloHay(ps.find(x => x.pid === +b.dataset.solo)));
+  $("oSalir").onclick = () => { if (confirm("¿Salir de la ola? Lo recogido queda guardado en este equipo y puedes continuar desde el menú.")) menu(); };
+  $("oImp").onclick = () => imprimirRecoleccion(ps);
+  $("oTanda").onclick = () => { OLA.fase = "rep"; olaGuardar(); FLASH = { t: "info", h: "Repartiendo una tanda", s: "Reparte lo que traes. Después regresa a Recolectar para seguir." }; pintarRepartir(); };
+  $("oRepartir").onclick = () => olaFinRecoleccion(ps);
+}
+// "Solo hay X": lo que de verdad está en la ubicación. Las demás unidades se recalculan al terminar de recoger.
+function olaSoloHay(x) {
+  const d = dialogo(`<h2>¿Cuántas hay?</h2><p class="small"><b>${esc(x.nombre)}</b> · se necesitan ${x.falta}. Pon cuántas encontraste en total (0 si no hay ninguna).</p>
+    <label class="f">Unidades que sí hay<input id="shQ" type="number" min="0" max="${x.falta}" value="${OLA.cap[x.pid] != null ? OLA.cap[x.pid] : Math.min(x.falta, OLA.rec[x.pid] || 0)}" style="font:700 22px var(--f-mono)"></label>
+    <div class="row" style="justify-content:flex-end">${OLA.cap[x.pid] != null ? '<button type="button" class="ghost" id="shQuitar">Sí hay todo</button>' : ""}<button type="button" class="ghost" id="shNo">Cancelar</button><button type="submit">Guardar</button></div>`, () => $("shQ").select());
+  $("shNo").onclick = () => d.close();
+  if ($("shQuitar")) $("shQuitar").onclick = () => { delete OLA.cap[x.pid]; olaGuardar(); d.close(); FLASH = null; pintarRecolectar(); };
+  $("dlgForm").onsubmit = e => {
+    e.preventDefault(); const n = Math.max(0, Math.min(x.falta, Math.round(+$("shQ").value || 0)));
+    if (n >= x.falta) delete OLA.cap[x.pid]; else OLA.cap[x.pid] = n;
+    if ((OLA.rec[x.pid] || 0) > n) OLA.rec[x.pid] = n;
+    olaGuardar(); d.close(); sonar("ok");
+    FLASH = { t: "info", h: `${esc(x.nombre)}: hay ${n} de ${x.falta}`, s: n < x.falta ? "Al terminar de recoger se recalcula a qué tiendas les toca." : "" }; pintarRecolectar();
+  };
+}
+// Lo recogido de cada producto: lo que dijo "Solo hay", lo escaneado o, si no se escaneó, lo completo
+function olaRecogido(x) { return OLA.cap[x.pid] != null ? Math.min(OLA.cap[x.pid], x.falta) : (OLA.rec[x.pid] || 0) > 0 ? Math.min(OLA.rec[x.pid], x.falta) : x.falta; }
+function olaFinRecoleccion(ps) {
+  const menos = ps.filter(x => olaRecogido(x) < x.falta), sinEsc = ps.filter(x => OLA.cap[x.pid] == null && !(OLA.rec[x.pid] > 0));
+  if (!menos.length && !sinEsc.length) { OLA.fin = true; OLA.obj = null; OLA.fase = "rep"; olaGuardar(); FLASH = null; return pintarRepartir(); }
+  const d = dialogo(`<h2>Terminar de recoger</h2>
+    ${menos.length ? `<p class="notice bad">Recogiste menos de lo pedido en <b>${menos.length}</b> ${menos.length === 1 ? "producto" : "productos"}. La app recalcula sola cuánto va a cada tienda: primero se quita a las que todavía tienen existencia y venden menos; ninguna tienda agotada se queda sin nada mientras otra reciba más de 1.</p>
+      <div class="tbl" style="max-height:30vh"><table><tbody>${menos.map(x => `<tr><td>${esc(x.nombre)}</td><td class="n"><b>${olaRecogido(x)}</b> de ${x.falta}</td></tr>`).join("")}</tbody></table></div>` : ""}
+    ${sinEsc.length ? `<p class="notice">${sinEsc.length} ${sinEsc.length === 1 ? "producto no se escaneó y se toma" : "productos no se escanearon y se toman"} como completos. Si no es así, regresa y usa <b>Solo hay…</b>.</p>` : ""}
+    <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="frNo">Regresar</button><button type="submit" class="ok">Confirmar y repartir</button></div>`);
+  $("frNo").onclick = () => d.close();
+  $("dlgForm").onsubmit = e => {
+    e.preventDefault(); const cambios = olaRecalcular(ps); OLA.fin = true; OLA.fase = "rep"; olaGuardar(); d.close();
+    FLASH = cambios ? { t: "info", h: `Reparto recalculado en ${cambios} ${cambios === 1 ? "producto" : "productos"}`, s: "La pantalla ya te dice a qué tienda va cada unidad con lo que sí se recogió." } : null;
+    pintarRepartir();
+  };
+}
+// Regla cuando falta mercadería (una unidad a la vez, hasta que cuadre con lo recogido):
+//  1) se quita a las tiendas que todavía tienen existencia; 2) luego a las que reciben más de 1; 3) al final, a las que reciben 1.
+//  En cada grupo, primero a la que vende menos (empate: a la que recibe más). Nunca baja de lo que ya está en sus cajas.
+function olaRecalcular(ps) {
+  OLA.obj = {}; let n = 0;
+  for (const x of ps) {
+    const R = olaRecogido(x); if (R >= x.falta) continue;
+    const E = [];
+    for (const p of OLA.pedidos) { const l = p.lineas.find(y => y.pid === x.pid); if (!l) continue;
+      const base = olaBase(p, l.pid), need = Math.max(0, l.pide - base), piso = Math.max(0, olaCajas(p, l.pid) - base + olaBox(p, l.pid));
+      const pl = (OLA.planes[p.id] || {})[l.pid] || [0, 0];
+      E.push({ p, l, base, a: need, piso, tiene: Number(pl[0]) || 0, vende: Number(pl[1]) || 0 }); }
+    let sobra = E.reduce((s, e) => s + e.a, 0) - Math.max(R, E.reduce((s, e) => s + e.piso, 0));
+    while (sobra > 0) {
+      const c = E.filter(e => e.a > e.piso); if (!c.length) break;
+      const nivel = e => e.tiene > 0 ? 0 : e.a > 1 ? 1 : 2;
+      c.sort((a, b) => nivel(a) - nivel(b) || a.vende - b.vende || b.a - a.a || a.p.tienda.localeCompare(b.p.tienda));
+      c[0].a--; sobra--;
+    }
+    for (const e of E) (OLA.obj[e.p.id] = OLA.obj[e.p.id] || {})[e.l.pid] = e.base + e.a;
+    n++;
+  }
+  if (!n) OLA.obj = null;
+  return n;
 }
 function imprimirRecoleccion(ps) {
   const w = window.open("", "_blank"); if (!w) { alert("Permite las ventanas emergentes para imprimir."); return; }
@@ -729,21 +816,21 @@ function imprimirRecoleccion(ps) {
   w.document.close();
 }
 function pintarRepartir() {
-  const tot = OLA.pedidos.reduce((s, p) => s + p.lineas.reduce((a, l) => a + l.pide, 0), 0);
-  const hecho = OLA.pedidos.reduce((s, p) => s + p.lineas.reduce((a, l) => a + Math.min(l.pide, olaCajas(p, l.pid) + olaBox(p, l.pid)), 0), 0);
+  const tot = OLA.pedidos.reduce((s, p) => s + p.lineas.reduce((a, l) => a + olaPide(p, l), 0), 0);
+  const hecho = OLA.pedidos.reduce((s, p) => s + p.lineas.reduce((a, l) => a + Math.min(olaPide(p, l), olaCajas(p, l.pid) + olaBox(p, l.pid)), 0), 0);
   const ult = OLA.ultimo;
   app.innerHTML = `<section class="card">
-    <div class="row between"><div><h3>Ola · ${OLA.pedidos.length} tiendas · paso 2 de 2</h3><h1>Repartir por tienda</h1></div>
+    <div class="row between"><div><h3>Ola · ${OLA.pedidos.length} tiendas · paso 2 de 2${OLA.fin ? "" : " · tanda"}</h3><h1>Repartir por tienda</h1></div>
       <div class="row"><button type="button" class="ghost sm" id="oAtras">← Recolectar</button><button type="button" class="ghost sm" id="oSalir">Salir</button></div></div>
     <div class="kpis"><div class="kpi"><span>Repartido</span><b>${hecho}</b> <span style="display:inline">de ${tot}</span></div><div class="kpi"><span>Cajas cerradas</span><b>${OLA.pedidos.reduce((s, p) => s + p.cajas.length, 0)}</b></div></div>
     <div class="bar"><i style="width:${tot ? Math.round(hecho / tot * 100) : 0}%"></i></div>
     <form class="scan" id="fScan" autocomplete="off"><input id="sc" placeholder="Escanea cada unidad" inputmode="none"><button type="submit">+1</button></form>
     ${FLASH ? `<div class="flash ${FLASH.t}" ${FLASH.tienda ? 'style="font-size:22px"' : ""}>${FLASH.tienda ? `<span style="font-size:clamp(44px,9vw,72px);line-height:1;font-weight:900">→ ${esc(FLASH.tienda)}</span>` : ""}${FLASH.h}${FLASH.s ? `<small>${FLASH.s}</small>` : ""}</div>`
       : '<div class="flash info">Escanea una unidad y ponla en la caja de la tienda que te indique la pantalla.</div>'}
-    <div class="row"><button type="button" class="ghost" id="oDeshacer" ${OLA.hist.length ? "" : "disabled"}>Quitar el último</button><button type="button" class="ghost" id="oManual">Ingresar a mano</button><button type="button" id="oTerminar">Terminar ola</button></div>
+    <div class="row"><button type="button" class="ghost" id="oDeshacer" ${OLA.hist.length ? "" : "disabled"}>Quitar el último</button><button type="button" class="ghost" id="oManual">Ingresar a mano</button><button type="button" id="oTerminar" ${OLA.fin ? "" : 'title="Primero termina de recoger"'}>Terminar ola</button></div>
   </section>
   <section class="tiles">${OLA.pedidos.map(p => {
-    const pide = p.lineas.reduce((a, l) => a + l.pide, 0), lleva = p.lineas.reduce((a, l) => a + Math.min(l.pide, olaCajas(p, l.pid) + olaBox(p, l.pid)), 0);
+    const pide = p.lineas.reduce((a, l) => a + olaPide(p, l), 0), lleva = p.lineas.reduce((a, l) => a + Math.min(olaPide(p, l), olaCajas(p, l.pid) + olaBox(p, l.pid)), 0);
     const u = Object.values(OLA.boxes[p.id].items).reduce((a, i) => a + i.qty, 0);
     return `<div class="tile ${ult === p.id ? "on" : ""} ${lleva >= pide ? "full" : ""}"><div class="row between"><b class="tt">${esc(p.tienda)}</b><span class="small mono">${esc(p.nombre)}</span></div>
       <div class="small">${lleva} de ${pide} · caja ${p.cajas.length + 1}: <b>${u}</b> uds.${p.cajas.length ? ` · ${p.cajas.length} cerradas` : ""}</div>
@@ -835,6 +922,7 @@ function olaCerrar(id) {
   };
 }
 function olaTerminar() {
+  if (!OLA.fin) { sonar("err"); FLASH = { t: "err", h: "Todavía no terminas de recoger", s: "Regresa a Recolectar y toca <b>Ya recogí todo</b>; así se recalcula lo que falte." }; return pintarRepartir(); }
   const abiertas = OLA.pedidos.filter(p => Object.keys(OLA.boxes[p.id].items).length);
   if (abiertas.length) { sonar("err"); FLASH = { t: "err", h: "Primero cierra las cajas abiertas", s: "Tiendas con caja abierta: " + abiertas.map(p => esc(p.tienda)).join(", ") }; return pintarRepartir(); }
   const con = OLA.pedidos.filter(p => p.cajas.length), sin = OLA.pedidos.filter(p => !p.cajas.length);
@@ -845,7 +933,7 @@ function olaTerminar() {
     <p>Se terminan ${con.length} pedidos${sin.length ? `. Quedan pendientes (sin cajas): ${sin.map(p => esc(p.tienda)).join(", ")}` : ""}.</p>
     ${falt.length ? `<p class="notice bad">Faltan ${falt.reduce((s, x) => s + x.f, 0)} unidades en ${falt.length} líneas. Indica el motivo.</p>
       <label class="f">Motivo para todos<select id="fTodos"><option value="">(elegir uno por uno)</option><option>No hay en estante</option><option>Dañado</option><option>Se manda después</option><option>Otro</option></select></label>
-      <div class="tbl" style="max-height:38vh"><table><tbody>${falt.map((x, i) => `<tr><td><b>${esc(x.p.tienda)}</b> · ${esc(x.l.nombre)}<div class="small">Faltan ${x.f}</div></td><td><select data-fm="${i}"><option>No hay en estante</option><option>Dañado</option><option>Se manda después</option><option>Otro</option></select></td></tr>`).join("")}</tbody></table></div>`
+      <div class="tbl" style="max-height:38vh"><table><tbody>${falt.map((x, i) => `<tr><td><b>${esc(x.p.tienda)}</b> · ${esc(x.l.nombre)}<div class="small">Faltan ${x.f}${olaPide(x.p, x.l) < x.l.pide ? " · recalculado por falta en bodega" : ""}</div></td><td><select data-fm="${i}"><option>No hay en estante</option><option>Dañado</option><option>Se manda después</option><option>Otro</option></select></td></tr>`).join("")}</tbody></table></div>`
       : '<p class="notice good">Todas las tiendas quedaron completas. ✓</p>'}
     <p class="small" id="tEst"></p>
     <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="tNo">Seguir</button><button type="submit">Terminar</button></div>`);
@@ -865,6 +953,7 @@ function olaTerminar() {
     const hojas = con.map(p => ({ nombre: p.nombre, tienda: p.tienda, cajas: p.cajas.map(c => ({ caja: c.caja, sello: c.sello, unidades: c.unidades })) }));
     lsDel("despacho-ola"); OLA = null; d.close(); sonar(errores.length ? "err" : "bien");
     app.innerHTML = `<section class="card"><h1>Ola terminada</h1><p>${con.length} pedidos terminados.</p>
+      <div class="tbl"><table><thead><tr><th>Tienda</th><th>Documento</th><th class="n">Cajas</th><th class="n">Unidades</th></tr></thead><tbody>${hojas.map(h => `<tr><td><b>${esc(h.tienda)}</b></td><td class="mono">${esc(h.nombre)}</td><td class="n">${h.cajas.length}</td><td class="n">${h.cajas.reduce((s, c) => s + Number(c.unidades || 0), 0)}</td></tr>`).join("")}</tbody></table></div>
       ${errores.length ? `<p class="notice bad">Las cajas quedaron guardadas, pero revisa con tu supervisor:<br>${errores.map(esc).join("<br>")}</p>` : '<p class="notice good">Todo quedó registrado. ✓</p>'}
       <p class="muted">Imprime las hojas de envío (una por tienda, con "caja 1 de N" y sus sellos) y pega cada una en la caja 1 de su tienda.</p>
       <div class="row"><button type="button" id="oHoj">Imprimir hojas de envío</button><button type="button" class="ghost" id="oMenu">Menú</button></div></section>`;
