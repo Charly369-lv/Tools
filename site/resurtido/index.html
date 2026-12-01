@@ -730,16 +730,18 @@ async function api(accion, datos, op) {
   return j.datos;
 }
 function dialogo(html) { $("dlgForm").innerHTML = html; const d = $("dlg"); try { d.showModal(); } catch (e) { d.setAttribute("open", ""); } return d; }
-async function enviarPedido(t, ls, cod, estado) {
-  const partes = []; for (let i = 0; i < ls.length; i += 120) partes.push(ls.slice(i, i + 120).map(l => [l.pid, l.q]));
+async function enviarPedido(t, ls, cod, estado, asignar) {
+  // Por línea: [producto, cantidad, tiene la tienda, vendió en 12 semanas] para que Despachos recalcule si falta mercadería
+  const V = new Map(D.s[t].v.map(r => [r[0], [Math.max(0, r[4] || 0), (r[1] || 0) + (r[2] || 0) + (r[3] || 0)]]));
+  const partes = []; for (let i = 0; i < ls.length; i += 120) partes.push(ls.slice(i, i + 120).map(l => [l.pid, l.q, ...(V.get(l.pid) || [0, 0])]));
   let pedido = 0;
   for (let i = 0; i < partes.length; i++) {
     estado(`${t}: enviando ${partes.length > 1 ? `parte ${i + 1} de ${partes.length}` : "pedido"}…`);
-    const r = await api("resurtido", pedido ? { pedido, lineas: partes[i], tienda: t } : { tienda: t, borrador: D.bor[t] ? D.bor[t].id : 0, lineas: partes[i], plan: PLAN.modo === "auto" ? "" : (PLAN.nombre || `${PLAN.dias} días ${PLAN.provs.map(i => D.prov[i]).concat(PLAN.cats.map(catNom)).join(", ")}`).slice(0, 60) }, cod);
+    const r = await api("resurtido", pedido ? { pedido, lineas: partes[i], tienda: t, asignar } : { tienda: t, asignar, borrador: D.bor[t] ? D.bor[t].id : 0, lineas: partes[i], plan: PLAN.modo === "auto" ? "" : (PLAN.nombre || `${PLAN.dias} días ${PLAN.provs.map(i => D.prov[i]).concat(PLAN.cats.map(catNom)).join(", ")}`).slice(0, 60) }, cod);
     pedido = r.pedido;
   }
   estado(`${t}: confirmando…`);
-  return (await api("resurtido", { pedido, fin: true, tienda: t }, cod)).nombre;
+  return (await api("resurtido", { pedido, fin: true, tienda: t, asignar }, cod)).nombre;
 }
 function aprobar(tiendas) {
   if (!CFG()) {
@@ -755,10 +757,21 @@ function aprobar(tiendas) {
       <tr><td><b>Total</b></td><td></td><td class="n"><b>${fmt(total)}</b> uds.</td></tr></tbody></table></div>
     <p class="muted">Se crea un pedido por tienda y aparecen en Despachos. ${plan.length > 1 ? "Ahí el CEDIS los recoge todos juntos con <b>Surtir varias tiendas</b> y luego reparte por tienda." : ""}</p>
     <label class="small" style="font-weight:700;display:grid;gap:4px">Tu código de supervisor<input id="opCod" value="${esc(op && op.rol === "SUPERVISOR" ? op.codigo : "")}" autocomplete="off" style="text-transform:uppercase"></label><label class="small" style="font-weight:700;display:grid;gap:4px">Tu PIN<input type="password" id="opPin" inputmode="numeric" maxlength="6" autocomplete="off"></label>
+    <label class="small" style="font-weight:700;display:grid;gap:4px">¿Quién lo recoge en bodega?<select id="opAsig"><option value="">Sin asignar (cualquiera del CEDIS)</option></select><span style="font-weight:400" id="opAsigAyu">Escribe tu código y PIN para ver la lista de operadores.</span></label>
     <p class="notice bad" id="apErr" hidden></p><p class="small" id="apEst"></p>
     <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="apNo">Cancelar</button><button type="submit" class="ok" id="apSi">Aprobar ${fmt(total)} unidades</button></div>`);
   $("apNo").onclick = () => d.close();
   setTimeout(() => $("opCod").focus(), 50);
+  // Lista de operadores del CEDIS: se pide al servidor con el código y PIN del supervisor
+  let opsCargados = false;
+  $("opPin").onchange = async () => {
+    const cod = $("opCod").value.trim().toUpperCase(); if (opsCargados || !cod || !$("opPin").value.trim()) return;
+    try {
+      const ops = (await api("operadores", {}, cod)).filter(o => o.rol === "CEDIS" || o.rol === "SUPERVISOR");
+      $("opAsig").innerHTML = '<option value="">Sin asignar (cualquiera del CEDIS)</option>' + ops.map(o => `<option value="${esc(o.codigo)}">${esc(o.nombre || o.codigo)} · ${esc(o.codigo)}</option>`).join("");
+      $("opAsigAyu").textContent = "Lo verá primero en Despachos → Surtir varias tiendas a la vez."; opsCargados = true;
+    } catch (er) { $("opAsigAyu").textContent = er.message; }
+  };
   $("dlgForm").onsubmit = async e => {
     e.preventDefault();
     const cod = $("opCod").value.trim().toUpperCase(); if (!cod) return;
@@ -769,7 +782,7 @@ function aprobar(tiendas) {
     const hechos = [], fallos = [];
     for (const x of plan) {
       try {
-        const nombre = await enviarPedido(x.t, x.ls, cod, m => $("apEst").textContent = m);
+        const nombre = await enviarPedido(x.t, x.ls, cod, m => $("apEst").textContent = m, $("opAsig").value);
         hechos.push({ t: x.t, nombre, u: x.ls.reduce((a, l) => a + l.q, 0) });
         const a = aprobados(); a[x.t] = nombre; lsSet(aprKey(), a);
         lsDel(edKey(x.t)); delete D.bor[x.t]; SEL.delete(x.t); guardarSel();
@@ -778,6 +791,7 @@ function aprobar(tiendas) {
     d.close();
     dialogo(`<h2>${hechos.length ? "Listo ✓" : "No se pudo crear"}</h2>
       ${hechos.length ? `<div class="tbl"><table><tbody>${hechos.map(h => `<tr><td><b>${esc(h.t)}</b></td><td class="mono">${esc(h.nombre)}</td><td class="n">${fmt(h.u)} uds.</td></tr>`).join("")}</tbody></table></div>
+        ${$("opAsig").value ? `<p class="notice good">Asignados a <b>${esc($("opAsig").selectedOptions[0].textContent)}</b>.</p>` : ""}
         <p class="muted">Ya están en Despachos para empacar${hechos.length > 1 ? " (usa <b>Surtir varias tiendas a la vez</b>)" : ""}. Mañana el cálculo los cuenta como "en camino".</p>` : ""}
       ${fallos.length ? `<p class="notice bad">${fallos.map(esc).join("<br>")}</p>` : ""}
       <div class="row" style="justify-content:flex-end"><button type="submit">Volver a las tiendas</button></div>`);
