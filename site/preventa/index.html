@@ -86,6 +86,8 @@ td input[type=number] { width: 78px; text-align: right; font-weight: 700; min-he
 .aviso b.k { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; padding-top: 2px; }
 .aviso button { min-height: 36px; padding: 6px 10px; font-size: 13px; }
 .flag { color: var(--red); font-weight: 800; }
+.mbx ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 14px; }
+.bm { display: inline-block; background: var(--gold); color: #111a3d; font-weight: 800; padding: 8px 14px; border-radius: 8px; text-decoration: none; cursor: grab; }
 .temas { display: grid; gap: 6px; }
 .tema { display: grid; grid-template-columns: minmax(140px, 260px) 1fr auto; gap: 10px; align-items: center; font-size: 13px; }
 .tema .bar { height: 10px; background: var(--soft); border-radius: 5px; overflow: hidden; }
@@ -144,6 +146,8 @@ details summary { cursor: pointer; font-weight: 700; }
         <label>Máximo por título<input type="number" id="aMax" min="5" max="500" step="1" value="60"></label>
         <label>Descuento de la editorial (%)<input type="number" id="aDesc" min="0" max="80" step="1" value="0"><span>Para calcular el costo del pedido.</span></label>
         <label class="chk"><input type="checkbox" id="aEsp" checked> Preventa de España: pedir aquí solo ediciones especiales, tapa dura y bolsillo (lo demás, a la editorial en México)</label>
+        <label>Pesos mexicanos por euro<input type="number" id="aFx" min="1" step="0.01" value="20"><span>Para comparar con los precios de México.</span></label>
+        <label>IVA de España a sumar (%)<input type="number" id="aIva" min="0" max="25" step="1" value="4"><span>Si el precio de la preventa viene sin IVA.</span></label>
         <label class="chk"><input type="checkbox" id="aIdioma" checked> Descartar catalán, gallego y euskera</label>
         <label class="chk"><input type="checkbox" id="aTema" checked> Usar el tema para las novedades sin historial (lo que vende un título típico de ese tema)</label>
         <label class="chk"><input type="checkbox" id="aGb" checked> Buscar el tema en Google Books (solo se envía el ISBN)</label>
@@ -162,6 +166,16 @@ details summary { cursor: pointer; font-weight: 700; }
     </div>
     <p class="muted" id="resInfo"></p>
     <p class="muted" id="gbInfo" aria-live="polite"></p>
+    <section class="card mbx" id="mbxCard">
+      <h3>¿Sale más barato en México? Precios de Metabooks México</h3>
+      <p class="muted" id="mbxInfo">Compara cada título con el catálogo oficial de México: si existe allá, a qué precio y con qué editorial. La búsqueda corre dentro de tu sesión de Metabooks.</p>
+      <ol>
+        <li>Solo la primera vez: arrastra este botón a la barra de favoritos del navegador → <a class="bm" id="bmLink" href="#" title="Arrástralo a tus favoritos">De Museo · Metabooks</a></li>
+        <li><button type="button" id="btnMbxCopy">Copiar la lista de títulos</button> <span class="muted" id="mbxCopied"></span></li>
+        <li>Abre <a href="https://app.mx.metabooks.com/" target="_blank" rel="noopener">Metabooks México</a> con tu usuario, toca el favorito «De Museo · Metabooks» y pega la lista. Busca título por título (unos 3 segundos cada uno) y al terminar descarga <b>metabooks-mexico.json</b>.</li>
+        <li><label class="ghost" style="display:inline-block;cursor:pointer;border:2px solid var(--line);border-radius:8px;padding:9px 14px;font-weight:700">Subir metabooks-mexico.json<input type="file" id="mbxFile" accept=".json" hidden></label> <span class="muted" id="mbxSt"></span></li>
+      </ol>
+    </section>
     <section class="card" id="avisosCard" hidden>
       <div class="row" style="justify-content:space-between"><h3>Avisos: tómalos en cuenta antes de pedir</h3><button type="button" class="ghost" id="avMas" hidden>Ver todos</button></div>
       <div class="avisos" id="avisos"></div>
@@ -443,7 +457,7 @@ function cargarHoja() {
 }
 $("btnRun").addEventListener("click", correr);
 $("btnNew").addEventListener("click", () => $("file").click());
-["aGb", "aEsp", "aMeses", "aLanz", "aPrueba", "aMax", "aDesc", "aIdioma", "aTema"].forEach(id => $(id).addEventListener("change", () => { if (FILAS.length && D) correr(); }));
+["aFx", "aIva", "aGb", "aEsp", "aMeses", "aLanz", "aPrueba", "aMax", "aDesc", "aIdioma", "aTema"].forEach(id => $(id).addEventListener("change", () => { if (FILAS.length && D) correr(); }));
 
 // ---------- recomendación ----------
 function correr() {
@@ -459,12 +473,14 @@ function correr() {
   })).filter(f => f.tit && nrm(f.tit) !== "NAN");
   const A = {
     meses: Math.max(1, +$("aMeses").value || 3), lanz: Math.max(1, +$("aLanz").value || 1.5), prueba: Math.max(1, +$("aPrueba").value || 2),
-    max: Math.max(5, +$("aMax").value || 60), esp: $("aEsp").checked, idioma: $("aIdioma").checked, tema: $("aTema").checked
+    max: Math.max(5, +$("aMax").value || 60), esp: $("aEsp").checked, fx: +$("aFx").value || 20, iva: +$("aIva").value || 0, idioma: $("aIdioma").checked, tema: $("aTema").checked
   };
   const fuertes = new Set(TEMA12.slice(0, 6).map(x => x[0].replace(/^\d+\s+/, "")));
-  RES = FILAS.map(f => origen(evaluar(f, A, fuertes), A));
+  RES = FILAS.map(f => mexico(origen(evaluar(f, A, fuertes), A), A));
   for (const r of RES) { const k = r.isbn + "|" + r.tit; if (MANO.has(k)) { r.q = MANO.get(k); r.mano = true; } }
   setTimeout(buscarGb, 50);
+  if (MBX) { const n = RES.filter(r => r.mxEstado).length, b = RES.filter(r => r.mxEstado === "Más barato en México").length, no = RES.filter(r => r.mxEstado === "No está en México").length;
+    const fe = new Date(MBX.fecha); $("mbxSt").textContent = `Precios de México del ${isNaN(fe) ? "" : fe.toLocaleDateString("es-GT")}: ${n} títulos revisados, ${b} más baratos allá, ${no} que no existen en México.`; }
   pintar();
   $("stepRes").hidden = false;
 }
@@ -615,13 +631,106 @@ function tabla() {
 function pintarResumen() { const f = FILTRO; pintar(); FILTRO = f; }
 $("q").addEventListener("input", tabla);
 
+// ---------- Metabooks México ----------
+// La consulta de cada título: el título sin formato ni paréntesis, más el apellido del autor
+function consultaMx(r) {
+  let t = String(r.tit).replace(/\([^)]*\)/g, " ").replace(/\b(LIMITED|LIMITADA|VINTAGE|TD|TB|ESP|CAST)\b/gi, " ");
+  t = t.replace(/^(.*), (EL|LA|LOS|LAS|UN|UNA|UNOS|UNAS|LO)\s*$/i, "$2 $1").replace(/[^\p{L}\p{N} ]/gu, " ");
+  let au = String(r.aut || "").split(",")[0].split("/")[0].trim();
+  if (AUT_GENERICO.has(nrm(au)) || /BLUEY|HASBRO|UNIVERSAL|DISNEY|MAGICBOX|STUDIOS/.test(nrm(au))) au = "";
+  return (t + " " + au).replace(/\s+/g, " ").trim().toLowerCase();
+}
+// Lo que hace el favorito dentro de Metabooks (se pasa como bookmarklet)
+function metabooksBuscar() {
+  (async () => {
+    const raw = prompt("De Museo: pega aquí la lista que copiaste en Preventas");
+    if (!raw) return;
+    let L; try { L = JSON.parse(raw); } catch (e) { alert("La lista no es válida. Vuelve a copiarla en Preventas."); return; }
+    if (!location.hostname.includes("metabooks")) { alert("Abre primero Metabooks México con tu usuario."); return; }
+    const box = document.createElement("div");
+    box.style.cssText = "position:fixed;z-index:2147483647;top:12px;right:12px;background:#0b1748;color:#fff;padding:14px 18px;border-radius:10px;font:15px/1.4 sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.3)";
+    document.body.appendChild(box);
+    const parse = () => {
+      const T = document.body.innerText.split("\n").map(x => x.trim()).filter(Boolean), out = [];
+      for (let i = 0; i < T.length; i++) {
+        if (!/^97[89]-[\d-]+$/.test(T[i])) continue;
+        let p = ""; for (let j = i + 1; j < Math.min(T.length, i + 5); j++) if (/^[A-Z]{3} [\d.,]+$/.test(T[j])) { p = T[j]; break; }
+        let ti = T[i - 3], sub = "";
+        if (i >= 4 && !/Exportar|Imprimir|^\d+$|Relevancia|squeda/i.test(T[i - 4])) { ti = T[i - 4]; sub = T[i - 3]; }
+        out.push([T[i], ti, sub, T[i - 2], T[i - 1], p]);
+      }
+      return out.slice(0, 8);
+    };
+    const R = {};
+    for (let i = 0; i < L.length; i++) {
+      const q = L[i];
+      box.textContent = `De Museo · buscando en Metabooks ${i + 1} de ${L.length}… no cierres esta pestaña`;
+      location.hash = "#/search/quicksearch/startQuickSearch/" + encodeURIComponent(q);
+      for (let k = 0; k < 28; k++) {
+        await new Promise(r => setTimeout(r, 250));
+        if (document.body.innerText.includes("Resultados de la b") && decodeURIComponent(location.hash).endsWith(q)) { await new Promise(r => setTimeout(r, 650)); break; }
+      }
+      R[q] = parse();
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify({ fuente: "metabooks-mx", fecha: new Date().toISOString(), r: R })], { type: "application/json" }));
+    a.download = "metabooks-mexico.json"; document.body.appendChild(a); a.click();
+    box.textContent = "Listo: se descargó metabooks-mexico.json. Súbelo en Preventas.";
+  })();
+}
+$("bmLink").href = "javascript:" + encodeURIComponent("(" + metabooksBuscar.toString() + ")()");
+$("bmLink").addEventListener("click", e => { e.preventDefault(); alert("Arrastra este botón a la barra de favoritos. Después úsalo dentro de Metabooks México."); });
+$("btnMbxCopy").addEventListener("click", async () => {
+  const qs = [...new Set(RES.filter(r => !["no", "mat"].includes(r.dec)).map(consultaMx))];
+  try { await navigator.clipboard.writeText(JSON.stringify(qs)); $("mbxCopied").textContent = `Copiados ${qs.length} títulos.`; }
+  catch (e) { prompt("Copia esta lista (Ctrl+C):", JSON.stringify(qs)); }
+});
+let MBX = null;
+try { MBX = JSON.parse(localStorage.getItem("preventa-mbx") || "null"); } catch (e) {}
+$("mbxFile").addEventListener("change", async e => {
+  const f = e.target.files[0]; if (!f) return; e.target.value = "";
+  try { const d = JSON.parse(await f.text()); if (d.fuente !== "metabooks-mx") throw 0; MBX = d; try { localStorage.setItem("preventa-mbx", JSON.stringify(d)); } catch (x) {} correr(); }
+  catch (x) { $("mbxSt").textContent = "Ese archivo no es el de Metabooks. Usa el que descargó el favorito."; }
+});
+const sinMex = t => String(t).replace(/^Pídelo a la editorial en México \(con el transporte sale mejor\); demanda para unas \d+ unidades\.\s*/, "");
+// Elige la edición mexicana que corresponde al título y compara precios
+function mexico(r, A) {
+  if (!MBX || ["no", "mat"].includes(r.dec)) return r;
+  const lista = MBX.r[consultaMx(r)];
+  if (!lista) return r;
+  const obra = tituloObra(r.tit), sur = tokens(String(r.aut || "").split(",")[0]).filter(t => t.length > 2)[0];
+  const ok = lista.filter(c => { const ts = new Set(tokens(c[1] + " " + c[2])); return obra.every(t => ts.has(t)) && (!sur || nrm(c[3]).includes(sur)); })
+    .map(c => ({ isbn: c[0], t: c[1], ed: c[4].replace(/^Penguin Random House - /, "PRH ").replace(/^Grupo Planeta – México - /, "Planeta · "), p: parseFloat(String(c[5]).replace(/[^\d.]/g, "")) || 0 }))
+    .filter(c => c.p > 0).sort((a, b) => a.p - b.p);
+  const esp = r.pre ? r.pre * (1 + A.iva / 100) * A.fx : 0;
+  r.espMx = esp ? Math.round(esp) : 0;
+  if (!ok.length) {
+    r.mxEstado = "No está en México";
+    if (r.dec === "mex") { r.q = r.qMex || A.prueba; r.dec = r.q >= 3 ? "pedir" : "prueba"; r.por = "No está en el catálogo de México (Metabooks): pídelo aquí. " + sinMex(r.por); }
+    return r;
+  }
+  const m = ok[0]; r.mx = m;
+  const txt = `En México: MXN ${n0(m.p)} (${m.ed}${/^Planeta/.test(m.ed) ? ", ojo: no es Penguin" : ""})` + (esp ? ` contra unos MXN ${n0(esp)} desde aquí.` : ".");
+  if (!esp) { r.mxEstado = "En México"; r.por = txt + " " + r.por; return r; }
+  if (m.p <= esp * 0.9) {
+    r.mxEstado = "Más barato en México";
+    if (["pedir", "prueba"].includes(r.dec)) { r.qMex = r.q; r.q = 0; r.dec = "mex"; }
+    r.por = txt + " Conviene México. " + sinMex(r.por);
+  } else if (m.p >= esp * 1.1) {
+    r.mxEstado = "Más barato aquí";
+    if (r.dec === "mex") { r.q = r.qMex || A.prueba; r.dec = r.q >= 3 ? "pedir" : "prueba"; }
+    r.por = txt + " Sale mejor desde aquí. " + sinMex(r.por);
+  } else { r.mxEstado = "Precio parecido"; r.por = txt + " Precio parecido" + (r.dec === "mex" ? ": México por el transporte. " : ". ") + sinMex(r.por); }
+  return r;
+}
+
 // ---------- avisos ----------
 // Busca lo que no conviene pasar por alto: series, autores fuertes, agotados que regresan, expositores, campañas.
 let AV = [], AV_TODOS = false;
 const tomo = t => { const m = nrm(t).match(/(?:^|\s)(?:LIBRO|VOL|VOLUMEN|TOMO|N|NO)?\s*(\d{1,2})(?:\s+\d)?(?:\s|$)/); return m ? +m[1] : 0; };
 function avisos() {
   AV = []; RES.forEach(r => r.aviso = "");
-  const add = (nivel, k, txt, q, peso, filas) => { AV.push({ nivel, k, txt, q, peso }); for (const r of filas || []) if (!r.aviso) r.aviso = txt.split(":")[0] + "."; };
+  const add = (nivel, k, txt, q, peso, filas) => { AV.push({ nivel, k, txt, q, peso }); for (const r of filas || []) if (!r.aviso) r.aviso = k + "."; };
   const vivos = RES.filter(r => r.dec !== "no" || r.fuente);
   // 1) Continuación de una serie que vendemos (tomo nuevo) y cómo están los tomos anteriores
   const vistos = new Set();
@@ -684,12 +793,14 @@ $("btnPedido").addEventListener("click", () => {
   if (!rows.length) return;
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, hoja(rows, [16, 46, 28, 18, 10, 10, 12]), "Pedido");
+  const mx = RES.filter(r => r.dec === "mex" && (r.qMex || 0) > 0).map(r => ({ "Título": r.tit, "Autor": r.aut, "Cantidad sugerida": r.qMex, "ISBN México": r.mx ? r.mx.isbn : "", "Edición en México": r.mx ? r.mx.t : "", "Editorial en México": r.mx ? r.mx.ed : "", "Precio México (MXN)": r.mx ? r.mx.p : "" }));
+  if (mx.length) XLSX.utils.book_append_sheet(wb, hoja(mx, [46, 28, 12, 18, 46, 28, 14]), "Pedir en México");
   XLSX.writeFile(wb, `Pedido ${NOMBRE || "preventa"}.xlsx`);
 });
 $("btnTodo").addEventListener("click", () => {
-  const rows = RES.map(r => ({ "Decisión": DEC[r.dec][0], "Cantidad": r.q, "Demanda (para México)": r.qMex || "", "Cambiada a mano": r.mano ? "Sí" : "", "ISBN / EAN": r.isbn, "Título": r.tit, "Autor": r.aut, "Sello": r.sel, "Colección": r.col, "Fecha": r.fec, "Precio": r.pre || "", "Tema": r.tema || "", "Tema según": r.temaDe || "", "Basado en": r.fuente, "Vendidos 12 meses": r.v12 || "", "Existencia (misma obra)": r.ex || "", "Aviso": r.aviso || "", "Por qué": r.por }));
+  const rows = RES.map(r => ({ "Decisión": DEC[r.dec][0], "Cantidad": r.q, "Demanda (para México)": r.qMex || "", "Cambiada a mano": r.mano ? "Sí" : "", "ISBN / EAN": r.isbn, "Título": r.tit, "Autor": r.aut, "Sello": r.sel, "Colección": r.col, "Fecha": r.fec, "Precio": r.pre || "", "Tema": r.tema || "", "Tema según": r.temaDe || "", "Basado en": r.fuente, "Vendidos 12 meses": r.v12 || "", "Existencia (misma obra)": r.ex || "", "Aviso": r.aviso || "", "México": r.mxEstado || "", "Precio México (MXN)": r.mx ? r.mx.p : "", "Precio aquí aprox. (MXN)": r.espMx || "", "Edición en México": r.mx ? r.mx.t : "", "Editorial en México": r.mx ? r.mx.ed : "", "ISBN México": r.mx ? r.mx.isbn : "", "Por qué": r.por }));
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, hoja(rows, [10, 9, 12, 9, 16, 46, 28, 18, 20, 11, 9, 28, 22, 14, 12, 12, 50, 80]), "Análisis");
+  XLSX.utils.book_append_sheet(wb, hoja(rows, [10, 9, 12, 9, 16, 46, 28, 18, 20, 11, 9, 28, 22, 14, 12, 12, 40, 20, 12, 12, 40, 28, 18, 80]), "Análisis");
   XLSX.utils.book_append_sheet(wb, hoja(TEMA12.slice(0, 30).map(([t, v]) => ({ "Tema": t, "Vendidos 12 meses": v })), [44, 18]), "Temas que más vendemos");
   XLSX.writeFile(wb, `Análisis ${NOMBRE || "preventa"}.xlsx`);
 });
