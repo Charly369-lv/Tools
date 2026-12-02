@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Sube la preventa de una editorial y ve qué pedir y cuánto, según lo que De Museo vende de cada autor, serie y tema.">
+<link rel="icon" href="../favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="../icono-180.png">
+<title>Preventas De Museo</title>
+<link rel="stylesheet" href="../fuentes/fuentes.css">
+<style>
+/* Layout: banda azul; 1 datos de Odoo (clave), 2 subir preventa + columnas, 3 ajustes, resumen, filtros, tabla con cantidades editables, descargas */
+:root {
+  --navy: #112369; --navy-deep: #0b1748; --on-navy: #fff;
+  --bg: #f3f4f9; --surface: #fff; --ink: #111a3d; --muted: #5b6386; --line: #d9dcea; --soft: #e9ecf6;
+  --red: #c42318; --red-bg: #fde8e6; --amber: #9a6700; --amber-bg: #fff3d1; --green: #157a3d; --green-bg: #e3f4e8;
+  --blue: #1f4fbf; --blue-bg: #e4ecfd; --gray: #5b6386; --gray-bg: #eceef4; --gold: #f2bd3c;
+  --f-display: "Bodoni Moda", "Bodoni 72", Didot, "Times New Roman", serif;
+  --f-body: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --navy: #2a40a0; --bg: #080e26; --surface: #111a3d; --ink: #edf0fa; --muted: #9da6c9; --line: #26315e; --soft: #18224c;
+    --red: #ff7a6b; --red-bg: #3a1512; --amber: #f2bd3c; --amber-bg: #3a2f10; --green: #4fd383; --green-bg: #10331f;
+    --blue: #8fb0ff; --blue-bg: #17265a; --gray: #9da6c9; --gray-bg: #1c2650; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 var(--f-body); }
+.pad { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.inner { max-width: 1180px; margin: 0 auto; }
+header.mast { background: var(--navy-deep); color: var(--on-navy); padding-block: 18px; }
+.mast .inner { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
+.mast img { display: block; width: min(220px, 56vw); height: auto; }
+.mast-t { font-family: var(--f-display); font-weight: 900; font-size: 22px; }
+main { padding-block: 22px 56px; }
+main .inner { display: grid; gap: 18px; }
+h2 { margin: 0; font-family: var(--f-display); font-weight: 900; font-size: clamp(22px, 4.6vw, 28px); line-height: 1.15; }
+h3 { margin: 0; font-size: 13px; font-weight: 700; color: var(--muted); }
+p { margin: 0; }
+.muted { color: var(--muted); font-size: 14px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; display: grid; gap: 14px; }
+button { font: 700 15px var(--f-body); border-radius: 8px; cursor: pointer; padding: 10px 16px; border: 2px solid var(--navy); background: var(--navy); color: var(--on-navy); min-height: 44px; }
+button.ghost { background: transparent; color: var(--ink); border-color: var(--line); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+button:focus-visible, select:focus-visible, input:focus-visible, .drop:focus-within { outline: 3px solid var(--gold); outline-offset: 2px; }
+select, input[type=number], input[type=password], input[type=search] { font: 15px var(--f-body); padding: 8px 10px; border: 2px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); min-height: 44px; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.drop { border: 3px dashed var(--line); border-radius: 12px; padding: 28px 20px; text-align: center; display: grid; gap: 8px; justify-items: center; cursor: pointer; }
+.drop.over { border-color: var(--navy); background: var(--soft); }
+.drop b { font-size: 18px; }
+.status { font-size: 14px; padding: 10px 12px; border-radius: 8px; background: var(--gray-bg); }
+.status.ok { background: var(--green-bg); } .status.bad { background: var(--red-bg); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.grid label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.grid label span { font-weight: 400; font-size: 12px; }
+.chk { display: flex !important; grid-template-columns: none; align-items: center; gap: 8px; color: var(--ink) !important; font-size: 14px !important; }
+.chk input { width: 20px; height: 20px; }
+.sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.sum button { text-align: left; display: grid; gap: 2px; background: var(--surface); color: var(--ink); border: 2px solid var(--line); padding: 12px 14px; min-height: 0; }
+.sum button.on { border-color: var(--navy); box-shadow: inset 0 0 0 1px var(--navy); }
+.sum b { font: 700 28px/1.1 var(--f-body); font-variant-numeric: tabular-nums; }
+.sum small { color: var(--muted); font-weight: 400; font-size: 13px; }
+.sum i { font-style: normal; font-size: 13px; font-weight: 700; }
+.find { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.find input { flex: 1 1 260px; }
+.tbl { overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); max-height: 75vh; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; font-weight: 700; color: var(--muted); background: var(--soft); position: sticky; top: 0; z-index: 1; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--f-body); font-weight: 700; white-space: nowrap; }
+td .t { font-weight: 700; }
+td .s { color: var(--muted); font-size: 13px; }
+td .ev { font-size: 13px; }
+td input[type=number] { width: 78px; text-align: right; font-weight: 700; min-height: 40px; padding: 6px 8px; }
+.chip { display: inline-block; font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 4px; white-space: nowrap; }
+.c-pedir { background: var(--green-bg); color: var(--green); }
+.c-prueba { background: var(--blue-bg); color: var(--blue); }
+.c-hay { background: var(--gray-bg); color: var(--gray); }
+.c-revisar { background: var(--amber-bg); color: var(--amber); }
+.c-no { background: var(--red-bg); color: var(--red); }
+.c-mat { background: var(--gray-bg); color: var(--gray); }
+.temas { display: grid; gap: 6px; }
+.tema { display: grid; grid-template-columns: minmax(140px, 260px) 1fr auto; gap: 10px; align-items: center; font-size: 13px; }
+.tema .bar { height: 10px; background: var(--soft); border-radius: 5px; overflow: hidden; }
+.tema .bar i { display: block; height: 100%; background: var(--navy); }
+.tema b { font-variant-numeric: tabular-nums; }
+details summary { cursor: pointer; font-weight: 700; }
+@media (max-width: 640px) { .hide-sm { display: none; } }
+</style>
+</head>
+<body>
+<header class="mast pad"><div class="inner">
+  <a href="../gerencia/" aria-label="Volver a las herramientas de Gerencia" title="Volver a Gerencia"><img src="../checador/logo.png" alt="De Museo" width="800" height="144"></a>
+  <span class="mast-t">Preventas</span>
+</div></header>
+
+<main class="pad"><div class="inner">
+  <section class="card">
+    <div style="display:grid;gap:6px">
+      <h2>¿Qué pedimos de esta preventa?</h2>
+      <p class="muted">Sube el Excel de preventa o novedades de cualquier editorial. Cada título se compara con lo que De Museo ha vendido en las tiendas: el mismo libro en otra edición, el autor, la serie y el tema. Te dice qué pedir y cuánto. El archivo no sale de este equipo.</p>
+    </div>
+    <div class="status" id="stStatus">Cargando las ventas de Odoo…</div>
+    <form class="row" id="claveForm" hidden autocomplete="off">
+      <input type="password" id="clave" placeholder="Clave de existencias" autocomplete="current-password" style="flex:1;max-width:320px" aria-label="Clave de existencias">
+      <button type="submit">Abrir</button>
+    </form>
+    <label class="drop" id="drop" for="file">
+      <b>Arrastra aquí el Excel de la preventa o toca para elegirlo</b>
+      <span class="muted">Excel (.xlsx, .xls) o CSV. Necesita al menos el título; con ISBN y autor la recomendación es mucho mejor.</span>
+      <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
+    </label>
+    <p class="status bad" id="loadErr" hidden></p>
+  </section>
+
+  <section class="card" id="stepMap" hidden>
+    <div class="row" style="justify-content:space-between">
+      <div style="display:grid;gap:4px"><h3>Columnas del archivo</h3><p class="muted" id="mapInfo"></p></div>
+      <label class="muted" id="sheetWrap" hidden>Hoja: <select id="sheet"></select></label>
+    </div>
+    <div class="grid">
+      <label>ISBN / EAN<select id="mIsbn"></select></label>
+      <label>Título<select id="mTit"></select></label>
+      <label>Autor<select id="mAut"></select></label>
+      <label>Sello / editorial<select id="mSel"></select></label>
+      <label>Precio<select id="mPre"></select></label>
+      <label>Colección o tema<select id="mCol"></select></label>
+      <label>Fecha de venta<select id="mFec"></select></label>
+      <label>Formato / encuadernación<select id="mFor"></select></label>
+    </div>
+    <details>
+      <summary>Ajustes de la recomendación</summary>
+      <div class="grid" style="margin-top:12px">
+        <label>Meses de venta a cubrir<input type="number" id="aMeses" min="1" max="12" step="1" value="3"><span>Cuánto debe durar lo que pidas.</span></label>
+        <label>Empuje de lanzamiento<input type="number" id="aLanz" min="1" max="3" step="0.1" value="1.5"><span>Una novedad vende más que el promedio del autor.</span></label>
+        <label>Cantidad de prueba<input type="number" id="aPrueba" min="1" max="12" step="1" value="2"><span>Para títulos con poca evidencia.</span></label>
+        <label>Máximo por título<input type="number" id="aMax" min="5" max="500" step="1" value="60"></label>
+        <label>Descuento de la editorial (%)<input type="number" id="aDesc" min="0" max="80" step="1" value="0"><span>Para calcular el costo del pedido.</span></label>
+        <label class="chk"><input type="checkbox" id="aEsp" checked> Preventa de España: pedir aquí solo ediciones especiales, tapa dura y bolsillo (lo demás, a la editorial en México)</label>
+        <label class="chk"><input type="checkbox" id="aIdioma" checked> Descartar catalán, gallego y euskera</label>
+        <label class="chk"><input type="checkbox" id="aTema" checked> Probar novedades sin historial de los temas que más vendemos</label>
+      </div>
+    </details>
+    <div class="row"><button type="button" id="btnRun">Ver recomendación</button><button type="button" class="ghost" id="btnNew">Subir otro archivo</button></div>
+  </section>
+
+  <section id="stepRes" hidden style="display:grid;gap:16px">
+    <div class="row" style="justify-content:space-between">
+      <h2 id="resTitle">Recomendación</h2>
+      <div class="row">
+        <button type="button" id="btnPedido">Descargar pedido</button>
+        <button type="button" class="ghost" id="btnTodo">Descargar análisis completo</button>
+      </div>
+    </div>
+    <p class="muted" id="resInfo"></p>
+    <div class="sum" id="sum"></div>
+    <div class="find">
+      <input type="search" id="q" placeholder="Buscar por título, autor, sello o ISBN" autocomplete="off" aria-label="Buscar en la preventa">
+      <span class="muted" id="qInfo"></span>
+    </div>
+    <div class="tbl"><table>
+      <thead><tr><th>Decisión</th><th>Título</th><th>Por qué</th><th class="num hide-sm">Precio</th><th class="num">Pedir</th></tr></thead>
+      <tbody id="tb"></tbody>
+    </table></div>
+    <p class="muted">Las cantidades son para toda la cadena y puedes cambiarlas en la tabla: el pedido descargado lleva lo que dejes. "Misma obra" quiere decir que ya vendemos ese libro en otra edición (por ejemplo, la de México). Revisa los "Revisar": no hay historial del autor ni de la serie.</p>
+    <section class="card">
+      <h3>Lo que más vendemos por tema (unidades de los últimos 12 meses, sin bazar)</h3>
+      <div class="temas" id="temas"></div>
+    </section>
+  </section>
+</div></main>
+
+<script>
+window.excelListo = new Promise(function (ok) {
+  function cargar() { var s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"; s.onload = ok; s.onerror = ok; document.head.appendChild(s); }
+  if (document.readyState === "complete") cargar(); else window.addEventListener("load", cargar);
+});
+</script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const nrm = s => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
+const n0 = n => Math.round(n).toLocaleString("es-GT");
+const STOP = new Set("DE LA EL LOS LAS Y E EN DEL UN UNA UNOS UNAS AL LO SE SU SUS POR PARA CON SIN QUE THE OF AND A TO IN ON FOR".split(" "));
+// Palabras de formato que no son parte del título de la obra
+const FORMATO = new Set("LIMITED LIMITADA VINTAGE TD TB TAPA DURA BLANDA ED EDICION ESPECIAL CONMEMORATIVA BOLSILLO N NUEVA ILUSTRADA COLECCIONISTA ANIVERSARIO ESTUCHE CARTON CAST ESP OMNIBUS".split(" "));
+const tokens = s => [...new Set(nrm(s).split(" ").filter(t => t.length > 1 && !STOP.has(t)))];
+const tituloObra = s => tokens(String(s ?? "").replace(/\([^)]*\)/g, " ")).filter(t => !FORMATO.has(t) && !/^\d+$/.test(t));
+const AUT_GENERICO = new Set(["", "VARIOS", "VARIOS AUTORES", "AA VV", "AAVV", "ANONIMO", "DK", "DISNEY", "NAN", "VV AA"]);
+
+// ---------- datos de Odoo (cifrados) ----------
+let D = null, SOBRE = null;
+let AUT_TOK = new Map(), NOM_TOK = new Map(), BY_ISBN = new Map(), BOOK_TOK = [], AUT_BOOKS = new Map(), TEMA12 = [];
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function abrir(clave, silencioso) {
+  try {
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(clave), "PBKDF2", false, ["deriveKey"]);
+    const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64(SOBRE.s), iterations: SOBRE.it, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    let plano;
+    try { plano = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(SOBRE.iv) }, key, b64(SOBRE.d)); } catch (e) { throw new Error("clave"); }
+    D = JSON.parse(await new Response(new Blob([plano]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+    try { localStorage.setItem("surtido-clave", clave); } catch (e) {}
+    indexar();
+  } catch (e) {
+    if (!silencioso) { $("stStatus").textContent = e.message === "clave" ? "Clave incorrecta. Revísala e intenta de nuevo." : "No se pudieron abrir los datos en este navegador."; $("stStatus").className = "status bad"; }
+    $("claveForm").hidden = false;
+  }
+}
+$("claveForm").addEventListener("submit", e => { e.preventDefault(); const c = $("clave").value.trim(); if (c) abrir(c); });
+(async function () {
+  try {
+    const r = await fetch("ventas.enc?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) throw new Error();
+    SOBRE = await r.json();
+  } catch (e) {
+    $("stStatus").textContent = "Todavía no están las ventas de Odoo. Se generan con la sincronización de cada noche (o con «Run workflow» en GitHub).";
+    $("stStatus").className = "status bad"; return;
+  }
+  let c = null; try { c = localStorage.getItem("surtido-clave"); } catch (e) {}
+  if (c) await abrir(c, true);
+  if (!D) { $("stStatus").textContent = "Escribe la clave de existencias para abrir las ventas."; $("claveForm").hidden = false; }
+})();
+
+function indexar() {
+  D.a.forEach((a, i) => { for (const t of tokens(a)) { let x = AUT_TOK.get(t); if (!x) AUT_TOK.set(t, x = []); x.push(i); } });
+  const tema = {};
+  D.p.forEach((p, i) => {
+    if (p[0]) BY_ISBN.set(String(p[0]).replace(/\D/g, ""), i);
+    const ts = tokens(p[1]); BOOK_TOK[i] = new Set(ts);
+    for (const t of ts) { let x = NOM_TOK.get(t); if (!x) NOM_TOK.set(t, x = []); x.push(i); }
+    let b = AUT_BOOKS.get(p[2]); if (!b) AUT_BOOKS.set(p[2], b = []); b.push(i);
+    tema[p[4]] = (tema[p[4]] || 0) + p[6];
+  });
+  TEMA12 = Object.entries(tema).map(([t, v]) => [D.t[t], v]).filter(x => x[0]).sort((a, b) => b[1] - a[1]);
+  const fecha = new Date(String(D.v).replace(" ", "T") + ":00Z");
+  const hora = isNaN(fecha) ? D.v : new Intl.DateTimeFormat("es-GT", { timeZone: "America/Guatemala", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" }).format(fecha);
+  $("stStatus").textContent = `Ventas de Odoo listas: ${n0(D.p.length)} libros y ${n0(D.a.length)} autores, actualizadas el ${hora}.`;
+  $("stStatus").className = "status ok"; $("claveForm").hidden = true;
+  if (FILAS.length) correr();
+}
+
+// ---------- búsquedas ----------
+// Autores de Odoo que coinciden con el autor de la preventa ("APELLIDO, NOMBRE" o "Nombre Apellido")
+function autoresDe(raw) {
+  const s = String(raw ?? "").split(/[\/;]| Y | & /i)[0];
+  const full = nrm(s);
+  if (AUT_GENERICO.has(full)) return [];
+  let need;
+  if (s.includes(",")) { const [ap, nom] = s.split(","); need = tokens(ap).concat(tokens(nom).slice(0, 1)); }
+  else need = tokens(s);
+  need = need.filter(t => t.length > 1).slice(0, 4);
+  if (!need.length) return [];
+  if (need.length === 1) {
+    if (s.includes(",") && need[0].length >= 4) return D.a.map((a, i) => [a, i]).filter(([a]) => { const x = nrm(a); return x === need[0] || x.startsWith(need[0] + " "); }).map(x => x[1]);
+    return D.a.map((a, i) => [a, i]).filter(([a]) => nrm(a) === full).map(x => x[1]);
+  }
+  const lists = need.map(t => AUT_TOK.get(t) || []).sort((a, b) => a.length - b.length);
+  if (!lists[0].length) return [];
+  return lists[0].filter(i => lists.every(l => l.includes(i)));
+}
+function suma(ids) { let v24 = 0, v12 = 0, v3 = 0, ex = 0; for (const i of ids) { const p = D.p[i]; v24 += p[5]; v12 += p[6]; v3 += p[7]; ex += p[8]; } return { v24, v12, v3, ex }; }
+// Libros de Odoo cuyo nombre contiene todas las palabras dadas
+function conPalabras(ts, dentro) {
+  if (!ts.length) return [];
+  if (dentro) return dentro.filter(i => ts.every(t => BOOK_TOK[i].has(t)));
+  const lists = ts.map(t => NOM_TOK.get(t) || []).sort((a, b) => a.length - b.length);
+  if (!lists[0].length) return [];
+  return lists[0].filter(i => ts.every(t => BOOK_TOK[i].has(t)));
+}
+function serieDe(tit) {
+  const raw = String(tit ?? "");
+  const cut = raw.split(/[0-9.:(\-–#¡!¿?]/)[0];
+  const cands = [tituloObra(cut), tituloObra(raw).slice(0, 2), tituloObra(raw).slice(0, 1)];
+  for (const ts of cands) {
+    if (!ts.length || (ts.length === 1 && ts[0].length < 4)) continue;
+    if (ts.length === 1 && (NOM_TOK.get(ts[0]) || []).length > 400) continue;
+    const ids = conPalabras(ts);
+    if (ids.length >= 3 && ids.length <= 400) return { ts, ids };
+  }
+  return null;
+}
+const TEMAS_TXT = [
+  [/INFANT|CARTON|PRIMERAS LECT|PEQUE|BEBE|CUENTO|PEPPA|BLUEY|DISNEY|LEGO|PRIMEROS/, "INFANTIL"],
+  [/JUVENIL|YOUNG|CROSSOVER|JOVENES|MONTENA|ROMANTASY|NEW ADULT/, "NARRATIVA JUVENIL"],
+  [/AUTOAYUDA|DESARROLLO PERS|CRECIMIENTO|SUPERACI|INSPIRACI|BIENESTAR|MINDFUL/, "AUTOAYUDA Y SUPERACION PERSONAL"],
+  [/EMPRESA|LIDERAZGO|NEGOCIO|ECONOM|FINANZ|MANAGEMENT/, "EMPRESA Y LIDERAZGO"],
+  [/MANGA|COMIC|GRAFIC|NOVELA GRAFICA/, "COMIC Y MANGA"],
+  [/FANTAS|CIENCIA FICCI|FICCION/, "NARRATIVA FANTASTICA Y DE FICCION"],
+  [/POLICIA|NEGRA|THRILLER|INTRIGA|SUSPENSE|CRIMEN/, "NARRATIVA POLICIACA NEGRA"],
+  [/TERROR|HORROR/, "NARRATIVA DE TERROR"],
+  [/ROMANT|AMOR/, "NARRATIVA ROMANTICA"],
+  [/CLASIC/, "NARRATIVA CLASICA"],
+  [/COCINA|RECETA/, "COCINA"],
+  [/HISTORIA/, "HISTORIA"],
+  [/PSICOLOG|FILOSOF/, "FILOSOFIA Y PSICOLOGIA"],
+  [/RELIGI|ESPIRITU|BIBLIA|CRISTIAN/, "ESPIRITUALIDAD Y RELIGION"],
+  [/NARRATIVA|NOVELA|LITERATURA|HISPANICA|FICCI/, "NARRATIVA"]
+];
+function temaDe(txt) { const t = nrm(txt); for (const [re, tema] of TEMAS_TXT) if (re.test(t)) return tema; return ""; }
+const CATALAN = /\b(CAT|CATALA|CATALAN|EL MEU|ELS|LES|DELS|L|D|AMB|PER QUE|QUASI|FESTA|PIJAMES|BUTXACA|CONTES|PRIMERES|JOVES|MANS PETITONES|DIVULGACIO|NARRATIVA CATALANA|OVELLETA|CARTRO|GALEGO|EUSKARA|EUSKERA)\b/;
+const SELLO_CAT = /LA CAMPANA|LA MAGRANA|ROSA DELS VENTS|ROSA VENTS|BUTXACA|EDICIONS 62|XERAIS|GALAXIA|ELKAR|EDEBE CAT|BROMERA/;
+
+// ---------- Excel ----------
+let WB = null, HDR = [], ROWS = [], FILAS = [], RES = [], FILTRO = "todo", NOMBRE = "";
+const drop = $("drop");
+["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => { const f = e.dataTransfer.files[0]; if (f) leer(f); });
+$("file").addEventListener("change", e => { const f = e.target.files[0]; if (f) leer(f); e.target.value = ""; });
+
+async function leer(f) {
+  await window.excelListo;
+  $("loadErr").hidden = true;
+  if (!window.XLSX) { $("loadErr").textContent = "No se pudo cargar el lector de Excel. Revisa la conexión y recarga."; $("loadErr").hidden = false; return; }
+  try {
+    WB = XLSX.read(await f.arrayBuffer(), { type: "array" });
+    NOMBRE = f.name.replace(/\.[^.]+$/, "");
+    const hojas = WB.SheetNames;
+    $("sheet").innerHTML = hojas.map((h, i) => `<option value="${i}">${esc(h)}</option>`).join("");
+    // la hoja con más filas
+    let best = 0, bn = -1; hojas.forEach((h, i) => { const n = XLSX.utils.sheet_to_json(WB.Sheets[h], { header: 1 }).length; if (n > bn) { bn = n; best = i; } });
+    $("sheet").value = best; $("sheetWrap").hidden = hojas.length < 2;
+    cargarHoja();
+  } catch (e) { $("loadErr").textContent = "No se pudo leer el archivo. ¿Es un Excel o CSV?"; $("loadErr").hidden = false; }
+}
+$("sheet").addEventListener("change", cargarHoja);
+const GUESS = {
+  mIsbn: /^(EAN|ISBN|EAN ?13|ISBN ?13|CODIGO DE BARRAS|BARCODE|COD BARRAS|CODIGO)$/,
+  mTit: /^(TITULO|TITLE|NOMBRE|DESCRIPCION DEL ARTICULO|TITULO DEL LIBRO)$/,
+  mAut: /^(AUTOR|AUTORES|AUTHOR)$/,
+  mSel: /^(SELLO|EDITORIAL|MARCA|PUBLISHER|IMPRINT)$/,
+  mPre: /^(PV S IVA|PVP|PRECIO|PV|PRECIO S IVA|PVP S IVA|PRECIO SIN IVA|PVP SIN IVA|PRICE|PRECIO VENTA)$/,
+  mCol: /^(COLECCION|TEMA|MATERIA|GENERO|CATEGORIA|AMBITO TEMATICO|SERIE)$/,
+  mFor: /^(FORMATO|ENCUADERNACION|PRESENTACION|BINDING|FORMAT|TIPO DE ENCUADERNACION)$/,
+  mFec: /^(FECHA VTA|FECHA|FECHA VENTA|FECHA DE VENTA|LANZAMIENTO|FECHA LANZAMIENTO|PUBLICACION|FECHA PUBLICACION)$/
+};
+function cargarHoja() {
+  const aoa = XLSX.utils.sheet_to_json(WB.Sheets[WB.SheetNames[+$("sheet").value]], { header: 1, raw: true, defval: "" });
+  // Fila de encabezados: la primera (de las 20 primeras) que tenga algo parecido a título
+  let h = 0;
+  for (let i = 0; i < Math.min(20, aoa.length); i++) if (aoa[i].some(c => GUESS.mTit.test(nrm(c)))) { h = i; break; }
+  HDR = aoa[h].map((c, i) => String(c || "").trim() || `Columna ${i + 1}`);
+  ROWS = aoa.slice(h + 1).filter(r => r.some(c => String(c).trim()));
+  const opts = `<option value="-1">(no tiene)</option>` + HDR.map((c, i) => `<option value="${i}">${esc(c)}</option>`).join("");
+  for (const [id, re] of Object.entries(GUESS)) {
+    $(id).innerHTML = opts;
+    let k = HDR.findIndex(c => re.test(nrm(c)));
+    if (k < 0 && id === "mIsbn") k = HDR.findIndex((c, i) => ROWS.slice(0, 30).filter(r => /^97[89]\d{10}$/.test(String(r[i]).replace(/\D/g, ""))).length > 10);
+    $(id).value = k;
+  }
+  $("mapInfo").textContent = `${n0(ROWS.length)} filas. Revisa que cada columna esté bien elegida.`;
+  $("stepMap").hidden = false;
+  if (D && +$("mTit").value >= 0) correr();
+}
+$("btnRun").addEventListener("click", correr);
+$("btnNew").addEventListener("click", () => $("file").click());
+["aEsp", "aMeses", "aLanz", "aPrueba", "aMax", "aDesc", "aIdioma", "aTema"].forEach(id => $(id).addEventListener("change", () => { if (FILAS.length && D) correr(); }));
+
+// ---------- recomendación ----------
+function correr() {
+  if (!D) { $("stStatus").scrollIntoView({ behavior: "smooth" }); return; }
+  const col = id => +$(id).value;
+  const c = { o: col("mFor"), i: col("mIsbn"), t: col("mTit"), a: col("mAut"), s: col("mSel"), p: col("mPre"), k: col("mCol"), f: col("mFec") };
+  if (c.t < 0) { $("loadErr").textContent = "Elige la columna del título."; $("loadErr").hidden = false; return; }
+  const v = (r, k) => k < 0 ? "" : r[k];
+  FILAS = ROWS.map(r => ({
+    isbn: String(v(r, c.i)).replace(/\D/g, ""), tit: String(v(r, c.t)).trim(), aut: String(v(r, c.a)).trim(), sel: String(v(r, c.s)).trim(),
+    fmt: String(v(r, c.o)).trim(), pre: parseFloat(String(v(r, c.p)).replace(",", ".")) || 0, col: String(v(r, c.k)).trim(),
+    fec: v(r, c.f) instanceof Date ? v(r, c.f).toISOString().slice(0, 10) : typeof v(r, c.f) === "number" && v(r, c.f) > 30000 ? new Date(Math.round((v(r, c.f) - 25569) * 864e5)).toISOString().slice(0, 10) : String(v(r, c.f)).slice(0, 10)
+  })).filter(f => f.tit && nrm(f.tit) !== "NAN");
+  const A = {
+    meses: Math.max(1, +$("aMeses").value || 3), lanz: Math.max(1, +$("aLanz").value || 1.5), prueba: Math.max(1, +$("aPrueba").value || 2),
+    max: Math.max(5, +$("aMax").value || 60), esp: $("aEsp").checked, idioma: $("aIdioma").checked, tema: $("aTema").checked
+  };
+  const fuertes = new Set(TEMA12.slice(0, 6).map(x => x[0].replace(/^\d+\s+/, "")));
+  RES = FILAS.map(f => origen(evaluar(f, A, fuertes), A));
+  pintar();
+  $("stepRes").hidden = false;
+}
+
+function evaluar(f, A, fuertes) {
+  const r = { ...f, dec: "", q: 0, por: "", base: "", fuente: "", v12: 0, ex: 0 };
+  const T = nrm(f.tit + " " + f.col), S = nrm(f.sel);
+  if (/^(EXPOSITOR|EVIDENCIADOR|EXHIBIDOR|DISPLAY|POSTALES|MATERIAL|PUNTO DE LIBRO|CARTEL)/.test(nrm(f.tit)) || /MATERIAL/.test(nrm(f.col))) {
+    return Object.assign(r, { dec: "mat", por: "Material de punto de venta: pídelo solo si el título que acompaña va fuerte." });
+  }
+  if (A.idioma && (CATALAN.test(T) || SELLO_CAT.test(S))) return Object.assign(r, { dec: "no", por: "Edición en catalán, gallego o euskera." });
+
+  const meses = A.meses;
+  // 1) El mismo libro por ISBN
+  let ids = [], como = "";
+  if (f.isbn && BY_ISBN.has(f.isbn)) { ids = [BY_ISBN.get(f.isbn)]; como = "Mismo ISBN"; }
+  // 2) La misma obra en otra edición (mismo autor y todas las palabras del título)
+  const auts = autoresDe(f.aut);
+  const delAutor = auts.flatMap(a => AUT_BOOKS.get(a) || []);
+  const obra = tituloObra(f.tit);
+  if (obra.length) {
+    const otros = auts.length ? conPalabras(obra, delAutor) : (obra.length >= 3 ? conPalabras(obra) : []);
+    const extra = otros.filter(i => !ids.includes(i));
+    if (extra.length) { ids = ids.concat(extra); como = como ? "Mismo ISBN y otras ediciones" : "Misma obra en otra edición"; }
+  }
+  if (ids.length) {
+    const s = suma(ids);
+    const ritmo = Math.max(s.v3 / 3, s.v12 / 12, s.v24 / 24 * 0.7);
+    // Si ya vendemos la obra en otra edición (normalmente la de México), la edición especial de España es un complemento
+    const parte = como === "Misma obra en otra edición" && A.esp ? 0.25 : 1;
+    const nec = ritmo * meses * parte - (parte < 1 ? 0 : s.ex);
+    r.v12 = s.v12; r.ex = s.ex; r.fuente = como;
+    r.base = `${como}: ${n0(s.v12)} vendidos en 12 meses (${n0(s.v3)} en los últimos 3), ${n0(s.ex)} en existencia.`;
+    if (s.v24 === 0) { r.dec = "no"; r.por = r.base + " No se ha vendido en 2 años."; return r; }
+    if (nec <= 0.5) { r.dec = "hay"; r.por = r.base + ` Alcanza para más de ${meses} meses.`; return r; }
+    r.q = Math.min(A.max, Math.max(A.prueba, Math.round(nec)));
+    r.dec = ritmo * meses * parte >= 3 ? "pedir" : "prueba";
+    if (parte < 1) r.base += " La edición normal pídela en México; aquí, una cuarta parte como edición especial.";
+    if (r.dec === "prueba") r.q = Math.min(r.q, A.prueba);
+    r.por = r.base; return r;
+  }
+  // 3) Autor
+  let ra = 0, txtA = "";
+  if (delAutor.length) {
+    const s = suma(delAutor);
+    const vend = delAutor.filter(i => D.p[i][6] > 0);
+    const n = Math.max(1, vend.length);
+    const mejor = Math.max(0, ...delAutor.map(i => D.p[i][6]));
+    const prom = vend.length ? s.v12 / n / 12 : s.v24 / Math.max(1, delAutor.filter(i => D.p[i][5] > 0).length) / 24 * 0.6;
+    ra = Math.min(prom * A.lanz, Math.max(mejor / 12, prom));
+    r.v12 = s.v12;
+    txtA = `Autor: ${n0(s.v12)} vendidos en 12 meses entre ${n0(vend.length)} títulos (su mejor libro, ${n0(mejor)}).`;
+    if (s.v24 > 0 && s.v12 === 0) txtA = `Autor: ${n0(s.v24)} vendidos en 2 años, nada en el último año.`;
+  }
+  // 4) Serie o franquicia
+  let rs = 0, txtS = "";
+  const se = serieDe(f.tit);
+  if (se) {
+    const s = suma(se.ids); const vend = se.ids.filter(i => D.p[i][6] > 0).length;
+    if (s.v12 > 0) { rs = s.v12 / Math.max(1, vend) / 12 * A.lanz * 0.8; txtS = `Serie «${se.ts.join(" ").toLowerCase()}»: ${n0(s.v12)} vendidos en 12 meses (${n0(se.ids.length)} títulos).`; }
+  }
+  const ritmo = Math.max(ra, rs);
+  r.fuente = ra >= rs && ra > 0 ? "Autor" : rs > 0 ? "Serie" : "";
+  r.base = [txtA, txtS].filter(Boolean).join(" ");
+  if (ritmo > 0) {
+    const tot = ritmo * meses;
+    if (tot >= 3) { r.dec = "pedir"; r.q = Math.min(A.max, Math.round(tot)); }
+    else if (tot >= 0.75) { r.dec = "prueba"; r.q = A.prueba; }
+    else { r.dec = "no"; r.q = 0; r.base += " Vende poco en De Museo."; }
+    r.por = r.base; return r;
+  }
+  if (txtA) { r.dec = "no"; r.por = txtA + " Vende poco en De Museo."; return r; }
+  // 5) Sin historial: tema
+  const tema = temaDe(f.col + " " + f.tit);
+  if (A.tema && tema && fuertes.has(tema)) { r.dec = "prueba"; r.q = A.prueba; r.fuente = "Tema"; r.por = `Sin historial del autor, pero es ${tema.toLowerCase()}, de lo que más vendemos.`; return r; }
+  r.dec = "revisar"; r.por = "No tenemos ventas del autor ni de la serie" + (tema ? ` (parece ${tema.toLowerCase()}).` : ".") + " Decide tú.";
+  return r;
+}
+
+// De España solo conviene lo que no se consigue en México: ediciones especiales, tapa dura y bolsillo
+const ESPECIAL = /\b(LIMITED|LIMITADA|VINTAGE|TD|TAPA DURA|CARTONE|CARTON|ESTUCHE|LATA|CONMEMORATIVA|COLECCIONISTA|ILUSTRADA|EDICION ESPECIAL|ED ESPECIAL|OMNIBUS|POP UP|DELUXE|NUMERADA|ANIVERSARIO)\b/;
+const BOLSILLO = /BOLSILLO|DEBOLSILLO|BOOKET|POCKET|PENGUIN CLAS|ALIANZA BOLSILLO|AUSTRAL|\bTB\b/;
+function esEspecial(f) { return ESPECIAL.test(nrm(f.tit + " " + f.fmt)) || BOLSILLO.test(nrm(f.sel + " " + f.col + " " + f.fmt + " " + f.tit)); }
+function origen(r, A) {
+  if (!A.esp || esEspecial(r)) return r;
+  if (r.dec === "revisar") { r.dec = "no"; r.por = "Sin historial y no es edición especial, tapa dura ni bolsillo: si te interesa, búscalo en México."; return r; }
+  if (!["pedir", "prueba"].includes(r.dec)) return r;
+  r.dec = "mex"; r.qMex = r.q; r.q = 0;
+  r.por = `Pídelo a la editorial en México (con el transporte sale mejor); demanda para unas ${r.qMex} unidades. ` + r.por;
+  return r;
+}
+const DEC = {
+  mex: ["Pedir en México", "c-hay"],
+  pedir: ["Pedir", "c-pedir"], prueba: ["Probar", "c-prueba"], hay: ["Ya hay", "c-hay"],
+  revisar: ["Revisar", "c-revisar"], no: ["No pedir", "c-no"], mat: ["Material", "c-mat"]
+};
+const ORDEN = { pedir: 0, prueba: 1, mex: 2, revisar: 3, hay: 4, mat: 5, no: 6 };
+function pintar() {
+  RES.sort((a, b) => ORDEN[a.dec] - ORDEN[b.dec] || b.q - a.q || b.v12 - a.v12);
+  const desc = (+$("aDesc").value || 0) / 100;
+  const ped = RES.filter(r => r.q > 0);
+  const uds = ped.reduce((s, r) => s + r.q, 0), costo = ped.reduce((s, r) => s + r.q * r.pre * (1 - desc), 0);
+  const cnt = k => RES.filter(r => r.dec === k);
+  const card = (k, t, extra) => `<button type="button" data-f="${k}" class="${FILTRO === k ? "on" : ""}"><i>${t}</i><b>${n0(k === "todo" ? RES.length : cnt(k).length)}</b><small>${extra}</small></button>`;
+  $("sum").innerHTML =
+    card("todo", "Toda la preventa", `${n0(uds)} unidades en ${n0(ped.length)} títulos` + (costo ? ` · ${costo.toLocaleString("es-GT", { maximumFractionDigits: 0 })} en precio${desc ? " con descuento" : ""}` : "")) +
+    card("pedir", "Pedir", `${n0(cnt("pedir").reduce((s, r) => s + r.q, 0))} unidades`) +
+    card("prueba", "Probar", `${n0(cnt("prueba").reduce((s, r) => s + r.q, 0))} unidades`) +
+    (cnt("mex").length ? card("mex", "Pedir en México", `${n0(cnt("mex").reduce((s, r) => s + (r.qMex || 0), 0))} unidades de demanda`) : "") +
+    card("revisar", "Revisar", "sin historial") +
+    card("hay", "Ya hay", "existencia suficiente") +
+    card("no", "No pedir", "vende poco o idioma") +
+    (cnt("mat").length ? card("mat", "Material", "expositores") : "");
+  $("sum").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { FILTRO = b.dataset.f; pintar(); }));
+  $("resTitle").textContent = NOMBRE ? `Recomendación · ${NOMBRE}` : "Recomendación";
+  $("resInfo").textContent = `Cantidades para cubrir ${$("aMeses").value} meses de venta en toda la cadena. Sin bazar ni devoluciones.`;
+  tabla();
+  const max = TEMA12[0] ? TEMA12[0][1] : 1;
+  $("temas").innerHTML = TEMA12.slice(0, 12).map(([t, v]) => `<div class="tema"><span>${esc(t.replace(/^\d+\s+/, ""))}</span><span class="bar"><i style="width:${v / max * 100}%"></i></span><b>${n0(v)}</b></div>`).join("");
+}
+function tabla() {
+  const q = nrm($("q").value);
+  const vis = RES.filter(r => (FILTRO === "todo" || r.dec === FILTRO) && (!q || nrm(r.tit + " " + r.aut + " " + r.sel + " " + r.isbn).includes(q)));
+  $("qInfo").textContent = `${n0(vis.length)} de ${n0(RES.length)} títulos`;
+  $("tb").innerHTML = vis.slice(0, 800).map(r => {
+    const k = RES.indexOf(r), [lab, cls] = DEC[r.dec];
+    return `<tr><td><span class="chip ${cls}">${lab}</span></td>
+      <td><div class="t">${esc(r.tit)}</div><div class="s">${esc([r.aut, r.sel, r.fec].filter(x => x && x !== "nan").join(" · "))}</div><div class="s" style="font-family:var(--f-mono);font-size:12px">${esc(r.isbn)}</div></td>
+      <td class="ev">${esc(r.por)}</td>
+      <td class="num hide-sm">${r.pre ? r.pre.toFixed(2) : ""}</td>
+      <td class="num"><input type="number" min="0" step="1" value="${r.q}" data-k="${k}" aria-label="Cantidad a pedir de ${esc(r.tit)}"></td></tr>`;
+  }).join("");
+  $("tb").querySelectorAll("input").forEach(inp => inp.addEventListener("change", () => {
+    const r = RES[+inp.dataset.k]; r.q = Math.max(0, Math.round(+inp.value || 0)); r.mano = true;
+    const y = window.scrollY; pintarResumen(); window.scrollTo(0, y);
+  }));
+}
+function pintarResumen() { const f = FILTRO; pintar(); FILTRO = f; }
+$("q").addEventListener("input", tabla);
+
+// ---------- descargas ----------
+function hoja(rows, anchos) { const ws = XLSX.utils.json_to_sheet(rows); ws["!cols"] = anchos.map(w => ({ wch: w })); return ws; }
+$("btnPedido").addEventListener("click", () => {
+  const desc = (+$("aDesc").value || 0) / 100;
+  const rows = RES.filter(r => r.q > 0).map(r => ({ "ISBN / EAN": r.isbn, "Título": r.tit, "Autor": r.aut, "Sello": r.sel, "Cantidad": r.q, "Precio": r.pre || "", "Subtotal": r.pre ? +(r.q * r.pre * (1 - desc)).toFixed(2) : "" }));
+  if (!rows.length) return;
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, hoja(rows, [16, 46, 28, 18, 10, 10, 12]), "Pedido");
+  XLSX.writeFile(wb, `Pedido ${NOMBRE || "preventa"}.xlsx`);
+});
+$("btnTodo").addEventListener("click", () => {
+  const rows = RES.map(r => ({ "Decisión": DEC[r.dec][0], "Cantidad": r.q, "Demanda (para México)": r.qMex || "", "Cambiada a mano": r.mano ? "Sí" : "", "ISBN / EAN": r.isbn, "Título": r.tit, "Autor": r.aut, "Sello": r.sel, "Colección": r.col, "Fecha": r.fec, "Precio": r.pre || "", "Basado en": r.fuente, "Vendidos 12 meses": r.v12 || "", "Existencia (misma obra)": r.ex || "", "Por qué": r.por }));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, hoja(rows, [10, 9, 9, 16, 46, 28, 18, 20, 11, 9, 14, 12, 12, 80]), "Análisis");
+  XLSX.utils.book_append_sheet(wb, hoja(TEMA12.slice(0, 30).map(([t, v]) => ({ "Tema": t, "Vendidos 12 meses": v })), [44, 18]), "Temas que más vendemos");
+  XLSX.writeFile(wb, `Análisis ${NOMBRE || "preventa"}.xlsx`);
+});
+</script>
+</body>
+</html>
