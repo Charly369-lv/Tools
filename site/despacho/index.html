@@ -930,7 +930,8 @@ function olaTerminar() {
   const falt = [];
   for (const p of con) for (const l of p.lineas) { const f = l.pide - olaCajas(p, l.pid); if (f > 0) falt.push({ p, l, f }); }
   const d = dialogo(`<h2>Terminar ola</h2>
-    <p>Se terminan ${con.length} pedidos${sin.length ? `. Quedan pendientes (sin cajas): ${sin.map(p => esc(p.tienda)).join(", ")}` : ""}.</p>
+    <p>Se terminan ${con.length} pedidos${sin.length ? `. Quedan pendientes (sin cajas): ${sin.map(p => esc(p.tienda) + " " + esc(p.nombre)).join(", ")}` : ""}.</p>
+    ${sin.some(p => p.lineas.every(l => olaPide(p, l) <= olaCajas(p, l.pid))) ? `<p class="notice">Con el recálculo, ${sin.filter(p => p.lineas.every(l => olaPide(p, l) <= olaCajas(p, l.pid))).map(p => "<b>" + esc(p.tienda) + "</b> (" + esc(p.nombre) + ")").join(", ")} no recibe nada porque no alcanzó la mercadería. Ese pedido sigue apartando unidades en Odoo: cancélalo allí, o déjalo para surtirlo cuando llegue.</p>` : ""}
     ${falt.length ? `<p class="notice bad">Faltan ${falt.reduce((s, x) => s + x.f, 0)} unidades en ${falt.length} líneas. Indica el motivo.</p>
       <label class="f">Motivo para todos<select id="fTodos"><option value="">(elegir uno por uno)</option><option>No hay en estante</option><option>Dañado</option><option>Se manda después</option><option>Otro</option></select></label>
       <div class="tbl" style="max-height:38vh"><table><tbody>${falt.map((x, i) => `<tr><td><b>${esc(x.p.tienda)}</b> · ${esc(x.l.nombre)}<div class="small">Faltan ${x.f}${olaPide(x.p, x.l) < x.l.pide ? " · recalculado por falta en bodega" : ""}</div></td><td><select data-fm="${i}"><option>No hay en estante</option><option>Dañado</option><option>Se manda después</option><option>Otro</option></select></td></tr>`).join("")}</tbody></table></div>`
