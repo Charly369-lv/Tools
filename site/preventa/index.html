@@ -139,7 +139,8 @@ details summary { cursor: pointer; font-weight: 700; }
         <label>Descuento de la editorial (%)<input type="number" id="aDesc" min="0" max="80" step="1" value="0"><span>Para calcular el costo del pedido.</span></label>
         <label class="chk"><input type="checkbox" id="aEsp" checked> Preventa de España: pedir aquí solo ediciones especiales, tapa dura y bolsillo (lo demás, a la editorial en México)</label>
         <label class="chk"><input type="checkbox" id="aIdioma" checked> Descartar catalán, gallego y euskera</label>
-        <label class="chk"><input type="checkbox" id="aTema" checked> Probar novedades sin historial de los temas que más vendemos</label>
+        <label class="chk"><input type="checkbox" id="aTema" checked> Usar el tema para las novedades sin historial (lo que vende un título típico de ese tema)</label>
+        <label class="chk"><input type="checkbox" id="aGb" checked> Buscar el tema en Google Books (solo se envía el ISBN)</label>
       </div>
     </details>
     <div class="row"><button type="button" id="btnRun">Ver recomendación</button><button type="button" class="ghost" id="btnNew">Subir otro archivo</button></div>
@@ -154,6 +155,7 @@ details summary { cursor: pointer; font-weight: 700; }
       </div>
     </div>
     <p class="muted" id="resInfo"></p>
+    <p class="muted" id="gbInfo" aria-live="polite"></p>
     <div class="sum" id="sum"></div>
     <div class="find">
       <input type="search" id="q" placeholder="Buscar por título, autor, sello o ISBN" autocomplete="off" aria-label="Buscar en la preventa">
@@ -232,6 +234,7 @@ function indexar() {
     let b = AUT_BOOKS.get(p[2]); if (!b) AUT_BOOKS.set(p[2], b = []); b.push(i);
     tema[p[4]] = (tema[p[4]] || 0) + p[6];
   });
+  benchmarks();
   TEMA12 = Object.entries(tema).map(([t, v]) => [D.t[t], v]).filter(x => x[0]).sort((a, b) => b[1] - a[1]);
   const fecha = new Date(String(D.v).replace(" ", "T") + ":00Z");
   const hora = isNaN(fecha) ? D.v : new Intl.DateTimeFormat("es-GT", { timeZone: "America/Guatemala", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" }).format(fecha);
@@ -297,11 +300,82 @@ const TEMAS_TXT = [
   [/RELIGI|ESPIRITU|BIBLIA|CRISTIAN/, "ESPIRITUALIDAD Y RELIGION"],
   [/NARRATIVA|NOVELA|LITERATURA|HISPANICA|FICCI/, "NARRATIVA"]
 ];
-function temaDe(txt) { const t = nrm(txt); for (const [re, tema] of TEMAS_TXT) if (re.test(t)) return tema; return ""; }
+function temaTxt(txt) { const t = nrm(txt); for (const [re, tema] of TEMAS_TXT) if (re.test(t)) return tema; return ""; }
+// Sello → tema cuando la colección no dice nada
+const SELLO_TEMA = [
+  [/BEASCOA|PENGUIN KIDS|ROCA INFANTIL|B DE BLOK|CLIPER|ALTEA|PLANETA JUNIOR|FLAMBOYANT/, "INFANTIL"],
+  [/MONTENA|MOLINO|ALFAGUARA IJC|ALFAGUARA INFANTIL|NUBE DE TINTA|CROSS BOOKS|PUCK|VR|V R|NOCTURNA|SAL INF/, "NARRATIVA JUVENIL"],
+  [/DISTRITO MANGA|RANDOM COMICS|IVREA|PANINI|NORMA|SAL GRAP|RESERVOIR GRAF/, "COMIC Y MANGA"],
+  [/CONECTA|AGUILAR|VERGARA|URANO|DIANA|PAIDOS|EMPRESA ACTIVA|GRIJALBO/, "AUTOAYUDA Y SUPERACION PERSONAL"],
+  [/DEBATE|TAURUS|ARIEL|CRITICA/, "ENSAYO Y NO FICCION"],
+  [/DK|BLUME|LAROUSSE/, ""]
+];
+const GB_MAP = [
+  [/JUVENILE FICTION|YOUNG ADULT FICTION/, "NARRATIVA JUVENIL"], [/JUVENILE NONFICTION|PICTURE BOOK|BABY|TODDLER/, "INFANTIL"],
+  [/COMICS|GRAPHIC NOVEL|MANGA/, "COMIC Y MANGA"], [/FANTASY|SCIENCE FICTION|DYSTOPIAN/, "NARRATIVA FANTASTICA"],
+  [/MYSTERY|THRILLER|CRIME|DETECTIVE|SUSPENSE/, "NARRATIVA POLICIACA"], [/ROMANCE/, "NARRATIVA ROMANTICA"], [/HORROR/, "NARRATIVA DE TERROR"],
+  [/EROTICA/, "NARRATIVA EROTICA"], [/FICTION.*HISTORICAL/, "NARRATIVA HISTORICA"], [/FICTION.*CLASSICS/, "NARRATIVA CLASICA"],
+  [/^FICTION/, "NARRATIVA"], [/POETRY/, "POESIA"], [/SELF.HELP/, "AUTOAYUDA"], [/BIOGRAPHY|AUTOBIOGRAPHY/, "BIOGRAFIAS"],
+  [/BUSINESS|LEADERSHIP|MANAGEMENT/, "EMPRESA Y LIDERAZGO"], [/ECONOMICS/, "ECONOMIA"], [/PHILOSOPHY|PSYCHOLOGY/, "FILOSOFIA Y PSICOLOGIA"],
+  [/HISTORY/, "HISTORIA"], [/POLITICAL|SOCIAL SCIENCE|SOCIOLOGY/, "POLITICA Y SOCIEDAD"], [/RELIGION|BIBLES|CHRISTIAN/, "ESPIRITUALIDAD Y RELIGION"],
+  [/COOKING/, "COCINA"], [/HEALTH|FITNESS|DIET/, "SALUD Y BIENESTAR"], [/SPORTS/, "DEPORTES"], [/TRAVEL/, "GUIAS TURISTICAS"],
+  [/PARENTING/, "PADRES"], [/FAMILY|RELATIONSHIPS/, "PAREJA"], [/GAMES|PUZZLES|ACTIVITIES/, "PASATIEMPOS"], [/ART/, "ARTE"],
+  [/SCIENCE|NATURE|TECHNOLOGY|ESSAYS|TRUE CRIME/, "ENSAYO Y NO FICCION"]
+];
+const sinCod = t => nrm(t).replace(/^\d+\s+/, "");
+// Nombre de tema (o principio) → tema de Odoo tal como viene en los datos
+function temaOdoo(nombre) { if (!nombre) return ""; const w = nrm(nombre); const t = D.t.find(x => sinCod(x) === w) || D.t.find(x => sinCod(x).startsWith(w)); return t ? sinCod(t) : ""; }
+// Lo que vende un título típico de cada tema (últimos 12 meses, libros con al menos una venta)
+let BENCH = new Map();
+function benchmarks() {
+  const por = new Map();
+  for (const p of D.p) { if (p[6] <= 0) continue; const t = sinCod(D.t[p[4]] || ""); if (!t || /BAZAR|PAQUETES/.test(t)) continue; let a = por.get(t); if (!a) por.set(t, a = []); a.push(p[6]); }
+  BENCH = new Map([...por].map(([t, a]) => { a.sort((x, y) => x - y); const q = f => a[Math.min(a.length - 1, Math.floor(a.length * f))]; return [t, { n: a.length, med: q(0.5), p75: q(0.75), tot: a.reduce((s, x) => s + x, 0) }]; }));
+}
+// Tema de una novedad: libros del autor en Odoo → Google Books → colección/título → sello
+function temaDe(f, delAutor) {
+  if (delAutor.length) {
+    const c = {}; for (const i of delAutor) { const t = sinCod(D.t[D.p[i][4]] || ""); if (t && !/BAZAR|PAQUETES|AUDIOLIBROS|INGLES/.test(t)) c[t] = (c[t] || 0) + 1 + D.p[i][5]; }
+    const best = Object.entries(c).sort((a, b) => b[1] - a[1])[0];
+    if (best) return { t: best[0], de: "los libros del autor en Odoo" };
+  }
+  const g = f.isbn && GB.get(f.isbn);
+  if (g && g.c) for (const cat of g.c) { const u = nrm(cat); const hit = GB_MAP.find(([re]) => re.test(u)); if (hit) { const t = temaOdoo(hit[1]); if (t) return { t, de: "Google Books" }; } }
+  let t = temaOdoo(temaTxt(f.col + " " + f.tit)); if (t) return { t, de: "la colección" };
+  const hit = SELLO_TEMA.find(([re]) => re.test(nrm(f.sel))); t = hit && temaOdoo(hit[1]); if (t) return { t, de: "el sello" };
+  return { t: "", de: "" };
+}
+// Google Books por ISBN, guardado en el equipo (el mismo guardado que usa Recepción de facturas)
+const GB = new Map();
+function gbCache(isbn) { if (GB.has(isbn)) return GB.get(isbn); try { const c = localStorage.getItem("gb:" + isbn); if (c) { const v = JSON.parse(c); GB.set(isbn, v); return v; } } catch (e) {} return undefined; }
+async function gbFetch(isbn) {
+  try {
+    const r = await fetch("https://www.googleapis.com/books/v1/volumes?q=isbn:" + isbn + "&maxResults=1");
+    if (r.status === 429) return null;
+    if (!r.ok) return null;
+    const d = await r.json(), x = d.items && d.items[0] && d.items[0].volumeInfo;
+    const v = x ? { t: [x.title, x.subtitle].filter(Boolean).join(": "), a: (x.authors || []).join(", "), e: x.publisher || "", c: x.categories || [] } : {};
+    try { localStorage.setItem("gb:" + isbn, JSON.stringify(v)); } catch (e) {}
+    GB.set(isbn, v); return v;
+  } catch (e) { return null; }
+}
+let gbCorriendo = false;
+async function buscarGb() {
+  if (gbCorriendo || !$("aGb").checked) return;
+  const pend = [...new Set(RES.filter(r => (r.fuente === "" || r.fuente === "Tema") && /^97[89]\d{10}$/.test(r.isbn) && gbCache(r.isbn) === undefined).map(r => r.isbn))];
+  if (!pend.length) return;
+  gbCorriendo = true; let hechos = 0;
+  const q = pend.slice();
+  await Promise.all(Array.from({ length: 4 }, async () => { while (q.length) { await gbFetch(q.shift()); hechos++; if (hechos % 5 === 0) $("gbInfo").textContent = `Buscando el tema de las novedades en Google Books… ${hechos} de ${pend.length}`; } }));
+  gbCorriendo = false;
+  $("gbInfo").textContent = `Google Books revisó ${pend.length} novedades sin historial.`;
+  correr();
+}
 const CATALAN = /\b(CAT|CATALA|CATALAN|EL MEU|ELS|LES|DELS|L|D|AMB|PER QUE|QUASI|FESTA|PIJAMES|BUTXACA|CONTES|PRIMERES|JOVES|MANS PETITONES|DIVULGACIO|NARRATIVA CATALANA|OVELLETA|CARTRO|GALEGO|EUSKARA|EUSKERA)\b/;
 const SELLO_CAT = /LA CAMPANA|LA MAGRANA|ROSA DELS VENTS|ROSA VENTS|BUTXACA|EDICIONS 62|XERAIS|GALAXIA|ELKAR|EDEBE CAT|BROMERA/;
 
 // ---------- Excel ----------
+const MANO = new Map();
 let WB = null, HDR = [], ROWS = [], FILAS = [], RES = [], FILTRO = "todo", NOMBRE = "";
 const drop = $("drop");
 ["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
@@ -355,7 +429,7 @@ function cargarHoja() {
 }
 $("btnRun").addEventListener("click", correr);
 $("btnNew").addEventListener("click", () => $("file").click());
-["aEsp", "aMeses", "aLanz", "aPrueba", "aMax", "aDesc", "aIdioma", "aTema"].forEach(id => $(id).addEventListener("change", () => { if (FILAS.length && D) correr(); }));
+["aGb", "aEsp", "aMeses", "aLanz", "aPrueba", "aMax", "aDesc", "aIdioma", "aTema"].forEach(id => $(id).addEventListener("change", () => { if (FILAS.length && D) correr(); }));
 
 // ---------- recomendación ----------
 function correr() {
@@ -375,6 +449,8 @@ function correr() {
   };
   const fuertes = new Set(TEMA12.slice(0, 6).map(x => x[0].replace(/^\d+\s+/, "")));
   RES = FILAS.map(f => origen(evaluar(f, A, fuertes), A));
+  for (const r of RES) { const k = r.isbn + "|" + r.tit; if (MANO.has(k)) { r.q = MANO.get(k); r.mano = true; } }
+  setTimeout(buscarGb, 50);
   pintar();
   $("stepRes").hidden = false;
 }
@@ -394,6 +470,7 @@ function evaluar(f, A, fuertes) {
   // 2) La misma obra en otra edición (mismo autor y todas las palabras del título)
   const auts = autoresDe(f.aut);
   const delAutor = auts.flatMap(a => AUT_BOOKS.get(a) || []);
+  const tm = temaDe(f, delAutor); r.tema = tm.t; r.temaDe = tm.de;
   const obra = tituloObra(f.tit);
   if (obra.length) {
     const otros = auts.length ? conPalabras(obra, delAutor) : (obra.length >= 3 ? conPalabras(obra) : []);
@@ -447,10 +524,18 @@ function evaluar(f, A, fuertes) {
     r.por = r.base; return r;
   }
   if (txtA) { r.dec = "no"; r.por = txtA + " Vende poco en De Museo."; return r; }
-  // 5) Sin historial: tema
-  const tema = temaDe(f.col + " " + f.tit);
-  if (A.tema && tema && fuertes.has(tema)) { r.dec = "prueba"; r.q = A.prueba; r.fuente = "Tema"; r.por = `Sin historial del autor, pero es ${tema.toLowerCase()}, de lo que más vendemos.`; return r; }
-  r.dec = "revisar"; r.por = "No tenemos ventas del autor ni de la serie" + (tema ? ` (parece ${tema.toLowerCase()}).` : ".") + " Decide tú.";
+  // 5) Sin historial: lo que vende un título típico de su tema
+  const b = r.tema && BENCH.get(r.tema);
+  if (A.tema && b && b.n >= 5) {
+    const ritmoT = b.med / 12 * A.lanz * 0.8, tot = ritmoT * meses;
+    r.fuente = "Tema"; r.v12 = 0;
+    const base = `Sin historial del autor. Es ${r.tema.toLowerCase()} (según ${r.temaDe}): un título típico de ese tema vende ${n0(b.med)} al año en De Museo (${n0(b.n)} títulos con venta).`;
+    if (tot >= 3) { r.dec = "prueba"; r.q = Math.max(A.prueba, Math.min(A.max, Math.round(tot * 0.6))); r.por = base + " Novedad de un tema fuerte: va de prueba con cantidad corta."; }
+    else if (tot >= 0.75) { r.dec = "prueba"; r.q = A.prueba; r.por = base; }
+    else { r.dec = "no"; r.por = base + " El tema vende poco."; }
+    return r;
+  }
+  r.dec = "revisar"; r.por = "No tenemos ventas del autor ni de la serie" + (r.tema ? ` (parece ${r.tema.toLowerCase()}, pero hay pocos títulos para comparar).` : " y no se pudo saber el tema.") + " Decide tú.";
   return r;
 }
 
@@ -493,7 +578,7 @@ function pintar() {
   $("resInfo").textContent = `Cantidades para cubrir ${$("aMeses").value} meses de venta en toda la cadena. Sin bazar ni devoluciones.`;
   tabla();
   const max = TEMA12[0] ? TEMA12[0][1] : 1;
-  $("temas").innerHTML = TEMA12.slice(0, 12).map(([t, v]) => `<div class="tema"><span>${esc(t.replace(/^\d+\s+/, ""))}</span><span class="bar"><i style="width:${v / max * 100}%"></i></span><b>${n0(v)}</b></div>`).join("");
+  $("temas").innerHTML = TEMA12.slice(0, 12).map(([t, v]) => `<div class="tema"><span>${esc(t.replace(/^\d+\s+/, ""))}</span><span class="bar"><i style="width:${v / max * 100}%"></i></span><b>${n0(v)}</b></div>`).join("") + `<p class="muted" style="margin-top:6px">Un título típico vende al año: ${TEMA12.slice(0, 8).map(([t]) => { const b = BENCH.get(sinCod(t)); return b ? esc(sinCod(t).toLowerCase()) + " " + n0(b.med) : ""; }).filter(Boolean).join(" · ")}.</p>`;
 }
 function tabla() {
   const q = nrm($("q").value);
@@ -502,13 +587,13 @@ function tabla() {
   $("tb").innerHTML = vis.slice(0, 800).map(r => {
     const k = RES.indexOf(r), [lab, cls] = DEC[r.dec];
     return `<tr><td><span class="chip ${cls}">${lab}</span></td>
-      <td><div class="t">${esc(r.tit)}</div><div class="s">${esc([r.aut, r.sel, r.fec].filter(x => x && x !== "nan").join(" · "))}</div><div class="s" style="font-family:var(--f-mono);font-size:12px">${esc(r.isbn)}</div></td>
+      <td><div class="t">${esc(r.tit)}</div><div class="s">${esc([r.aut, r.sel, r.fec].filter(x => x && x !== "nan").join(" · "))}</div>${r.tema ? `<div class="s">Tema: ${esc(r.tema.toLowerCase())}</div>` : ""}<div class="s" style="font-family:var(--f-mono);font-size:12px">${esc(r.isbn)}</div></td>
       <td class="ev">${esc(r.por)}</td>
       <td class="num hide-sm">${r.pre ? r.pre.toFixed(2) : ""}</td>
       <td class="num"><input type="number" min="0" step="1" value="${r.q}" data-k="${k}" aria-label="Cantidad a pedir de ${esc(r.tit)}"></td></tr>`;
   }).join("");
   $("tb").querySelectorAll("input").forEach(inp => inp.addEventListener("change", () => {
-    const r = RES[+inp.dataset.k]; r.q = Math.max(0, Math.round(+inp.value || 0)); r.mano = true;
+    const r = RES[+inp.dataset.k]; r.q = Math.max(0, Math.round(+inp.value || 0)); r.mano = true; MANO.set(r.isbn + "|" + r.tit, r.q);
     const y = window.scrollY; pintarResumen(); window.scrollTo(0, y);
   }));
 }
@@ -526,9 +611,9 @@ $("btnPedido").addEventListener("click", () => {
   XLSX.writeFile(wb, `Pedido ${NOMBRE || "preventa"}.xlsx`);
 });
 $("btnTodo").addEventListener("click", () => {
-  const rows = RES.map(r => ({ "Decisión": DEC[r.dec][0], "Cantidad": r.q, "Demanda (para México)": r.qMex || "", "Cambiada a mano": r.mano ? "Sí" : "", "ISBN / EAN": r.isbn, "Título": r.tit, "Autor": r.aut, "Sello": r.sel, "Colección": r.col, "Fecha": r.fec, "Precio": r.pre || "", "Basado en": r.fuente, "Vendidos 12 meses": r.v12 || "", "Existencia (misma obra)": r.ex || "", "Por qué": r.por }));
+  const rows = RES.map(r => ({ "Decisión": DEC[r.dec][0], "Cantidad": r.q, "Demanda (para México)": r.qMex || "", "Cambiada a mano": r.mano ? "Sí" : "", "ISBN / EAN": r.isbn, "Título": r.tit, "Autor": r.aut, "Sello": r.sel, "Colección": r.col, "Fecha": r.fec, "Precio": r.pre || "", "Tema": r.tema || "", "Tema según": r.temaDe || "", "Basado en": r.fuente, "Vendidos 12 meses": r.v12 || "", "Existencia (misma obra)": r.ex || "", "Por qué": r.por }));
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, hoja(rows, [10, 9, 9, 16, 46, 28, 18, 20, 11, 9, 14, 12, 12, 80]), "Análisis");
+  XLSX.utils.book_append_sheet(wb, hoja(rows, [10, 9, 12, 9, 16, 46, 28, 18, 20, 11, 9, 28, 22, 14, 12, 12, 80]), "Análisis");
   XLSX.utils.book_append_sheet(wb, hoja(TEMA12.slice(0, 30).map(([t, v]) => ({ "Tema": t, "Vendidos 12 meses": v })), [44, 18]), "Temas que más vendemos");
   XLSX.writeFile(wb, `Análisis ${NOMBRE || "preventa"}.xlsx`);
 });
