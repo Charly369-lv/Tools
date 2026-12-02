@@ -80,6 +80,12 @@ td input[type=number] { width: 78px; text-align: right; font-weight: 700; min-he
 .c-revisar { background: var(--amber-bg); color: var(--amber); }
 .c-no { background: var(--red-bg); color: var(--red); }
 .c-mat { background: var(--gray-bg); color: var(--gray); }
+.avisos { display: grid; gap: 8px; }
+.aviso { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: start; padding: 10px 12px; border-radius: 10px; background: var(--amber-bg); font-size: 14px; }
+.aviso.alto { background: var(--red-bg); } .aviso.info { background: var(--blue-bg); }
+.aviso b.k { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; padding-top: 2px; }
+.aviso button { min-height: 36px; padding: 6px 10px; font-size: 13px; }
+.flag { color: var(--red); font-weight: 800; }
 .temas { display: grid; gap: 6px; }
 .tema { display: grid; grid-template-columns: minmax(140px, 260px) 1fr auto; gap: 10px; align-items: center; font-size: 13px; }
 .tema .bar { height: 10px; background: var(--soft); border-radius: 5px; overflow: hidden; }
@@ -156,6 +162,10 @@ details summary { cursor: pointer; font-weight: 700; }
     </div>
     <p class="muted" id="resInfo"></p>
     <p class="muted" id="gbInfo" aria-live="polite"></p>
+    <section class="card" id="avisosCard" hidden>
+      <div class="row" style="justify-content:space-between"><h3>Avisos: tómalos en cuenta antes de pedir</h3><button type="button" class="ghost" id="avMas" hidden>Ver todos</button></div>
+      <div class="avisos" id="avisos"></div>
+    </section>
     <div class="sum" id="sum"></div>
     <div class="find">
       <input type="search" id="q" placeholder="Buscar por título, autor, sello o ISBN" autocomplete="off" aria-label="Buscar en la preventa">
@@ -235,6 +245,8 @@ function indexar() {
     tema[p[4]] = (tema[p[4]] || 0) + p[6];
   });
   benchmarks();
+  const porAut = new Map(); D.p.forEach(p => porAut.set(p[2], (porAut.get(p[2]) || 0) + p[6]));
+  RANK_AUT = new Map([...porAut].filter(([a]) => !AUT_GENERICO.has(nrm(D.a[a]))).sort((a, b) => b[1] - a[1]).map(([a], k) => [a, k + 1]));
   TEMA12 = Object.entries(tema).map(([t, v]) => [D.t[t], v]).filter(x => x[0]).sort((a, b) => b[1] - a[1]);
   const fecha = new Date(String(D.v).replace(" ", "T") + ":00Z");
   const hora = isNaN(fecha) ? D.v : new Intl.DateTimeFormat("es-GT", { timeZone: "America/Guatemala", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" }).format(fecha);
@@ -271,11 +283,13 @@ function conPalabras(ts, dentro) {
   if (!lists[0].length) return [];
   return lists[0].filter(i => ts.every(t => BOOK_TOK[i].has(t)));
 }
+const SERIE_GENERICA = new Set("LIBRO LIBROS CUENTO CUENTOS GUIA HISTORIA HISTORIAS MI MIS PRIMER PRIMERA PRIMEROS COLECCION OBRA OBRAS NUEVO NUEVA GRAN GRANDE PEQUENO PEQUENA VIDA AMOR MUNDO CASO DIARIO DIARIOS ARTE MANUAL CURSO EDICION TODO TODOS".split(" "));
 function serieDe(tit) {
   const raw = String(tit ?? "");
   const cut = raw.split(/[0-9.:(\-–#¡!¿?]/)[0];
   const cands = [tituloObra(cut), tituloObra(raw).slice(0, 2), tituloObra(raw).slice(0, 1)];
-  for (const ts of cands) {
+  for (let ts of cands) {
+    ts = ts.filter(t => !SERIE_GENERICA.has(t));
     if (!ts.length || (ts.length === 1 && ts[0].length < 4)) continue;
     if (ts.length === 1 && (NOM_TOK.get(ts[0]) || []).length > 400) continue;
     const ids = conPalabras(ts);
@@ -326,7 +340,7 @@ const sinCod = t => nrm(t).replace(/^\d+\s+/, "");
 // Nombre de tema (o principio) → tema de Odoo tal como viene en los datos
 function temaOdoo(nombre) { if (!nombre) return ""; const w = nrm(nombre); const t = D.t.find(x => sinCod(x) === w) || D.t.find(x => sinCod(x).startsWith(w)); return t ? sinCod(t) : ""; }
 // Lo que vende un título típico de cada tema (últimos 12 meses, libros con al menos una venta)
-let BENCH = new Map();
+let BENCH = new Map(), RANK_AUT = new Map();
 function benchmarks() {
   const por = new Map();
   for (const p of D.p) { if (p[6] <= 0) continue; const t = sinCod(D.t[p[4]] || ""); if (!t || /BAZAR|PAQUETES/.test(t)) continue; let a = por.get(t); if (!a) por.set(t, a = []); a.push(p[6]); }
@@ -470,7 +484,7 @@ function evaluar(f, A, fuertes) {
   // 2) La misma obra en otra edición (mismo autor y todas las palabras del título)
   const auts = autoresDe(f.aut);
   const delAutor = auts.flatMap(a => AUT_BOOKS.get(a) || []);
-  const tm = temaDe(f, delAutor); r.tema = tm.t; r.temaDe = tm.de;
+  const tm = temaDe(f, delAutor); r.tema = tm.t; r.temaDe = tm.de; r.auts = auts; r.delAutor = delAutor;
   const obra = tituloObra(f.tit);
   if (obra.length) {
     const otros = auts.length ? conPalabras(obra, delAutor) : (obra.length >= 3 ? conPalabras(obra) : []);
@@ -478,7 +492,7 @@ function evaluar(f, A, fuertes) {
     if (extra.length) { ids = ids.concat(extra); como = como ? "Mismo ISBN y otras ediciones" : "Misma obra en otra edición"; }
   }
   if (ids.length) {
-    const s = suma(ids);
+    const s = suma(ids); r.obra = s;
     const ritmo = Math.max(s.v3 / 3, s.v12 / 12, s.v24 / 24 * 0.7);
     // Si ya vendemos la obra en otra edición (normalmente la de México), la edición especial de España es un complemento
     const parte = como === "Misma obra en otra edición" && A.esp ? 0.25 : 1;
@@ -508,7 +522,7 @@ function evaluar(f, A, fuertes) {
   }
   // 4) Serie o franquicia
   let rs = 0, txtS = "";
-  const se = serieDe(f.tit);
+  const se = serieDe(f.tit); r.serie = se;
   if (se) {
     const s = suma(se.ids); const vend = se.ids.filter(i => D.p[i][6] > 0).length;
     if (s.v12 > 0) { rs = s.v12 / Math.max(1, vend) / 12 * A.lanz * 0.8; txtS = `Serie «${se.ts.join(" ").toLowerCase()}»: ${n0(s.v12)} vendidos en 12 meses (${n0(se.ids.length)} títulos).`; }
@@ -576,6 +590,7 @@ function pintar() {
   $("sum").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { FILTRO = b.dataset.f; pintar(); }));
   $("resTitle").textContent = NOMBRE ? `Recomendación · ${NOMBRE}` : "Recomendación";
   $("resInfo").textContent = `Cantidades para cubrir ${$("aMeses").value} meses de venta en toda la cadena. Sin bazar ni devoluciones.`;
+  avisos();
   tabla();
   const max = TEMA12[0] ? TEMA12[0][1] : 1;
   $("temas").innerHTML = TEMA12.slice(0, 12).map(([t, v]) => `<div class="tema"><span>${esc(t.replace(/^\d+\s+/, ""))}</span><span class="bar"><i style="width:${v / max * 100}%"></i></span><b>${n0(v)}</b></div>`).join("") + `<p class="muted" style="margin-top:6px">Un título típico vende al año: ${TEMA12.slice(0, 8).map(([t]) => { const b = BENCH.get(sinCod(t)); return b ? esc(sinCod(t).toLowerCase()) + " " + n0(b.med) : ""; }).filter(Boolean).join(" · ")}.</p>`;
@@ -586,9 +601,9 @@ function tabla() {
   $("qInfo").textContent = `${n0(vis.length)} de ${n0(RES.length)} títulos`;
   $("tb").innerHTML = vis.slice(0, 800).map(r => {
     const k = RES.indexOf(r), [lab, cls] = DEC[r.dec];
-    return `<tr><td><span class="chip ${cls}">${lab}</span></td>
+    return `<tr><td><span class="chip ${cls}">${lab}</span>${r.aviso ? `<div class="flag" title="${esc(r.aviso)}">⚑ aviso</div>` : ""}</td>
       <td><div class="t">${esc(r.tit)}</div><div class="s">${esc([r.aut, r.sel, r.fec].filter(x => x && x !== "nan").join(" · "))}</div>${r.tema ? `<div class="s">Tema: ${esc(r.tema.toLowerCase())}</div>` : ""}<div class="s" style="font-family:var(--f-mono);font-size:12px">${esc(r.isbn)}</div></td>
-      <td class="ev">${esc(r.por)}</td>
+      <td class="ev">${r.aviso ? `<b>${esc(r.aviso)}</b> ` : ""}${esc(r.por)}</td>
       <td class="num hide-sm">${r.pre ? r.pre.toFixed(2) : ""}</td>
       <td class="num"><input type="number" min="0" step="1" value="${r.q}" data-k="${k}" aria-label="Cantidad a pedir de ${esc(r.tit)}"></td></tr>`;
   }).join("");
@@ -599,6 +614,67 @@ function tabla() {
 }
 function pintarResumen() { const f = FILTRO; pintar(); FILTRO = f; }
 $("q").addEventListener("input", tabla);
+
+// ---------- avisos ----------
+// Busca lo que no conviene pasar por alto: series, autores fuertes, agotados que regresan, expositores, campañas.
+let AV = [], AV_TODOS = false;
+const tomo = t => { const m = nrm(t).match(/(?:^|\s)(?:LIBRO|VOL|VOLUMEN|TOMO|N|NO)?\s*(\d{1,2})(?:\s+\d)?(?:\s|$)/); return m ? +m[1] : 0; };
+function avisos() {
+  AV = []; RES.forEach(r => r.aviso = "");
+  const add = (nivel, k, txt, q, peso, filas) => { AV.push({ nivel, k, txt, q, peso }); for (const r of filas || []) if (!r.aviso) r.aviso = txt.split(":")[0] + "."; };
+  const vivos = RES.filter(r => r.dec !== "no" || r.fuente);
+  // 1) Continuación de una serie que vendemos (tomo nuevo) y cómo están los tomos anteriores
+  const vistos = new Set();
+  for (const r of vivos) {
+    const se = r.serie; if (!se) continue;
+    const key = se.ts.join(" "); if (vistos.has(key)) continue; vistos.add(key);
+    const s = suma(se.ids); if (s.v12 < 10) continue;
+    const mismos = RES.filter(x => x.serie && x.serie.ts.join(" ") === key);
+    const n = Math.max(...mismos.map(x => tomo(x.tit)));
+    const nombre = key.toLowerCase();
+    const sinEx = se.ids.filter(i => D.p[i][6] > 0 && D.p[i][8] === 0).length;
+    let txt = `Serie «${nombre}»: ${mismos.length > 1 ? `vienen ${mismos.length} títulos` : n ? `llega el tomo ${n}` : "llega un título nuevo"}; de esta serie vendimos ${n0(s.v12)} en 12 meses.`;
+    if (sinEx) txt += ` Ojo: ${sinEx} ${sinEx === 1 ? "título anterior está agotado" : "títulos anteriores están agotados"} en Odoo; pídelos para que la serie se venda completa.`;
+    add(sinEx ? "alto" : "", "Serie", txt, nombre, s.v12 + (sinEx ? 500 : 0), mismos);
+  }
+  // 2) Serie completa o varios tomos de golpe sin historial
+  const grupos = new Map();
+  for (const r of RES) { const k = tituloObra(String(r.tit).split(/[0-9.:(]/)[0]).slice(0, 3).join(" "); if (k.length < 5) continue; let g = grupos.get(k); if (!g) grupos.set(k, g = []); g.push(r); }
+  for (const [k, g] of grupos) {
+    const tomos = new Set(g.map(x => tomo(x.tit)).filter(Boolean));
+    if (tomos.size >= 3 && !vistos.has(k)) add("info", "Serie completa", `Llegan ${g.length} tomos de «${k.toLowerCase()}»: decide si la tomas completa (una serie se vende mejor si están todos) o solo el primero para probar.`, k.toLowerCase(), 50 + g.length, g);
+  }
+  // 3) Autores que más vendemos y autores en alza
+  const porAutor = new Map();
+  for (const r of RES) for (const a of (r.auts || []).slice(0, 1)) { let g = porAutor.get(a); if (!g) porAutor.set(a, g = []); g.push(r); }
+  for (const [a, g] of porAutor) {
+    const rank = RANK_AUT.get(a) || 9999, s = suma(AUT_BOOKS.get(a) || []);
+    const nom = D.a[a];
+    if (rank <= 50) add(rank <= 10 ? "alto" : "", "Autor top", `${nom}: es el n.º ${rank} de los autores que más vendemos (${n0(s.v12)} en 12 meses) y trae ${g.length === 1 ? "un título" : g.length + " títulos"}.`, nom.split(",")[0].toLowerCase(), 400 - rank, g);
+    else if (s.v3 * 4 >= Math.max(20, s.v12 * 1.5)) add("", "En alza", `${nom}: se está vendiendo más que antes (${n0(s.v3)} en los últimos 3 meses contra ${n0(s.v12)} en el año). Pide con más confianza.`, nom.split(",")[0].toLowerCase(), 120 + s.v3, g);
+    if (g.length >= 5) add("info", "Campaña", `${nom}: vienen ${g.length} títulos de este autor (relanzamiento o campaña). Revisa cuáles ya tenemos para no duplicar.`, nom.split(",")[0].toLowerCase(), 40 + g.length, []);
+  }
+  // 4) Agotados que regresan: libros que se vendían bien y hoy no tenemos
+  for (const r of RES) {
+    const o = r.obra; if (!o) continue;
+    if (o.ex === 0 && o.v12 >= 12) add("alto", "Agotado", `«${r.tit}»: lo vendíamos bien (${n0(o.v12)} en 12 meses) y hoy está en cero. Es una venta que se está perdiendo.`, String(r.tit).toLowerCase(), 300 + o.v12, [r]);
+    else if (o.ex > 0 && o.v3 * 4 > o.v12 * 1.5 && o.v3 >= 6) add("", "Se acelera", `«${r.tit}»: se vende más rápido en los últimos meses (${n0(o.v3)} en 3 meses). Revisa que la cantidad alcance.`, String(r.tit).toLowerCase(), 100 + o.v3, [r]);
+  }
+  // 5) Expositores de títulos que vamos a pedir fuerte
+  for (const m of RES.filter(r => r.dec === "mat")) {
+    const ts = tituloObra(String(m.tit).replace(/^(EXPOSITOR|EVIDENCIADOR|EXHIBIDOR|DISPLAY)\s*/i, "")).filter(t => !/^(CAST|CAT|ESP)$/.test(t));
+    if (!ts.length) continue;
+    const de = RES.find(r => r !== m && ["pedir", "mex"].includes(r.dec) && ts.every(t => tituloObra(r.tit).includes(t)));
+    if (de && (de.q || de.qMex) >= 10) add("info", "Expositor", `Viene expositor de «${de.tit}», que pedimos fuerte (${de.q || de.qMex} unidades). Puede valer la pena para la mesa de novedades.`, ts.join(" ").toLowerCase(), 60, [m]);
+  }
+  AV.sort((a, b) => b.peso - a.peso);
+  const vis = AV_TODOS ? AV : AV.slice(0, 10);
+  $("avisosCard").hidden = !AV.length;
+  $("avMas").hidden = AV.length <= 10; $("avMas").textContent = AV_TODOS ? "Ver menos" : `Ver todos (${AV.length})`;
+  $("avisos").innerHTML = vis.map((a, k) => `<div class="aviso ${a.nivel}"><b class="k">${esc(a.k)}</b><span>${esc(a.txt)}</span><button type="button" class="ghost" data-q="${esc(a.q)}">Ver</button></div>`).join("");
+  $("avisos").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { FILTRO = "todo"; $("q").value = b.dataset.q; pintar(); $("q").scrollIntoView({ behavior: "smooth", block: "center" }); }));
+}
+$("avMas").addEventListener("click", () => { AV_TODOS = !AV_TODOS; avisos(); });
 
 // ---------- descargas ----------
 function hoja(rows, anchos) { const ws = XLSX.utils.json_to_sheet(rows); ws["!cols"] = anchos.map(w => ({ wch: w })); return ws; }
@@ -611,9 +687,9 @@ $("btnPedido").addEventListener("click", () => {
   XLSX.writeFile(wb, `Pedido ${NOMBRE || "preventa"}.xlsx`);
 });
 $("btnTodo").addEventListener("click", () => {
-  const rows = RES.map(r => ({ "Decisión": DEC[r.dec][0], "Cantidad": r.q, "Demanda (para México)": r.qMex || "", "Cambiada a mano": r.mano ? "Sí" : "", "ISBN / EAN": r.isbn, "Título": r.tit, "Autor": r.aut, "Sello": r.sel, "Colección": r.col, "Fecha": r.fec, "Precio": r.pre || "", "Tema": r.tema || "", "Tema según": r.temaDe || "", "Basado en": r.fuente, "Vendidos 12 meses": r.v12 || "", "Existencia (misma obra)": r.ex || "", "Por qué": r.por }));
+  const rows = RES.map(r => ({ "Decisión": DEC[r.dec][0], "Cantidad": r.q, "Demanda (para México)": r.qMex || "", "Cambiada a mano": r.mano ? "Sí" : "", "ISBN / EAN": r.isbn, "Título": r.tit, "Autor": r.aut, "Sello": r.sel, "Colección": r.col, "Fecha": r.fec, "Precio": r.pre || "", "Tema": r.tema || "", "Tema según": r.temaDe || "", "Basado en": r.fuente, "Vendidos 12 meses": r.v12 || "", "Existencia (misma obra)": r.ex || "", "Aviso": r.aviso || "", "Por qué": r.por }));
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, hoja(rows, [10, 9, 12, 9, 16, 46, 28, 18, 20, 11, 9, 28, 22, 14, 12, 12, 80]), "Análisis");
+  XLSX.utils.book_append_sheet(wb, hoja(rows, [10, 9, 12, 9, 16, 46, 28, 18, 20, 11, 9, 28, 22, 14, 12, 12, 50, 80]), "Análisis");
   XLSX.utils.book_append_sheet(wb, hoja(TEMA12.slice(0, 30).map(([t, v]) => ({ "Tema": t, "Vendidos 12 meses": v })), [44, 18]), "Temas que más vendemos");
   XLSX.writeFile(wb, `Análisis ${NOMBRE || "preventa"}.xlsx`);
 });
