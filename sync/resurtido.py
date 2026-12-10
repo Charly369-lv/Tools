@@ -158,7 +158,10 @@ def main():
     todos = sorted(set(vend) | set(con_ex))
     pf = fields_get_es(o, "product.product", ["string", "type"])
     f_edi = (find_field(pf, ["Editorial"], ("char", "many2one", "selection")) or [None])[0]
-    campos = ["barcode", "default_code", "name", "list_price", "categ_id", "product_tmpl_id", "create_date", "uom_id"] + ([f_edi] if f_edi else [])
+    # Localidad del estante en BOD (campo propio "Localidad"); la app de reparto la muestra junto al PLU
+    f_loc = (find_field(pf, ["Localidad", "Ubicación en estante", "Estante"], ("char", "text", "many2one", "selection")) or [None])[0]
+    print("Campo de localidad:", f_loc or "(no encontrado)")
+    campos = ["barcode", "default_code", "name", "list_price", "categ_id", "product_tmpl_id", "create_date", "uom_id"] + ([f_edi] if f_edi else []) + ([f_loc] if f_loc else [])
     print(f"Datos de {len(todos):,} productos…")
     P = {}
     for i in range(0, len(todos), 5000):
@@ -477,9 +480,19 @@ def main():
             CATI[cat] = len(CAT)
             CAT.append(cat)
         return [code, ref, nom, prov_de(pid), int(pr) if pr == int(pr) else round(pr, 2), 1 if es_bazar(pid) else 0,
-                CATI[cat], int(max(0, BODD.get(pid, 0))), emp(pid)]
+                CATI[cat], int(max(0, BODD.get(pid, 0))), emp(pid), loc_de(pid)]
+
+    def loc_de(pid):
+        return clean(as_text((P.get(pid) or {}).get(f_loc))).strip() if f_loc else ""
     CAT, CATI = [], {}
     PP = {str(pid): prod_fila(pid) for pid in sorted(usados)}
+    # Localidad por referencia (PLU) de todos los productos leídos, también los que no están en el resurtido
+    LOCREF = {}
+    for pid, p in P.items():
+        ref, l = clean(p.get("default_code") or ""), loc_de(pid)
+        if ref and l:
+            LOCREF[ref] = l
+    print(f"  Localidades por referencia: {len(LOCREF):,}")
     # Empaques/exhibidores de TODOS los productos (también los nuevos sin venta), por referencia (PLU): los usa la app de reparto
     EMPREF = {}
     try:
@@ -495,7 +508,7 @@ def main():
     version = time.strftime("%Y-%m-%d %H:%M", time.gmtime())
     datos = {"v": version, "origen": ORIG, "dia": dia, "tiendas": tiendas, "nombres": {t: WH[t]["name"] for t in tiendas},
              "cfg": {k: cfg[k] for k in ("semanas_A", "semanas_B", "minimo_A", "crear_borradores", "calendario", "empaque_redondeo")},
-             "prov": PROV, "cat": CAT, "p": PP, "s": S, "bor": BOR, "pr": PR, "prs": PRS, "emp": EMPREF}
+             "prov": PROV, "cat": CAT, "p": PP, "s": S, "bor": BOR, "pr": PR, "prs": PRS, "emp": EMPREF, "loc": LOCREF}
     sobre = cifrar(gzip.compress(json.dumps(datos, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), 9), clave)
     sobre["v"] = version
     os.makedirs(os.path.join(a.out, "resurtido"), exist_ok=True)
