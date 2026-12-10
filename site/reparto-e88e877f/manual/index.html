@@ -13,7 +13,7 @@
 <body>
 <header class="bar"><div class="wrap">
   <a href="../"><img src="../../checador/logo.png" alt="De Museo, volver a Reparto de pedidos" width="800" height="143"></a>
-  <nav aria-label="Secciones del manual"><a href="#pedido">Un pedido</a><a href="#rondas">Rondas</a><a href="#pedidos-tiendas">Pedidos de tiendas</a><a href="#problemas">Si algo falla</a></nav>
+  <nav aria-label="Secciones del manual"><a href="#pedido">Un pedido</a><a href="#rondas">Rondas</a><a href="#pedidos-tiendas">Pedidos de tiendas</a><a href="#localidad">Localidad</a><a href="#problemas">Si algo falla</a></nav>
 </div></header>
 
 <main class="wrap">
@@ -42,6 +42,13 @@
     <div class="head"><h2>Pedidos de tiendas</h2><p class="muted">Cuando las tiendas mandan un Excel con lo que necesitan.</p></div>
     <ol class="steps"><li><span class="n">1</span><h3>Comparte la plantilla</h3><p>En <b>Pedidos de tiendas</b>, toca <b>Descargar plantilla para las tiendas</b> y envíala. Lleva PLU, CANTIDAD y TIENDA.</p></li><li><span class="n">2</span><h3>Sube los pedidos</h3><p>Uno o varios Excel. La tienda sale de la columna TIENDA o del nombre del archivo; si no, elígela junto al archivo.</p></li><li><span class="n">3</span><h3>Ajusta a lo que hay</h3><p>Si un producto dice <b>Falta en BOD</b>, toca <b>Ajustar a lo que hay en BOD</b>: reparte lo disponible en proporción a lo que pidió cada tienda.</p></li><li><span class="n">4</span><h3>Avisa lo que no va</h3><p><b>Descargar lo que no se puede enviar</b> da un Excel por tienda con lo que falta y el motivo. Después crea los borradores.</p></li></ol>
     <p class="note" style="margin-top:24px">La existencia de BOD es la del último cálculo de la noche. Si acaba de entrar mercadería, revisa que la recepción esté validada antes de ajustar.</p>
+  </section>
+
+  <section id="localidad">
+    <div class="head"><h2>Localidad en bodega</h2><p class="muted">Para saber dónde buscar cada producto en BOD.</p></div>
+    <p>Debajo de cada producto ves su localidad, por ejemplo <b>Loc. 2345 · BOD 40</b>. Es la que tiene el producto en Odoo, en el campo Localidad. Sale en los tres modos: calcular, rondas y pedidos de tiendas. El Excel de lo que no se envía también trae la columna LOCALIDAD.</p>
+    <p>Si dice <b style="color:#c42318">Sin localidad</b>, el producto no tiene localidad en Odoo. Corrígela en Odoo: la app no la cambia.</p>
+    <p class="note">La localidad se trae de Odoo cada noche. Si la cambias hoy, la verás aquí mañana o después de correr la sincronización.</p>
   </section>
 
   <section id="problemas">

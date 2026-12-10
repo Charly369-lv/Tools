@@ -97,6 +97,9 @@ td.q input.z { color: var(--muted); font-weight: 500; }
 td.q input.ed { border-color: var(--gold); }
 td.q .ex { display: block; font-size: 10px; color: var(--muted); margin-top: 1px; white-space: nowrap; }
 td.bod b { font-size: 15px; }
+.loc { white-space: nowrap; }
+.loc b { font: 700 13px var(--f-body); letter-spacing: .02em; }
+.loc.sin { color: var(--red); }
 td.bod.neg b { color: var(--red); }
 tr.tot td { font-weight: 800; background: var(--soft); position: sticky; bottom: 0; z-index: 1; }
 tr.tot td.c0 { z-index: 2; }
@@ -169,7 +172,7 @@ body .mast :is(a, button, input, select, textarea, summary, [tabindex]):focus-vi
     <section class="card" id="rRev" hidden>
       <div class="row between"><h2>Revisa y ajusta</h2><span class="small" id="rRes"></span></div>
       <div class="kpis" id="rKpis"></div>
-      <div class="leg">Bajo el producto: lo que hay en BOD según el último cálculo. <span class="tag sv">Falta en BOD</span> lo repartido es más de lo que hay · <span class="tag nu">No existe</span> el código no está en el sistema.</div>
+      <div class="leg">Bajo el producto: su localidad en bodega y lo que hay en BOD según el último cálculo. <span class="tag sv">Falta en BOD</span> lo repartido es más de lo que hay · <span class="tag nu">No existe</span> el código no está en el sistema.</div>
       <div class="tbl"><table id="rTabla"></table></div>
       <div class="row" style="justify-content:flex-end"><span id="pExtra" hidden style="display:contents"><button type="button" class="ghost" id="pAjus" title="Si piden más de lo que hay en BOD, lo reparte en proporción a lo que pidió cada tienda">Ajustar a lo que hay en BOD</button><button type="button" class="ghost" id="pNo">Descargar lo que no se puede enviar</button></span><button type="button" class="ghost" id="rOtro">Quitar todo</button><button type="button" id="rCrear">Crear borradores por tienda</button></div>
     </section>
@@ -244,7 +247,7 @@ const COLUMNAS = { "AME": "AMERI", "PRD": "PRADE", "PRC": "CONCE", "ANT": "ANTIG
 const DEF = { sem: 8, resE: 10, resN: 25, min: 2, mul: 1, base: "prov", probar: "1" };
 
 let D = null;                 // datos del resurtido (ventas por tienda, existencias, proveedores)
-let PORREF = new Map(), PORCOD = new Map(), VT = {};   // índices
+let PORREF = new Map(), PORCOD = new Map(), VT = {}, LOCN = new Map();   // índices
 let X = null;                 // pedido cargado: { nombre, buf, filas:[...], cols:{...}, tiendas:[...] }
 let C = Object.assign({}, DEF, lsGet("reparto-cfg", {}));
 let R = [];                   // resultado por fila
@@ -289,7 +292,8 @@ $("claveForm").onsubmit = e => { e.preventDefault(); const c = $("clave").value.
 (() => { let c = null; try { c = localStorage.getItem("surtido-clave"); } catch (e) {} if (c) { try { c = JSON.parse(c); } catch (e) {} abrir(String(c), true); } })();
 
 function indexar() {
-  PORREF = new Map(); PORCOD = new Map(); VT = {};
+  PORREF = new Map(); PORCOD = new Map(); VT = {}; LOCN = new Map();
+  for (const [k, l] of Object.entries(D.loc || {})) LOCN.set(norm(k), l);
   for (const [pid, p] of Object.entries(D.p)) {
     if (p[1]) PORREF.set(norm(p[1]), pid);
     if (p[0]) PORCOD.set(String(p[0]), pid);
@@ -366,6 +370,9 @@ async function leer(f) {
     $("subirErr").textContent = e.message || "No se pudo leer el archivo."; $("subirErr").hidden = false;
   }
 }
+// Localidad del producto en Odoo (campo Localidad). Si los datos aún no la traen (antes de la sincronización), no se muestra nada.
+const locDe = plu => { const pid = pidDe(plu); return (pid && D.p[pid][9]) || LOCN.get(norm(plu)) || ""; };
+const locHTML = plu => { if (!D || !D.loc) return ""; const l = locDe(plu); return l ? ` · <span class="loc">Loc. <b>${esc(l)}</b></span>` : ` · <span class="loc sin">Sin localidad</span>`; };
 const pidDe = plu => PORREF.get(norm(plu)) || PORCOD.get(String(plu).replace(/\D/g, "")) || null;
 
 // ---------------------------------------------------------------- reglas
@@ -529,7 +536,7 @@ function pintar() {
     uFac += r.f.fac; uRep += rep; if (bod < 0) neg++;
     for (const t of T) { totT[t] += r.st[t].q; totQ[t] += r.st[t].q * r.f.precio; }
     const tp = r.tipo === "ex" ? tag.ex : r.tipo === "sv" ? tag.sv + " " + tag.nu : tag.nu;
-    return `<tr><td class="c0"><div class="t">${esc(r.f.desc)}</div><div class="small"><span class="mono">${esc(r.f.plu)}</span> · ${fmtQ(r.f.precio)} ${tp}</div><div class="small">${esc(r.nota)}</div>${uxHTML(r, i, T)}</td>
+    return `<tr><td class="c0"><div class="t">${esc(r.f.desc)}</div><div class="small"><span class="mono">${esc(r.f.plu)}</span>${locHTML(r.f.plu)} · ${fmtQ(r.f.precio)} ${tp}</div><div class="small">${esc(r.nota)}</div>${uxHTML(r, i, T)}</td>
       <td class="n"><b>${n0(r.f.fac)}</b></td>
       ${T.map(t => { const s = r.st[t]; return `<td class="q" title="${esc(s.why)}"><input type="number" min="0" step="${r.mul}" value="${s.q}" data-i="${i}" data-t="${t}" class="${s.q ? "" : "z"} ${s.ed ? "ed" : ""} ${r.exh && s.q % r.mul ? "nm" : ""}" aria-label="${t}"><span class="ex">tiene ${n0(s.ex)}</span></td>`; }).join("")}
       <td class="n bod ${bod < 0 ? "neg" : ""}"><b>${n0(bod)}</b></td></tr>`;
@@ -754,7 +761,7 @@ function pintarRondas() {
     <div class="kpi${faltaBod ? " bad" : ""}"><span>Falta en BOD</span><b>${faltaBod}</b></div><div class="kpi${noEx ? " bad" : ""}"><span>No existen</span><b>${noEx}</b></div>`;
   $("rTabla").innerHTML = `<thead><tr><th class="c0">Producto</th>${RT.map(t => `<th class="n">${esc(t)}</th>`).join("")}<th class="n">Total</th><th class="n">${T.col}</th></tr></thead><tbody>
     ${filas.map((m, i) => { const b = bod(m), T = tot(m);
-      return `<tr><td class="c0"><b class="mono">${esc(m.plu)}</b> ${esc(m.desc).slice(0, 60)}<div class="small">${b == null ? '<span class="tag nu">No existe</span>' : "BOD " + n0(b) + (T > b ? ' <span class="tag sv">Falta en BOD</span>' : "")}${m.de.size > 1 ? " · en " + m.de.size + (TXT[MODO] || TXT.ronda).varios : ""}</div></td>
+      return `<tr><td class="c0"><b class="mono">${esc(m.plu)}</b> ${esc(m.desc).slice(0, 60)}<div class="small">${locHTML(m.plu).replace(" · ", "")}${D.loc ? " · " : ""}${b == null ? '<span class="tag nu">No existe</span>' : "BOD " + n0(b) + (T > b ? ' <span class="tag sv">Falta en BOD</span>' : "")}${m.de.size > 1 ? " · en " + m.de.size + (TXT[MODO] || TXT.ronda).varios : ""}</div></td>
         ${RT.map(t => `<td class="q n"><input data-i="${i}" data-t="${t}" inputmode="numeric" value="${m.st[t] || ""}" style="width:56px;text-align:right"></td>`).join("")}
         <td class="n"><b>${n0(T)}</b></td><td class="n${T > m.fac ? " alc bad" : ""}">${n0(m.fac)}</td></tr>`; }).join("")}</tbody>
     <tfoot><tr class="tot"><td class="c0"><b>Total</b></td>${RT.map(t => `<td class="n"><b>${n0(filas.reduce((s, m) => s + (m.st[t] || 0), 0))}</b></td>`).join("")}<td class="n"><b>${n0(u)}</b></td><td></td></tr></tfoot>`;
@@ -802,13 +809,13 @@ $("pNo").onclick = () => {
     for (const ti of Object.keys(pedidoPor)) {
       const va = b == null ? 0 : m.st[ti] || 0, falta = pedidoPor[ti] - va; if (falta <= 0) continue;
       const motivo = b == null ? "El código no existe en el sistema" : b === 0 ? "Sin existencia en bodega central" : va === 0 ? "Se quitó en la revisión" : "No alcanzó: se repartió lo que había";
-      filas.push([ti, (D.nombres || {})[ti] || "", m.plu, m.desc, pedidoPor[ti], va, falta, motivo]);
+      filas.push([ti, (D.nombres || {})[ti] || "", m.plu, m.desc, locDe(m.plu), pedidoPor[ti], va, falta, motivo]);
     }
   }
   if (!filas.length) { dialogo(`<h2>Todo se envía</h2><p class="muted">Cada tienda recibe lo que pidió.</p><div class="row" style="justify-content:flex-end"><button value="x">Entendido</button></div>`); return; }
   filas.sort((a, c) => D.tiendas.indexOf(a[0]) - D.tiendas.indexOf(c[0]));
   bajarExcel("Pedidos de tiendas - lo que no se envía " + new Date().toLocaleDateString("es-GT").replace(/\//g, "-") + ".xlsx", [
-    { nombre: "No se envía", cols: [["TIENDA", 10], ["NOMBRE TIENDA", 24], ["PLU", 16], ["DESCRIPCIÓN", 42], ["PIDIÓ", 9], ["VA", 9], ["FALTA", 9], ["MOTIVO", 36]], filas }
+    { nombre: "No se envía", cols: [["TIENDA", 10], ["NOMBRE TIENDA", 24], ["PLU", 16], ["DESCRIPCIÓN", 42], ["LOCALIDAD", 12], ["PIDIÓ", 9], ["VA", 9], ["FALTA", 9], ["MOTIVO", 36]], filas }
   ]);
 };
 $("rOtro").onclick = () => { RON = []; juntarRondas(); };
