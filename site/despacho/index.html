@@ -73,6 +73,13 @@ details.cjc summary { cursor: pointer; font-weight: 600; }
 .flash.ok { background: var(--green-bg); color: var(--green); }
 .flash.err { background: var(--fill-red); color: var(--blanco); animation: shake .35s; }
 .flash.info { background: var(--soft); color: var(--ink); }
+.flash .cuenta { font: 700 .55em var(--f-body); letter-spacing: 0; }
+.reparto { display: grid; gap: 6px; }
+.reparto .rp { display: flex; flex-wrap: wrap; gap: 6px; }
+.rpi { border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; font-size: 14px; }
+.rpi .n { font-family: var(--f-body); font-weight: 700; }
+.rpi.on { border-color: var(--green); background: var(--green-bg); color: var(--green); }
+.rpi.full { opacity: .5; }
 @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 @media (prefers-reduced-motion: reduce) { .flash.err { animation: none; } }
 
@@ -825,8 +832,9 @@ function pintarRepartir() {
     <div class="kpis"><div class="kpi"><span>Repartido</span><b>${hecho}</b> <span style="display:inline">de ${tot}</span></div><div class="kpi"><span>Cajas cerradas</span><b>${OLA.pedidos.reduce((s, p) => s + p.cajas.length, 0)}</b></div></div>
     <div class="bar"><i style="width:${tot ? Math.round(hecho / tot * 100) : 0}%"></i></div>
     <form class="scan" id="fScan" autocomplete="off"><input id="sc" placeholder="Escanea cada unidad" inputmode="none"><button type="submit">+1</button></form>
-    ${FLASH ? `<div class="flash ${FLASH.t}" ${FLASH.tienda ? 'style="font-size:22px"' : ""}>${FLASH.tienda ? `<span style="font-size:clamp(44px,9vw,72px);line-height:1;font-weight:900">→ ${esc(FLASH.tienda)}</span>` : ""}${FLASH.h}${FLASH.s ? `<small>${FLASH.s}</small>` : ""}</div>`
+    ${FLASH ? `<div class="flash ${FLASH.t}" ${FLASH.tienda ? 'style="font-size:22px"' : ""}>${FLASH.tienda ? `<span style="font-size:clamp(44px,9vw,72px);line-height:1;font-weight:900">→ ${esc(FLASH.tienda)}${FLASH.cuenta ? ` <span class="cuenta">· ${FLASH.cuenta}</span>` : ""}</span>` : ""}${FLASH.h}${FLASH.s ? `<small>${FLASH.s}</small>` : ""}</div>`
       : '<div class="flash info">Escanea una unidad y ponla en la caja de la tienda que te indique la pantalla.</div>'}
+    ${OLA.prod && repartoDe(OLA.prod).length ? `<div class="reparto"><span class="small">Reparto de este producto · escanea cada unidad</span><div class="rp">${repartoDe(OLA.prod).map(x => `<span class="rpi ${OLA.activo && OLA.activo[OLA.prod] === x.p.id ? "on" : ""} ${x.lleva >= x.pide ? "full" : ""}"><b>${esc(x.p.tienda)}</b> <span class="n">${x.lleva}/${x.pide}</span></span>`).join("")}</div></div>` : ""}
     <div class="row"><button type="button" class="ghost" id="oDeshacer" ${OLA.hist.length ? "" : "disabled"}>Quitar el último</button><button type="button" class="ghost" id="oManual">Ingresar a mano</button><button type="button" id="oTerminar" ${OLA.fin ? "" : 'title="Primero termina de recoger"'}>Terminar ola</button></div>
   </section>
   <section class="tiles">${OLA.pedidos.map(p => {
@@ -847,12 +855,24 @@ function pintarRepartir() {
   app.querySelectorAll("[data-cerrar]").forEach(b => b.onclick = () => olaCerrar(+b.dataset.cerrar));
   app.querySelectorAll("[data-et]").forEach(b => b.onclick = () => { const p = OLA.pedidos.find(x => x.id === +b.dataset.et); const c = p.cajas[p.cajas.length - 1]; const prev = T; T = p; imprimirEtiqueta(c.caja, c.sello, c.armo || OP.codigo, c.unidades); T = prev; });
 }
-// A qué tienda va una unidad: a la que más le falta de ese producto (empate: orden alfabético)
+// A qué tienda va una unidad: se sigue con la misma tienda hasta completarla (OLA.activo[pid]);
+// después, a la que más pide de ese producto (empate: orden alfabético). Así no salta de tienda en tienda.
 function destinoDe(pid, n) {
   n = n || 1;
-  let mejor = null, mf = 0;
-  for (const p of OLA.pedidos) { const l = p.lineas.find(x => x.pid === pid); if (!l) continue; const f = olaFalta(p, l); if (f >= n && f > mf) { mf = f; mejor = { p, l, f }; } }
+  const act = OLA.activo && OLA.activo[pid];
+  if (act) {
+    const p = OLA.pedidos.find(x => x.id === act), l = p && p.lineas.find(x => x.pid === pid);
+    if (l && olaFalta(p, l) >= n) return { p, l, f: olaFalta(p, l) };
+  }
+  let mejor = null, mp = -1;
+  for (const p of OLA.pedidos) { const l = p.lineas.find(x => x.pid === pid); if (!l) continue; const f = olaFalta(p, l), pd = olaPide(p, l); if (f >= n && pd > mp) { mp = pd; mejor = { p, l, f }; } }
   return mejor;
+}
+// Reparto de un producto en todas las tiendas, de la que más pide a la que menos: [{ p, pide, lleva }]
+function repartoDe(pid) {
+  const out = [];
+  for (const p of OLA.pedidos) { const l = p.lineas.find(x => x.pid === pid); if (!l) continue; const pide = olaPide(p, l); if (pide > 0) out.push({ p, pide, lleva: pide - olaFalta(p, l) }); }
+  return out.sort((a, b) => b.pide - a.pide || a.p.tienda.localeCompare(b.p.tienda));
 }
 function olaAgregar(p, l, qty, manual, motivo) {
   const b = OLA.boxes[p.id];
@@ -873,15 +893,20 @@ function repartir(v) {
     return pintarRepartir();
   }
   olaAgregar(d.p, d.l, q, false);
+  OLA.activo = OLA.activo || {};
+  if (d.f - q > 0) OLA.activo[pid] = d.p.id; else delete OLA.activo[pid];
+  OLA.prod = pid; olaGuardar();
   sonar("ok");
-  FLASH = { t: "ok", tienda: d.p.tienda, h: esc(d.l.nombre) + (cj ? ` · caja cerrada de ${q}` : ""), s: d.f - q ? `Le faltan ${d.f - q} más a ${esc(d.p.tienda)}` : `${esc(d.p.tienda)} completo de este producto ✓` };
+  const pd = olaPide(d.p, d.l), ll = pd - (d.f - q);
+  FLASH = { t: "ok", tienda: d.p.tienda, cuenta: `${ll} de ${pd}`, h: esc(d.l.nombre) + (cj ? ` · caja cerrada de ${q}` : ""), s: d.f - q ? `Sigue con ${esc(d.p.tienda)}: le faltan ${d.f - q}` : `${esc(d.p.tienda)} completo de este producto ✓` };
   pintarRepartir();
 }
 function olaDeshacer() {
   const h = OLA.hist.pop(); if (!h) return;
   const b = OLA.boxes[h.id], it = b.items[h.pid]; if (!it) return pintarRepartir();
   it.qty -= h.qty; if (it.qty <= 0) delete b.items[h.pid];
-  const p = OLA.pedidos.find(x => x.id === h.id); olaGuardar();
+  const p = OLA.pedidos.find(x => x.id === h.id);
+  OLA.activo = OLA.activo || {}; OLA.activo[h.pid] = h.id; OLA.prod = h.pid; olaGuardar();
   FLASH = { t: "info", h: `Quitado de ${esc(p.tienda)}: ${esc(it.nombre)}`, s: `Sácalo de la caja de ${esc(p.tienda)}.` }; pintarRepartir();
 }
 function olaManual() {
