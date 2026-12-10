@@ -159,9 +159,10 @@ def main():
     pf = fields_get_es(o, "product.product", ["string", "type"])
     f_edi = (find_field(pf, ["Editorial"], ("char", "many2one", "selection")) or [None])[0]
     # Localidad del estante en BOD (campo propio "Localidad"); la app de reparto la muestra junto al PLU
-    f_loc = (find_field(pf, ["Localidad", "Ubicación en estante", "Estante"], ("char", "text", "many2one", "selection")) or [None])[0]
-    print("Campo de localidad:", f_loc or "(no encontrado)")
-    campos = ["barcode", "default_code", "name", "list_price", "categ_id", "product_tmpl_id", "create_date", "uom_id"] + ([f_edi] if f_edi else []) + ([f_loc] if f_loc else [])
+    # En Odoo hay dos campos: x_local (Localidad, el que se usa) y x_localidad (LOCALIDAD, de respaldo si el primero está vacío)
+    f_locs = find_field(pf, ["Localidad", "Ubicación en estante", "Estante"], ("char", "text", "many2one", "selection"))[:2]
+    print("Campos de localidad:", ", ".join(f_locs) or "(no encontrado)")
+    campos = ["barcode", "default_code", "name", "list_price", "categ_id", "product_tmpl_id", "create_date", "uom_id"] + ([f_edi] if f_edi else []) + f_locs
     print(f"Datos de {len(todos):,} productos…")
     P = {}
     for i in range(0, len(todos), 5000):
@@ -483,7 +484,11 @@ def main():
                 CATI[cat], int(max(0, BODD.get(pid, 0))), emp(pid), loc_de(pid)]
 
     def loc_de(pid):
-        return clean(as_text((P.get(pid) or {}).get(f_loc))).strip() if f_loc else ""
+        for f in f_locs:   # el primero con valor; "2345.00" → "2345"
+            v = re.sub(r"\.0+$", "", clean(as_text((P.get(pid) or {}).get(f))))
+            if v:
+                return v
+        return ""
     CAT, CATI = [], {}
     PP = {str(pid): prod_fila(pid) for pid in sorted(usados)}
     # Localidad por referencia (PLU) de todos los productos leídos, también los que no están en el resurtido
