@@ -79,7 +79,7 @@ jobs:
           CLAVE_EXISTENCIAS: ${{ secrets.CLAVE_EXISTENCIAS }}
         run: python sync/resurtido.py --out site
 
-      # Tablero del CEDIS (privado): prioridades del resurtido, cifradas con su propia clave CLAVE_CEDIS
+      # Tablero del CEDIS (privado): prioridades del resurtido, cifradas con su propia clave (secreto CLAVE_CEDIS)
       - name: Tablero del CEDIS
         continue-on-error: true
         env:
