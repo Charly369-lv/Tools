@@ -79,6 +79,14 @@ jobs:
           CLAVE_EXISTENCIAS: ${{ secrets.CLAVE_EXISTENCIAS }}
         run: python sync/resurtido.py --out site
 
+      # Tablero del CEDIS (privado): prioridades del resurtido, cifradas con su propia clave CLAVE_CEDIS
+      - name: Tablero del CEDIS
+        continue-on-error: true
+        env:
+          CLAVE_EXISTENCIAS: ${{ secrets.CLAVE_EXISTENCIAS }}
+          CLAVE_CEDIS: ${{ secrets.CLAVE_CEDIS }}
+        run: python sync/cedis.py --out site
+
       # Candidatos para el surtido de Fitness One (cifrado). Si falla, lo demás se publica igual.
       - name: Mayoreo Fitness One
         continue-on-error: true

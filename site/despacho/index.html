@@ -502,8 +502,10 @@ function manual() {
 }
 function cerrarCaja() {
   const n = T.sinPedido ? T.cajas.length + 1 : numCaja(), u = Object.values(BOX.items).reduce((s, i) => s + i.qty, 0);
+  const REC = recolectorDe("t" + (T.id || "sp"));
   const d = dialogo(`<h2>Cerrar caja ${n} (${u} uds.)</h2><p class="small">Cierra la caja, ponle el sello de seguridad y escanea el número del sello.</p>
     <label class="f">Número de sello<input id="sS" autocomplete="off" required style="font:600 22px var(--f-mono)"></label>
+    <label class="f">¿Quién recolectó? <span class="small">escanea su gafete o escribe su código</span><input id="sRec" autocomplete="off" autocapitalize="characters" value="${esc(REC)}" style="font:600 18px var(--f-mono)"></label>
     <p class="notice bad" id="sErr" hidden></p>
     <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="sNo">Cancelar</button><button type="submit" class="ok">Guardar e imprimir etiqueta</button></div>`, () => $("sS").focus());
   $("sNo").onclick = () => d.close();
@@ -514,7 +516,8 @@ function cerrarCaja() {
     try {
       if (BOX.selloAnterior && sello === limpio(BOX.selloAnterior)) throw new Error("Usa un sello nuevo: el anterior se anuló al reabrir la caja.");
       const items = Object.values(BOX.items).map(({ pid, codigo, ref, nombre, alternos, cajas, qty, manual, motivo }) => ({ pid, codigo, ref, nombre, alternos, cajas, qty, manual, motivo }));
-      const r = await api("guardarCaja", { traslado: T.nombre, trasladoId: T.id, tienda: T.tienda, sello, items, inicio: BOX.inicio,
+      const recolecto = limpio($("sRec").value) || OP.codigo; guardarRecolector("t" + (T.id || "sp"), recolecto);
+      const r = await api("guardarCaja", { traslado: T.nombre, trasladoId: T.id, tienda: T.tienda, sello, items, inicio: BOX.inicio, recolecto,
         sinPedido: !!T.sinPedido, origen: T.origen, motivo: T.motivo, caja: BOX.caja || undefined, selloAnterior: BOX.selloAnterior || undefined });
       if (T.sinPedido) { T.nombre = r.traslado; T.id = r.trasladoId; }
       T.cajas.push({ caja: r.caja, sello, unidades: r.unidades, armo: OP.codigo, contenido: items }); T.cajas.sort((a, b) => a.caja - b.caja);
@@ -648,6 +651,9 @@ function hojaEnvio(pedidos) {
 // Cada caja se guarda en el pedido de su tienda, igual que al empacar un pedido solo.
 // Recolección por ubicación: se elige una ubicación y se ven sus artículos. "Solo hay X" marca lo que no apareció.
 // Al confirmar "Ya recogí todo" se recalcula a qué tienda va cada unidad cuando falta mercadería (olaRecalcular).
+// Quién recolectó lo que se empaca en cada pedido (se recuerda en este equipo para no preguntarlo en cada caja)
+function recolectorDe(k) { const m = lsGet("despacho-recolector", {}) || {}; return (m[k] && m[k].c) || OP.codigo; }
+function guardarRecolector(k, c) { const m = lsGet("despacho-recolector", {}) || {}, lim = Date.now() - 3 * 864e5; for (const x in m) if (!m[x] || m[x].t < lim) delete m[x]; m[k] = { c, t: Date.now() }; lsSet("despacho-recolector", m); }
 let OLA = null;   // { ids, pedidos, ubic, planes, fase, rec:{pid:n}, cap:{pid:n}, base:{id:{pid:n}}, obj:{id:{pid:n}}, fin, ub, boxes, hist }
 let OIDX = new Map(), OCJ = new Map();
 const olaGuardar = () => lsSet("despacho-ola", { ids: OLA.ids, fase: OLA.fase, rec: OLA.rec, cap: OLA.cap, base: OLA.base, obj: OLA.obj, fin: OLA.fin, boxes: OLA.boxes, hist: OLA.hist });
@@ -775,6 +781,7 @@ function olaSoloHay(x) {
 function olaRecogido(x) { return OLA.cap[x.pid] != null ? Math.min(OLA.cap[x.pid], x.falta) : (OLA.rec[x.pid] || 0) > 0 ? Math.min(OLA.rec[x.pid], x.falta) : x.falta; }
 function olaFinRecoleccion(ps) {
   const menos = ps.filter(x => olaRecogido(x) < x.falta), sinEsc = ps.filter(x => OLA.cap[x.pid] == null && !(OLA.rec[x.pid] > 0));
+  if (!OLA.recolecto) OLA.recolecto = OP.codigo;   // quien termina de recoger queda como recolector (se puede cambiar al cerrar cada caja)
   if (!menos.length && !sinEsc.length) { OLA.fin = true; OLA.obj = null; OLA.fase = "rep"; olaGuardar(); FLASH = null; return pintarRepartir(); }
   const d = dialogo(`<h2>Terminar de recoger</h2>
     ${menos.length ? `<p class="notice bad">Recogiste menos de lo pedido en <b>${menos.length}</b> ${menos.length === 1 ? "producto" : "productos"}. La app recalcula sola cuánto va a cada tienda: primero se quita a las que todavía tienen existencia y venden menos; ninguna tienda agotada se queda sin nada mientras otra reciba más de 1.</p>
@@ -927,8 +934,10 @@ function olaManual() {
 }
 function olaCerrar(id) {
   const p = OLA.pedidos.find(x => x.id === id), b = OLA.boxes[id], n = p.cajas.length + 1, u = Object.values(b.items).reduce((s, i) => s + i.qty, 0);
+  const REC = OLA.recolecto || OP.codigo;
   const d = dialogo(`<h2>${esc(p.tienda)} · cerrar caja ${n} (${u} uds.)</h2><p class="small">Cierra la caja de ${esc(p.tienda)}, ponle el sello y escanea el número del sello.</p>
-    <label class="f">Número de sello<input id="sS" autocomplete="off" required style="font:600 22px var(--f-mono)"></label><p class="notice bad" id="sErr" hidden></p>
+    <label class="f">Número de sello<input id="sS" autocomplete="off" required style="font:600 22px var(--f-mono)"></label>
+    <label class="f">¿Quién recolectó? <span class="small">escanea su gafete o escribe su código</span><input id="sRec" autocomplete="off" autocapitalize="characters" value="${esc(REC)}" style="font:600 18px var(--f-mono)"></label><p class="notice bad" id="sErr" hidden></p>
     <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="sNo">Cancelar</button><button type="submit" class="ok">Guardar e imprimir etiqueta</button></div>`, () => $("sS").focus());
   $("sNo").onclick = () => d.close();
   $("dlgForm").onsubmit = async e => {
@@ -936,7 +945,8 @@ function olaCerrar(id) {
     const bt = $("dlgForm").querySelector("[type=submit]"); bt.disabled = true; bt.textContent = "Guardando…";
     try {
       const items = Object.values(b.items).map(({ pid, codigo, ref, nombre, alternos, cajas, qty, manual, motivo }) => ({ pid, codigo, ref, nombre, alternos, cajas, qty, manual, motivo }));
-      const r = await api("guardarCaja", { traslado: p.nombre, trasladoId: p.id, tienda: p.tienda, sello, items, inicio: b.inicio });
+      const recolecto = limpio($("sRec").value) || OP.codigo; OLA.recolecto = recolecto;
+      const r = await api("guardarCaja", { traslado: p.nombre, trasladoId: p.id, tienda: p.tienda, sello, items, inicio: b.inicio, recolecto });
       p.cajas.push({ caja: r.caja, sello, unidades: r.unidades, armo: OP.codigo, contenido: items });
       OLA.boxes[id] = { items: {}, inicio: null }; OLA.hist = OLA.hist.filter(h => h.id !== id); olaGuardar();
       d.close(); sonar("bien");
