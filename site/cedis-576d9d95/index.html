@@ -428,7 +428,7 @@ async function entrar() {
     await cargar();
   } catch (e) {
     const m = e.message;
-    mensaje(m === "CLAVE" ? "La clave del tablero no es correcta." : m === "FALTA" ? "Todavía no hay datos del tablero: falta correr la sincronización con la clave CLAVE_CEDIS." : /Failed to fetch|NetworkError|Load failed/i.test(m) ? "No se pudo conectar con Despachos. Revisa el internet." : m);
+    mensaje(m === "CLAVE" ? "La clave del tablero no es correcta." : m === "FALTA" ? "Todavía no hay datos del tablero: falta correr la sincronización con la clave CLAVE_CEDIS_OVIDIO." : /Failed to fetch|NetworkError|Load failed/i.test(m) ? "No se pudo conectar con Despachos. Revisa el internet." : m);
   } finally { $("#entrar").disabled = false; $("#entrar").textContent = "Entrar"; }
 }
 async function cargar() {

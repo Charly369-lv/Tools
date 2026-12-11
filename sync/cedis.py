@@ -5,7 +5,7 @@ Lee el resurtido ya calculado (site/resurtido/resurtido.enc, clave CLAVE_EXISTEN
   - "Por dónde empezar hoy": proveedores que más conviene surtir (misma regla que la app de Resurtido,
     sin el ajuste de costos), con su categoría (Libros, Aromas e inciensos, Mercadería general).
   - Productos que hay que mandar y no tienen localidad en Odoo.
-Lo guarda cifrado con la clave propia del tablero (secreto CLAVE_CEDIS) en site/cedis-576d9d95/datos.enc.
+Lo guarda cifrado con la clave propia del tablero (secreto CLAVE_CEDIS_OVIDIO) en site/cedis-576d9d95/datos.enc.
 Lo que pasa durante el día (pedidos, cajas, personas) lo lee la página en vivo de Despachos, con PIN de supervisor.
 No escribe en Odoo. No imprime nombres de personas (el repo es público).
 """
