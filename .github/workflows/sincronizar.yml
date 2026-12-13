@@ -9,7 +9,7 @@ on:
   # También al subir cambios a las apps
   push:
     branches: [main]
-    paths: ["site/**", "sync/**"]
+    paths: ["site/**", "sync/**", "!sync/cambios/pendiente.json"]
 
 permissions:
   contents: write

@@ -185,12 +185,29 @@ textarea { font: 12px var(--f-mono); width: 100%; min-height: 40px; padding: 6px
 
   <section class="card" id="prep" hidden>
     <div class="row" style="justify-content:space-between;align-items:center">
-      <div style="display:grid;gap:4px;max-width:720px"><h3>Llevar lo aprobado a Odoo</h3>
-        <p class="small-t">Junta en un archivo todo lo que decidiste en las cuatro pestañas. Súbelo al repo como <span class="mono">sync/cambios/pendiente.json</span> y corre en GitHub "Aplicar cambios en Odoo": primero en modo simular para ver qué haría, después en modo aplicar.</p>
+      <div style="display:grid;gap:4px;max-width:720px"><h3>Escribir lo aprobado en Odoo</h3>
+        <p class="small-t">Junta todo lo que decidiste en las cuatro pestañas y lo escribe en Odoo. Antes te muestra qué va a cambiar y te pide confirmar. Si alguien ya cambió un producto en Odoo, ese no se toca. Queda un registro para deshacer.</p>
         <p class="small-t" id="prepRes"></p></div>
-      <button type="button" id="prepBtn">Preparar cambios para Odoo</button>
+      <div class="row"><button type="button" id="escBtn">Escribir en Odoo…</button>
+        <button type="button" id="prepBtn" class="ghost">Descargar archivo</button></div>
     </div>
+    <details id="llaveBox" style="margin-top:10px"><summary class="small-t">Llave para escribir (se pide una sola vez en cada equipo)</summary>
+      <form class="row" id="llaveForm" autocomplete="off" style="margin-top:8px">
+        <input type="password" id="llave" placeholder="Llave de GitHub (github_pat_…)" style="flex:1;max-width:420px">
+        <button type="submit">Guardar</button><button type="button" id="llaveQuitar" class="ghost">Quitar de este equipo</button>
+      </form>
+      <p class="small-t">Sin esta llave la app solo revisa. Pídesela al administrador: solo sirve para el repositorio Tools. Se guarda en este navegador, no en internet.</p>
+    </details>
   </section>
+
+  <dialog id="confDlg" style="max-width:720px;width:92vw;border:0;border-radius:12px;padding:20px">
+    <h3 style="margin-top:0">¿Escribir estos cambios en Odoo?</h3>
+    <div id="confRes"></div>
+    <label id="confBazarL" class="small-t" style="display:flex;gap:8px;margin:12px 0" hidden><input type="checkbox" id="confBazar">
+      <span>También cambiar la categoría de los <b id="confBazarN"></b> libros de bazar. Hazlo solo si las tiendas ya reconocen el bazar por su etiqueta: si no, dejarán de ver qué libros están en oferta.</span></label>
+    <div class="row" style="justify-content:flex-end;margin-top:14px">
+      <button type="button" id="confNo" class="ghost">Cancelar</button><button type="button" id="confSi">Sí, escribir en Odoo</button></div>
+  </dialog>
 
   <nav class="tabs" id="tabs" hidden aria-label="Qué revisar">
     <button type="button" data-tab="cat" class="on">Categorías</button>
@@ -776,14 +793,69 @@ function cambiosAprobados() {
   for (const g of GRUPOS.edi) { const d = DECN.edi[g.k]; if (!d) continue; const antes = g.vars.map(v => v.raw).filter(r => r !== d.forma); if (antes.length) editoriales.push({ antes, despues: d.forma }); }
   return { creado: new Date().toISOString(), datos_de_odoo: D.v, categorias, bazar, autores, editoriales };
 }
+function contarCambios(c) { return c.categorias.length + c.bazar.length + c.autores.length + c.editoriales.length; }
 $("prepBtn").addEventListener("click", () => {
-  const c = cambiosAprobados(), n = c.categorias.length + c.bazar.length + c.autores.length + c.editoriales.length;
-  if (!n) { $("prepRes").textContent = "Todavía no hay nada aprobado en ninguna pestaña."; return; }
+  const c = cambiosAprobados();
+  if (!contarCambios(c)) { $("prepRes").textContent = "Todavía no hay nada aprobado en ninguna pestaña."; return; }
   const blob = new Blob([JSON.stringify(c, null, 1)], { type: "application/json" }), a = document.createElement("a");
   a.href = URL.createObjectURL(blob); a.download = "pendiente.json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  $("prepRes").textContent = `Listo: ${c.categorias.length} categorías, ${c.bazar.length} libros de bazar (quedan en espera hasta que la nueva marca de bazar esté lista), ` +
-    `${c.autores.length} formas de autor y ${c.editoriales.length} editoriales por unir.`;
+  $("prepRes").textContent = `Archivo listo: ${c.categorias.length} categorías, ${c.bazar.length} libros de bazar, ${c.autores.length} formas de autor y ${c.editoriales.length} editoriales.`;
 });
+
+// ---- Escribir en Odoo: sube pendiente.json al repo y arranca "Aplicar cambios en Odoo" en modo aplicar
+const REPO = "charly369-lv/Tools", FLUJO = "aplicar_cambios.yml", RUTA = "sync/cambios/pendiente.json";
+function llaveGH() { try { return localStorage.getItem("clasif-github") || ""; } catch (e) { return ""; } }
+$("llaveForm").addEventListener("submit", e => { e.preventDefault(); const v = $("llave").value.trim(); if (!v) return;
+  try { localStorage.setItem("clasif-github", v); } catch (e) {} $("llave").value = ""; $("llaveBox").open = false; $("prepRes").textContent = "Llave guardada en este equipo."; });
+$("llaveQuitar").addEventListener("click", () => { try { localStorage.removeItem("clasif-github"); } catch (e) {} $("prepRes").textContent = "Llave quitada de este equipo."; });
+async function gh(ruta, opc = {}) {
+  const r = await fetch("https://api.github.com/repos/" + REPO + ruta, Object.assign({}, opc, { headers: { Authorization: "Bearer " + llaveGH(), Accept: "application/vnd.github+json", "Content-Type": "application/json" } }));
+  if (r.status === 401 || r.status === 403) throw new Error("La llave no sirve o no tiene permiso. Revísala con el administrador.");
+  if (!r.ok && r.status !== 404) throw new Error("GitHub respondió " + r.status + ". Intenta de nuevo en un momento.");
+  return r.status === 204 ? null : (r.status === 404 ? { _no: true } : r.json());
+}
+function b64utf8(t) { const b = new TextEncoder().encode(t); let s = ""; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return btoa(s); }
+let PEND = null;
+function lineaEj(x) { return `<li>${esc(x.titulo || (Array.isArray(x.antes) ? x.antes.join(", ") : x.antes))}: <span class="small-t">${esc(Array.isArray(x.antes) || !x.titulo ? "" : x.antes + " ")}→ ${esc(x.despues)}</span></li>`; }
+$("escBtn").addEventListener("click", () => {
+  if (!llaveGH()) { $("llaveBox").open = true; $("prepRes").textContent = "Primero guarda la llave para escribir."; return; }
+  PEND = cambiosAprobados();
+  if (!contarCambios(PEND)) { $("prepRes").textContent = "Todavía no hay nada aprobado en ninguna pestaña."; return; }
+  const bloque = (t, l) => l.length ? `<p><b>${l.length.toLocaleString("es-GT")} ${t}</b></p><ul class="small-t" style="margin:4px 0 10px;max-height:140px;overflow:auto">${l.slice(0, 30).map(lineaEj).join("")}${l.length > 30 ? `<li>… y ${l.length - 30} más</li>` : ""}</ul>` : "";
+  $("confRes").innerHTML = bloque("productos cambian de categoría", PEND.categorias) + bloque("formas de autor se unifican", PEND.autores) + bloque("editoriales se unen", PEND.editoriales) +
+    (PEND.categorias.length + PEND.autores.length + PEND.editoriales.length ? "" : "<p>Solo hay libros de bazar aprobados.</p>");
+  $("confBazarL").hidden = !PEND.bazar.length; $("confBazar").checked = false; $("confBazarN").textContent = PEND.bazar.length;
+  $("confDlg").showModal();
+});
+$("confNo").addEventListener("click", () => $("confDlg").close());
+$("confSi").addEventListener("click", async () => {
+  const bazar = $("confBazar").checked; $("confDlg").close();
+  if (!bazar && PEND.categorias.length + PEND.autores.length + PEND.editoriales.length === 0) { $("prepRes").textContent = "No se escribió nada: solo había bazar y no lo marcaste."; return; }
+  $("escBtn").disabled = true; $("prepRes").textContent = "Enviando los cambios…";
+  try {
+    const actual = await gh("/contents/" + RUTA + "?ref=main");
+    if (!actual._no) throw new Error("Todavía hay cambios esperando en Odoo de un envío anterior. Espera a que termine (unos minutos) y vuelve a intentar.");
+    await gh("/contents/" + RUTA, { method: "PUT", body: JSON.stringify({ message: "Cambios aprobados en Revisión de clasificación", content: b64utf8(JSON.stringify(PEND, null, 1)), branch: "main" }) });
+    const desde = new Date(Date.now() - 60000).toISOString();
+    await gh("/actions/workflows/" + FLUJO + "/dispatches", { method: "POST", body: JSON.stringify({ ref: "main", inputs: { tarea: "cambios aprobados", modo: "aplicar", incluir_bazar: bazar, deshacer: "" } }) });
+    $("prepRes").textContent = "Escribiendo en Odoo. Tarda uno o dos minutos; no cierres esta página.";
+    vigilar(desde, 0);
+  } catch (e) { $("prepRes").textContent = e.message; $("escBtn").disabled = false; }
+});
+async function vigilar(desde, n) {
+  try {
+    const r = await gh("/actions/workflows/" + FLUJO + "/runs?event=workflow_dispatch&per_page=1&created=>" + desde), run = r.workflow_runs && r.workflow_runs[0];
+    if (run && run.status === "completed") {
+      $("escBtn").disabled = false;
+      $("prepRes").innerHTML = run.conclusion === "success"
+        ? `Listo: los cambios ya están en Odoo. La app mostrará los datos nuevos después de la próxima actualización (unos minutos). <a href="${esc(run.html_url)}" target="_blank" rel="noopener">Ver el detalle</a>.`
+        : `No se pudo terminar. Nada quedó a medias sin registro. <a href="${esc(run.html_url)}" target="_blank" rel="noopener">Ver qué pasó</a>.`;
+      return;
+    }
+  } catch (e) {}
+  if (n > 60) { $("escBtn").disabled = false; $("prepRes").textContent = "Sigue trabajando en GitHub. Revisa más tarde en Actions → Aplicar cambios en Odoo."; return; }
+  setTimeout(() => vigilar(desde, n + 1), 5000);
+}
 </script>
 </body>
 </html>
