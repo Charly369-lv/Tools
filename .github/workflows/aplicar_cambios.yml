@@ -20,6 +20,10 @@ on:
         description: "También devolver la categoría a los libros de bazar (solo cuando la nueva marca de bazar esté lista)"
         type: boolean
         default: false
+      max_productos:
+        description: "Tope de productos por corrida (déjalo vacío: 5000). Súbelo solo si el resumen de la simulación lo justifica"
+        required: false
+        default: ""
       deshacer:
         description: "Para deshacer: ruta de un registro, ej. sync/cambios/registro/2026-11-27_1530.json (déjalo vacío normalmente)"
         required: false
@@ -40,6 +44,7 @@ jobs:
       ODOO_DB: ${{ secrets.ODOO_DB }}
       ODOO_WRITE_USER: ${{ secrets.ODOO_WRITE_USER }}
       ODOO_WRITE_API_KEY: ${{ secrets.ODOO_WRITE_API_KEY }}
+      MAXP: ${{ inputs.max_productos }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -52,6 +57,10 @@ jobs:
           if [ "${{ inputs.tarea }}" != "cambios aprobados" ]; then
             python sync/bazar_odoo.py $ARGS
             exit 0
+          fi
+          if [ -n "$MAXP" ]; then
+            echo "$MAXP" | grep -Eq '^[0-9]+$' || { echo "El tope debe ser un número"; exit 1; }
+            ARGS="$ARGS --max-productos $MAXP"
           fi
           [ "${{ inputs.incluir_bazar }}" = "true" ] && ARGS="$ARGS --incluir-bazar"
           [ -n "${{ inputs.deshacer }}" ] && ARGS="$ARGS --deshacer ${{ inputs.deshacer }}"
