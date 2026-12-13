@@ -429,7 +429,7 @@ function listo() {
   $("stStatus").textContent = `Listos: ${ITEMS.length.toLocaleString("es-GT")} libros con existencia (datos de Odoo al ${fechaLocal(D.v)}).`;
   $("stStatus").className = "status ok"; $("s1").classList.add("done"); $("claveForm").hidden = true;
   $("fFam").innerHTML = `<option value="">Todas las subcategorías</option>` + [...SUB].sort((a, b) => a[1].localeCompare(b[1])).map(f => `<option value="${f[0]}">${esc(f[1])}</option>`).join("");
-  prepararNombres(); prepararBazar(); $("tabs").hidden = false; $("prep").hidden = false;
+  prepararNombres(); prepararBazar(); $("tabs").hidden = false; $("prep").hidden = false; reanudarEnvio();
   recalcular();
 }
 function recalcular() {
@@ -838,23 +838,52 @@ $("confSi").addEventListener("click", async () => {
     await gh("/contents/" + RUTA, { method: "PUT", body: JSON.stringify({ message: "Cambios aprobados en Revisión de clasificación", content: b64utf8(JSON.stringify(PEND, null, 1)), branch: "main" }) });
     const desde = new Date(Date.now() - 60000).toISOString();
     await gh("/actions/workflows/" + FLUJO + "/dispatches", { method: "POST", body: JSON.stringify({ ref: "main", inputs: { tarea: "cambios aprobados", modo: "aplicar", incluir_bazar: bazar, deshacer: "" } }) });
-    $("prepRes").textContent = "Escribiendo en Odoo. Tarda uno o dos minutos; no cierres esta página.";
-    vigilar(desde, 0);
+    $("prepRes").innerHTML = pasos(0);
+    guardarEnvio({ desde }); vigilar(desde, 0);
   } catch (e) { $("prepRes").textContent = e.message; $("escBtn").disabled = false; }
 });
+function guardarEnvio(v) { try { v ? localStorage.setItem("clasif-envio", JSON.stringify(v)) : localStorage.removeItem("clasif-envio"); } catch (e) {} }
+function pasos(e) { // e: 0 enviado · 1 en cola · 2 escribiendo · 3 terminado
+  return ["Enviado", "En cola en GitHub", "Escribiendo en Odoo", "Resultado"].map((t, i) => i < e ? "✓ " + t : i === e ? "<b>" + t + "…</b>" : t).join(" · ");
+}
+function segs(ms) { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? s + " s" : Math.floor(s / 60) + " min " + (s % 60) + " s"; }
 async function vigilar(desde, n) {
+  let run = null, job = null, etapa = 0;
   try {
-    const r = await gh("/actions/workflows/" + FLUJO + "/runs?event=workflow_dispatch&per_page=1&created=>" + desde), run = r.workflow_runs && r.workflow_runs[0];
-    if (run && run.status === "completed") {
-      $("escBtn").disabled = false;
-      $("prepRes").innerHTML = run.conclusion === "success"
-        ? `Listo: los cambios ya están en Odoo. La app mostrará los datos nuevos después de la próxima actualización (unos minutos). <a href="${esc(run.html_url)}" target="_blank" rel="noopener">Ver el detalle</a>.`
-        : `No se pudo terminar. Nada quedó a medias sin registro. <a href="${esc(run.html_url)}" target="_blank" rel="noopener">Ver qué pasó</a>.`;
-      return;
+    const r = await gh("/actions/workflows/" + FLUJO + "/runs?event=workflow_dispatch&per_page=5&created=>" + desde);
+    run = (r.workflow_runs || []).sort((a, b) => b.id - a.id)[0] || null;
+    if (run) {
+      const j = await gh("/actions/runs/" + run.id + "/jobs");
+      job = (j.jobs || [])[0] || null;
+      if (job) { const paso = (job.steps || []).find(x => x.status === "in_progress"); etapa = job.status === "queued" ? 1 : (paso && paso.name === "Cambios en Odoo" ? 2 : 1); if (job.status === "completed") etapa = 3; }
+      else etapa = 1;
     }
-  } catch (e) {}
-  if (n > 60) { $("escBtn").disabled = false; $("prepRes").textContent = "Sigue trabajando en GitHub. Revisa más tarde en Actions → Aplicar cambios en Odoo."; return; }
-  setTimeout(() => vigilar(desde, n + 1), 5000);
+  } catch (e) { $("prepRes").textContent = e.message; }
+  const seg = run && run.run_started_at ? " · " + segs(Date.now() - new Date(run.run_started_at).getTime()) : "";
+  if (etapa < 3) $("prepRes").innerHTML = pasos(etapa) + `<span class="small-t">${seg}</span>`;
+  if (job && job.status === "completed") { guardarEnvio(null); return mostrarFin(run, job); }
+  if (n > 220) { $("escBtn").disabled = false; $("prepRes").textContent = "Sigue trabajando en GitHub. Revisa más tarde en Actions → Aplicar cambios en Odoo."; return; }
+  setTimeout(() => vigilar(desde, n + 1), 4000);
+}
+async function mostrarFin(run, job) {
+  $("escBtn").disabled = false;
+  let notas = [];
+  try { const r = await gh("/check-runs/" + job.id + "/annotations"); notas = Array.isArray(r) ? r : []; } catch (e) {}
+  const nota = t => notas.find(x => x.title === t), res = nota("Resultado"), err = nota("No se pudo escribir");
+  const ver = ` <a href="${esc(run.html_url)}" target="_blank" rel="noopener">Ver el detalle en GitHub</a>.`;
+  const lineas = t => esc(t).split("\n").map(l => "<div>" + l + "</div>").join("");
+  if (job.conclusion === "success") {
+    $("prepRes").innerHTML = `<b>Listo.</b> ` + (res ? lineas(res.message) : "Los cambios ya están en Odoo.") +
+      `<div class="small-t">Esta página mostrará los datos nuevos después de la próxima actualización (unos minutos).${ver}</div>`;
+  } else {
+    $("prepRes").innerHTML = `<b>No se pudo terminar.</b> ` + (err ? lineas(err.message.length > 400 ? err.message.slice(0, 400) + "…" : err.message) : "GitHub no dejó el motivo.") +
+      `<div class="small-t">Si alcanzó a cambiar algo, al repetir el envío se omiten los productos que ya cambiaron.${ver}</div>`;
+  }
+}
+async function reanudarEnvio() { // si recargas la página con un envío en curso, sigue mostrando el avance
+  let v = null; try { v = JSON.parse(localStorage.getItem("clasif-envio") || "null"); } catch (e) {}
+  if (!v || !llaveGH() || Date.now() - new Date(v.desde).getTime() > 3600000) { guardarEnvio(null); return; }
+  $("escBtn").disabled = true; $("prepRes").textContent = "Retomando el envío…"; vigilar(v.desde, 0);
 }
 </script>
 </body>

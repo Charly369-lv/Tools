@@ -43,6 +43,13 @@ from sync_odoo import Odoo, as_text, find_field, fields_get_es  # noqa: E402
 CAMBIOS = os.path.join(HERE, "cambios")
 PENDIENTE = os.path.join(CAMBIOS, "pendiente.json")
 TXT = ("char", "text")
+RESUMEN = []   # líneas que la app muestra al terminar
+
+
+def aviso(nivel, titulo, texto):
+    """Anotación de GitHub (la app la lee con la API): nivel notice o error."""
+    esc = lambda t: str(t).replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    print(f"::{nivel} title={esc(titulo).replace(':', '%3A').replace(',', '%2C')}::{esc(texto)}", flush=True)
 
 
 def limpio(s):
@@ -112,7 +119,8 @@ def aplicar_categorias(o, w, cambios, nombre):
     for destino, lista in por_destino.items():
         w.write("product.template", [i for i, _ in lista], {"categ_id": destino}, {i: {"categ_id": prev} for i, prev in lista})
         hechos += len(lista)
-    print(f"{nombre}: {hechos:,} productos {'cambiados' if w.aplicar else 'por cambiar'} · {ya:,} ya estaban distintos · {falta:,} con problema")
+    linea = f"{nombre}: {hechos:,} productos {'cambiados' if w.aplicar else 'por cambiar'} · {ya:,} ya estaban distintos · {falta:,} con problema"
+    print(linea); RESUMEN.append(linea)
 
 
 def aplicar_autores(o, w, cambios, cfg):
@@ -135,6 +143,7 @@ def aplicar_autores(o, w, cambios, cfg):
         print(f"  '{antes}' → '{despues}': {len(prods):,} productos")
     print(f"Autores: {total:,} productos {'cambiados' if w.aplicar else 'por cambiar'} (campo {f}). "
           "Si el nombre del producto repite el autor, ese nombre no se toca aquí.")
+    RESUMEN.append(f"Autores: {total:,} productos {'cambiados' if w.aplicar else 'por cambiar'}")
 
 
 def aplicar_editoriales(o, w, cambios, cfg):
@@ -178,6 +187,7 @@ def aplicar_editoriales(o, w, cambios, cfg):
         total += len(prods)
         print(f"  {', '.join(repr(r['name']) for r in otras)} → '{despues}': {len(prods):,} productos" + (" (las sobrantes se archivan)" if archivable else ""))
     print(f"Editoriales: {total:,} productos {'cambiados' if w.aplicar else 'por cambiar'} (campo {f}, lista {modelo}).")
+    RESUMEN.append(f"Editoriales: {total:,} productos {'cambiados' if w.aplicar else 'por cambiar'}")
 
 
 def deshacer(o, w, archivo):
@@ -244,7 +254,14 @@ def main():
             shutil.move(a.archivo, os.path.join(CAMBIOS, "aplicados", f"{hoy}.json"))
         print(f"\nRegistro para deshacer: {os.path.relpath(ruta)}")
     print(f"\nTotal: {w.productos:,} productos {'cambiados' if a.aplicar else 'se cambiarían'}.")
+    aviso("notice", "Resultado", ("Escrito en Odoo" if a.aplicar else "Simulación (no se cambió nada)") + "\n" + "\n".join(RESUMEN) +
+          f"\nTotal: {w.productos:,} productos {'cambiados' if a.aplicar else 'se cambiarían'}.")
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except SystemExit as e:
+        if e.code not in (None, 0):
+            aviso("error", "No se pudo escribir", str(e.code)[:700])
+        raise
