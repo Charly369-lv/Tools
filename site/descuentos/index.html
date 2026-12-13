@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Descuentos en caja por tienda, cajero y motivo, a PVP.">
+<link rel="icon" href="../favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="../icono-180.png">
+<meta name="robots" content="noindex,nofollow">
+<title>Descuentos · De Museo</title>
+<link rel="stylesheet" href="../fuentes/fuentes.css">
+<style>
+/* Surtido: 1 existencias propias (con clave), 2 aprobados, 3 reportes de tiendas, 4 por confirmar, 5 sugerido por tienda */
+:root {
+  --navy: #112369; --navy-deep: #0b1748; --on-navy: #fff;
+  --bg: #f3f4f9; --surface: #fff; --ink: #111a3d; --muted: #5b6386; --line: #d9dcea; --soft: #e9ecf6;
+  --red: #c42318; --red-bg: #fde8e6; --amber: #9a6700; --amber-bg: #fff3d1; --green: #157a3d; --green-bg: #e3f4e8;
+  --gray: #5b6386; --gray-bg: #eceef4; --gold: #f2bd3c;
+  --f-display: "Bodoni Moda", "Bodoni 72", Didot, "Times New Roman", serif;
+  --f-body: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --navy: #2a40a0; --bg: #080e26; --surface: #111a3d; --ink: #edf0fa; --muted: #9da6c9; --line: #26315e; --soft: #18224c;
+    --red: #ff7a6b; --red-bg: #3a1512; --amber: #f2bd3c; --amber-bg: #3a2f10; --green: #4fd383; --green-bg: #10331f; --gray: #9da6c9; --gray-bg: #1c2650; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 var(--f-body); }
+.pad { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.inner { max-width: 1180px; margin: 0 auto; }
+header.mast { background: var(--navy-deep); color: var(--on-navy); padding-block: 18px; }
+.mast .inner { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
+.mast img { display: block; width: min(220px, 56vw); height: auto; }
+.mast-t { font-family: var(--f-display); font-weight: 900; font-size: 22px; }
+main { padding-block: 22px 56px; }
+main .inner { display: grid; gap: 18px; }
+h2 { margin: 0; font-family: var(--f-display); font-weight: 900; font-size: clamp(21px, 4.4vw, 27px); line-height: 1.15; }
+h3 { margin: 0; font-size: 13px; font-weight: 700; color: var(--muted); }
+p { margin: 0; }
+.muted { color: var(--muted); font-size: 14px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; display: grid; gap: 12px; min-width: 0; }
+.step { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: start; }
+.num { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--soft); color: var(--ink); font-weight: 800; }
+.step.done .num { background: var(--green-bg); color: var(--green); }
+.step-b { display: grid; gap: 10px; min-width: 0; }
+.status { font-size: 15px; font-weight: 600; }
+.status.ok { color: var(--green); }
+button, .btn { font: 700 15px var(--f-body); border-radius: 8px; cursor: pointer; padding: 9px 15px; border: 2px solid var(--navy); background: var(--navy); color: var(--on-navy); min-height: 42px; display: inline-flex; align-items: center; }
+button.ghost, .btn.ghost { background: transparent; color: var(--ink); border-color: var(--line); }
+button.small { min-height: 34px; padding: 5px 10px; font-size: 13px; }
+button:disabled { opacity: .45; cursor: not-allowed; }
+button:focus-visible, select:focus-visible, input:focus-visible, .btn:focus-within { outline: 3px solid var(--gold); outline-offset: 2px; }
+input[type=password], input[type=number], input[type=search], select { font: 15px var(--f-body); padding: 8px 10px; border: 2px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); min-width: 0; }
+input[type=number] { width: 90px; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.drop { border: 3px dashed var(--line); border-radius: 12px; padding: 18px; text-align: center; display: grid; gap: 4px; justify-items: center; cursor: pointer; }
+.drop.over { border-color: var(--navy); background: var(--soft); }
+.drop b { font-size: 16px; }
+.notice { border-radius: 10px; padding: 11px 14px; font-size: 14px; background: var(--amber-bg); }
+.notice.bad { background: var(--red-bg); }
+.notice.ok { background: var(--green-bg); }
+.stores { display: flex; flex-wrap: wrap; gap: 6px; }
+.stores span { font-size: 13px; background: var(--soft); border-radius: 6px; padding: 4px 8px; }
+.sets { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.sets label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.locs { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; }
+.locs label { display: inline-flex; gap: 6px; align-items: center; font-weight: 600; color: var(--ink); }
+details > summary { cursor: pointer; font-weight: 700; }
+
+.tbl { overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); max-height: 70vh; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; font-weight: 700; color: var(--muted); background: var(--soft); position: sticky; top: 0; z-index: 1; white-space: nowrap; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.big { font-weight: 800; font-size: 16px; }
+.mono { font-family: var(--f-mono); font-size: 13px; }
+.chip { display: inline-block; font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 4px; white-space: nowrap; }
+.c-rep { background: var(--navy); color: var(--blanco); }
+.c-new { background: var(--green-bg); color: var(--green); }
+.c-sin { background: var(--gray-bg); color: var(--gray); }
+.c-quieto { background: var(--fill-red); color: var(--blanco); }
+.pill-red { display: inline-block; min-width: 28px; text-align: center; font-weight: 800; background: var(--fill-red); color: var(--blanco); border-radius: 999px; padding: 2px 9px; }
+tr.alerta td { background: var(--red-bg); }
+.alerta-box { border-radius: 10px; padding: 12px 14px; background: var(--red-bg); border: 1px solid var(--red); display: grid; gap: 2px; }
+.alerta-box b { color: var(--red); font-size: 17px; }
+.tabs button.t-red[aria-pressed="false"] { color: var(--red); border-color: var(--red); }
+.tabs button.t-red[aria-pressed="true"] { background: var(--red); border-color: var(--red); }
+select.rev { font-size: 13px; padding: 5px 6px; }
+select.rev.hecho { border-color: var(--green); }
+.from { font-size: 13px; }
+.from b { font-family: var(--f-mono); }
+.small-t { font-size: 12px; color: var(--muted); }
+tr.click { cursor: pointer; }
+tr.click:hover td, tr.sel td { background: var(--soft); }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.tabs button[aria-pressed="true"] { background: var(--navy); color: var(--blanco); }
+.tabs button[aria-pressed="false"] { background: transparent; color: var(--ink); border-color: var(--line); }
+.cand { display: grid; gap: 6px; }
+.cand select { max-width: 100%; width: 100%; font-size: 13px; }
+.opts { display: grid; gap: 6px; }
+.opt { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; text-align: left; width: 100%; background: var(--surface); color: var(--ink); border: 2px solid var(--line); border-radius: 8px; padding: 8px 10px; font: 500 14px var(--f-body); min-height: 0; cursor: pointer; }
+.opt:hover { border-color: var(--navy); }
+.opt.top { border-color: var(--green); }
+.opt .ot { font-weight: 700; }
+.opt .os { font-size: 12px; color: var(--muted); }
+.opt .ox { grid-row: 1 / span 2; grid-column: 2; text-align: right; font-weight: 800; font-size: 18px; font-variant-numeric: tabular-nums; color: var(--navy); }
+.opt .ox small { display: block; font-size: 11px; font-weight: 600; color: var(--muted); }
+.opt .ox.cero { color: var(--muted); }
+.opt.no { grid-template-columns: 1fr; color: var(--muted); border-style: dashed; }
+@media (max-width: 640px) { #s4 thead { display: none; } #pcBody td { display: block; border-bottom: 0; } #pcBody tr { display: block; border-bottom: 1px solid var(--line); padding-bottom: 6px; } }
+.show-sm { display: none; }
+@media (max-width: 640px) { .show-sm { display: block; margin-top: 6px; } .hide-sm { display: none; } .step { grid-template-columns: 1fr; } .num { display: none; } }
+
+/* Arreglos de la auditoría de diseño (noviembre 2026) */
+:root { --blanco: oklch(99% 0.004 270); --fill-red: #c42318; --fill-green: #157a3d; }
+html, body { overflow-x: clip; }
+button:active:not(:disabled) { transform: scale(0.98); }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid var(--ink); outline-offset: 1px; }
+a.logo-link { display: inline-block; border-radius: 4px; line-height: 0; }
+a.logo-link:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+body :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline-color: var(--ink); }
+body .mast :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline-color: var(--gold); }
+</style>
+<style>
+.tot { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.tot div { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; display: grid; gap: 2px; }
+.tot span { font-size: 12px; font-weight: 700; color: var(--muted); }
+.tot b { font: 700 24px var(--f-body); font-variant-numeric: tabular-nums; }
+.tot small { font-size: 12px; color: var(--muted); }
+.tot .rojo b { color: var(--red); }
+.filtros { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; }
+.filtros label { display: grid; gap: 4px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.bar { position: relative; min-width: 120px; }
+.bar i { position: absolute; inset: 3px auto 3px 0; background: var(--soft); border-radius: 3px; z-index: 0; }
+.bar span { position: relative; z-index: 1; }
+td.bar { padding-right: 14px; }
+.dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 14px; }
+@media (max-width: 640px) { .dos { grid-template-columns: 1fr; } }
+.sem { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; align-items: end; height: 130px; padding-top: 6px; }
+.sem div { display: grid; gap: 3px; align-content: end; justify-items: center; min-width: 0; }
+.sem i { width: 100%; background: var(--navy); border-radius: 3px 3px 0 0; min-height: 2px; }
+.sem small { font-size: 10px; color: var(--muted); white-space: nowrap; }
+.sem b { font-size: 10px; font-variant-numeric: tabular-nums; }
+tr.click { cursor: pointer; }
+tr.click:hover td, tr.sel td { background: var(--soft); }
+.rojo { color: var(--red); font-weight: 700; }
+</style>
+<style>
+.man-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 14px 6px 10px; margin-left: auto; border: 1.5px solid rgba(242,189,60,.75); border-radius: 999px;
+  color: #fff; text-decoration: none; font-weight: 700; font-size: 14px; background: rgba(255,255,255,.06); white-space: nowrap; transition: background .15s, border-color .15s, transform .15s; }
+.man-btn svg { width: 20px; height: 20px; flex: none; color: #f2bd3c; }
+.man-btn:hover { background: rgba(242,189,60,.16); border-color: #f2bd3c; transform: translateY(-1px); }
+.man-btn:focus-visible { outline: 3px solid #f2bd3c; outline-offset: 3px; }
+.mast .inner:has(> .man-btn), .mast .wrap:has(> .man-btn) { display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap; }
+@media (prefers-reduced-motion: reduce) { .man-btn { transition: none; } .man-btn:hover { transform: none; } }
+</style>
+</head>
+<body>
+<header class="mast pad"><div class="inner">
+  <a class="logo-link" href="../gerencia/" aria-label="Volver a las herramientas de Gerencia" title="Volver a Gerencia"><img src="../checador/logo.png" alt="De Museo" width="800" height="144"></a>
+  <span class="mast-t">Descuentos</span>
+<a class="man-btn" href="manual/" title="Cómo usar esta app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M8 7.5h8M8 11h6"/></svg>Manual</a></div></header>
+<main class="pad"><div class="inner">
+  <p class="muted">Cuánto se descuenta en caja, en qué tienda, quién lo da y con qué motivo. Todo a <b>PVP</b>: precio de venta × unidades × % de descuento. El motivo lo escribe el cajero a mano; aquí se agrupa ("Gyt", "G&amp;t" → Banco GTC). Solo lee Odoo y se actualiza cada noche.</p>
+  <section class="card step" id="s1">
+    <span class="num">1</span>
+    <div class="step-b">
+      <h3>Datos de Odoo</h3>
+      <p class="status" id="stStatus">Cargando…</p>
+      <form class="row" id="claveForm" hidden autocomplete="off">
+        <input type="password" id="clave" placeholder="Clave de existencias" autocomplete="current-password" style="flex:1;max-width:320px">
+        <button type="submit">Abrir</button>
+      </form>
+      <p class="notice bad" id="stErr" hidden></p>
+    </div>
+  </section>
+  <section id="out" hidden style="display:grid;gap:14px">
+    <div class="card"><div class="filtros">
+      <label>Período<select id="fPer"><option value="7">Últimos 7 días</option><option value="30" selected>Últimos 30 días</option><option value="90">Últimos 90 días</option><option value="mes">Este mes</option><option value="ant">Mes anterior</option></select></label>
+      <label>Tienda<select id="fTie"></select></label>
+      <label>Motivo<select id="fGru"></select></label>
+      <button type="button" class="ghost small" id="limpiar">Quitar filtros</button>
+      <button type="button" class="ghost small" id="xls" style="margin-left:auto">Descargar Excel</button>
+    </div></div>
+    <div class="tot" id="tot"></div>
+    <section class="card"><h3>Por tienda <span class="small-t">(toca una tienda para ver solo esa)</span></h3><div class="tbl" style="max-height:none"><table id="tTie"></table></div></section>
+    <div class="dos">
+      <section class="card"><h3>Por motivo <span class="small-t">(toca uno para filtrar)</span></h3><div class="tbl" style="max-height:none"><table id="tGru"></table></div></section>
+      <section class="card"><h3>Por tamaño del descuento</h3><div class="tbl" style="max-height:none"><table id="tPct"></table></div></section>
+    </div>
+    <section class="card"><h3>Descontado por semana</h3><div class="sem" id="sem"></div></section>
+    <section class="card"><h3>Por cajero</h3><p class="small-t">Quién cobró la venta: el empleado de la caja si entra con PIN; si no, el usuario de Odoo de la caja.</p><div class="tbl"><table id="tQui"></table></div></section>
+    <section class="card"><h3>Productos regalados (100 % de descuento)</h3><div class="tbl"><table id="tReg"></table></div></section>
+    <details class="card"><summary>Motivos que no se pudieron agrupar ("Otro")</summary><div class="tbl" style="margin-top:10px"><table id="tOtr"></table></div></details>
+  </section>
+</div></main>
+<script>
+window.excelListo = new Promise(function (ok) {
+  function cargar() { var s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"; s.onload = ok; s.onerror = ok; document.head.appendChild(s); }
+  if (document.readyState === "complete") cargar(); else window.addEventListener("load", cargar);
+});
+</script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const N = n => Number(n || 0).toLocaleString("es-GT", { maximumFractionDigits: 0 });
+const Q = n => "Q" + Number(n || 0).toLocaleString("es-GT", { maximumFractionDigits: 0 });
+const P = n => (Number(n || 0) * 100).toLocaleString("es-GT", { maximumFractionDigits: 1 }) + " %";
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const SIN = ["Sin motivo", "Bazar (sin motivo)"];
+let SOBRE = null, D = null, F = { tie: "", gru: "" };
+async function abrir(clave, silencioso) {
+  $("stErr").hidden = true;
+  try {
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(clave), "PBKDF2", false, ["deriveKey"]);
+    const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64(SOBRE.s), iterations: SOBRE.it, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    let plano;
+    try { plano = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(SOBRE.iv) }, key, b64(SOBRE.d)); } catch (e) { throw new Error("clave"); }
+    D = JSON.parse(await new Response(new Blob([plano]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+    try { localStorage.setItem("surtido-clave", clave); } catch (e) {}
+    listo();
+  } catch (e) {
+    if (!silencioso) { $("stErr").textContent = e.message === "clave" ? "Clave incorrecta. Revísala e intenta de nuevo." : "No se pudieron abrir los datos en este navegador."; $("stErr").hidden = false; }
+    $("claveForm").hidden = false;
+  }
+}
+function fechaLocal(v) { const d = new Date(String(v).replace(" ", "T") + ":00Z"); return isNaN(d) ? v : d.toLocaleString("es-GT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); }
+$("claveForm").addEventListener("submit", e => { e.preventDefault(); const c = $("clave").value.trim(); if (c) abrir(c); });
+(async () => {
+  try {
+    const r = await fetch("datos.enc?t=" + Date.now(), { cache: "no-store" }); if (!r.ok) throw 0;
+    SOBRE = await r.json();
+    $("stStatus").textContent = "Escribe la clave de existencias.";
+    let c = null; try { c = localStorage.getItem("surtido-clave"); } catch (e) {}
+    if (c) await abrir(c, true); else $("claveForm").hidden = false;
+  } catch (e) { $("stStatus").textContent = "Todavía no se han publicado los datos. Se generan en la próxima sincronización con Odoo."; }
+})();
+const nom = t => (D.nombres && D.nombres[t]) || t;
+function rango() {
+  const v = $("fPer").value, hoy = new Date(), iso = d => d.toISOString().slice(0, 10);
+  if (v === "mes") return [iso(new Date(hoy.getFullYear(), hoy.getMonth(), 1)), "9999"];
+  if (v === "ant") return [iso(new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1)), iso(new Date(hoy.getFullYear(), hoy.getMonth(), 0))];
+  const d = new Date(hoy); d.setDate(d.getDate() - +v + 1); return [iso(d), "9999"];
+}
+function listo() {
+  $("stStatus").textContent = `Listos: descuentos de los últimos ${D.dias} días (datos de Odoo al ${fechaLocal(D.v)}).`;
+  $("stStatus").className = "status ok"; $("s1").classList.add("done"); $("claveForm").hidden = true; $("out").hidden = false;
+  const tiendas = [...new Set(D.filas.map(f => f[0]))].sort((a, b) => nom(a).localeCompare(nom(b)));
+  $("fTie").innerHTML = '<option value="">Todas</option>' + tiendas.map(t => `<option value="${esc(t)}">${esc(nom(t))}</option>`).join("");
+  const grupos = [...new Set(D.filas.map(f => f[3]))].sort();
+  $("fGru").innerHTML = '<option value="">Todos</option>' + grupos.map(g => `<option>${esc(g)}</option>`).join("");
+  pintar();
+}
+["fPer", "fTie", "fGru"].forEach(id => $(id).addEventListener("change", () => { F.tie = $("fTie").value; F.gru = $("fGru").value; pintar(); }));
+$("limpiar").addEventListener("click", () => { $("fTie").value = ""; $("fGru").value = ""; F = { tie: "", gru: "" }; pintar(); });
+function filas() {
+  const [a, b] = rango();
+  return D.filas.filter(f => f[1] >= a && f[1] <= b && (!F.tie || f[0] === F.tie) && (!F.gru || f[3] === F.gru));
+}
+function ventas(tie) {
+  const [a, b] = rango();
+  return D.venta.filter(v => v[1] >= a && v[1] <= b && (!tie || v[0] === tie)).reduce((s, v) => s + v[2], 0);
+}
+function agrupa(rows, key) {
+  const m = new Map();
+  for (const f of rows) {
+    const k = key(f); const x = m.get(k) || { lin: 0, uni: 0, q: 0, sum: 0, sin: 0, reg: 0, sobre: 0 };
+    x.lin += f[5]; x.uni += f[6]; x.q += f[7]; x.sum += f[4] * f[5];
+    if (SIN.includes(f[3])) x.sin += f[5];
+    if (f[4] >= 100) x.reg += f[5];
+    if (f[4] > 25) x.sobre += f[5];
+    m.set(k, x);
+  }
+  return [...m.entries()].sort((a, b) => b[1].q - a[1].q);
+}
+const barra = (v, max, txt) => `<td class="n bar"><i style="width:${max ? Math.max(2, 100 * v / max) : 0}%"></i><span>${txt}</span></td>`;
+function pintar() {
+  const R = filas(), T = agrupa(R, () => "t")[0]?.[1] || { lin: 0, q: 0, sin: 0, reg: 0, sobre: 0, uni: 0 };
+  const vta = ventas(F.tie);
+  $("tot").innerHTML = [
+    [Q(T.q), "Descontado a PVP", vta ? `${P(T.q / (vta + T.q))} de la venta a PVP` : ""],
+    [N(T.lin), "Líneas con descuento", ""],
+    [P(T.lin ? T.sin / T.lin : 0), "Sin motivo", `${N(T.sin)} líneas`, T.sin / Math.max(1, T.lin) > 0.2],
+    [N(T.sobre), "De más del 25 %", `${P(T.lin ? T.sobre / T.lin : 0)} de las líneas`],
+    [N(T.reg), "Regalados (100 %)", "", T.reg > 0],
+  ].map(([v, l, s, r]) => `<div class="${r ? "rojo" : ""}"><span>${l}</span><b>${v}</b>${s ? `<small>${s}</small>` : ""}</div>`).join("");
+
+  // Por tienda (sin filtro de tienda, para comparar)
+  const [a, b] = rango();
+  const RT = D.filas.filter(f => f[1] >= a && f[1] <= b && (!F.gru || f[3] === F.gru));
+  const ti = agrupa(RT, f => f[0]), mx = Math.max(0, ...ti.map(x => x[1].q));
+  $("tTie").innerHTML = `<thead><tr><th>Tienda</th><th class="n">Descontado</th><th class="n">% de la venta</th><th class="n">Líneas</th><th class="n">Promedio</th><th class="n">Sin motivo</th><th class="n">Más de 25 %</th><th class="n">Regalados</th></tr></thead><tbody>` +
+    ti.map(([t, x]) => { const v = ventas(t); return `<tr class="click ${F.tie === t ? "sel" : ""}" data-t="${esc(t)}"><td><b>${esc(nom(t))}</b></td>${barra(x.q, mx, Q(x.q))}<td class="n">${v ? P(x.q / (v + x.q)) : "—"}</td><td class="n">${N(x.lin)}</td><td class="n">${(x.sum / x.lin).toFixed(0)} %</td><td class="n ${x.sin / x.lin > 0.2 ? "rojo" : ""}">${P(x.sin / x.lin)}</td><td class="n">${N(x.sobre)}</td><td class="n ${x.reg ? "rojo" : ""}">${N(x.reg)}</td></tr>`; }).join("") + "</tbody>";
+  $("tTie").querySelectorAll("tr[data-t]").forEach(tr => tr.onclick = () => { F.tie = F.tie === tr.dataset.t ? "" : tr.dataset.t; $("fTie").value = F.tie; pintar(); });
+
+  const gr = agrupa(R, f => f[3]), mg = Math.max(0, ...gr.map(x => x[1].q));
+  $("tGru").innerHTML = `<thead><tr><th>Motivo</th><th class="n">Descontado</th><th class="n">Líneas</th><th class="n">Promedio</th></tr></thead><tbody>` +
+    gr.map(([g, x]) => `<tr class="click ${F.gru === g ? "sel" : ""}" data-g="${esc(g)}"><td class="${SIN.includes(g) ? "rojo" : ""}">${esc(g)}</td>${barra(x.q, mg, Q(x.q))}<td class="n">${N(x.lin)}</td><td class="n">${(x.sum / x.lin).toFixed(0)} %</td></tr>`).join("") + "</tbody>";
+  $("tGru").querySelectorAll("tr[data-g]").forEach(tr => tr.onclick = () => { F.gru = F.gru === tr.dataset.g ? "" : tr.dataset.g; $("fGru").value = F.gru; pintar(); });
+
+  const pc = agrupa(R, f => f[4] >= 100 ? "100 %" : f[4] > 50 ? "51–99 %" : f[4] > 25 ? "26–50 %" : f[4] > 10 ? "11–25 %" : "Hasta 10 %");
+  const orden = ["Hasta 10 %", "11–25 %", "26–50 %", "51–99 %", "100 %"], mp = Math.max(0, ...pc.map(x => x[1].q));
+  $("tPct").innerHTML = `<thead><tr><th>Descuento</th><th class="n">Descontado</th><th class="n">Líneas</th></tr></thead><tbody>` +
+    orden.map(o => pc.find(x => x[0] === o)).filter(Boolean).map(([k, x]) => `<tr><td class="${k === "100 %" ? "rojo" : ""}">${k}</td>${barra(x.q, mp, Q(x.q))}<td class="n">${N(x.lin)}</td></tr>`).join("") + "</tbody>";
+
+  const lunes = d => { const x = new Date(d + "T12:00:00"); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.toISOString().slice(0, 10); };
+  const se = agrupa(R, f => lunes(f[1])).sort((a, b) => a[0].localeCompare(b[0])), ms = Math.max(1, ...se.map(x => x[1].q));
+  $("sem").innerHTML = se.map(([w, x]) => `<div title="Semana del ${w}: ${Q(x.q)}"><b>${N(x.q / 1000)}k</b><i style="height:${Math.max(2, 100 * x.q / ms)}px"></i><small>${w.slice(8, 10)}/${w.slice(5, 7)}</small></div>`).join("") || '<p class="small-t">Sin datos.</p>';
+
+  const qu = agrupa(R, f => f[0] + "|" + f[2]);
+  $("tQui").innerHTML = `<thead><tr><th>Cajero</th><th>Tienda</th><th class="n">Descontado</th><th class="n">Líneas</th><th class="n">Promedio</th><th class="n">Sin motivo</th><th class="n">Más de 25 %</th><th class="n">Regalados</th></tr></thead><tbody>` +
+    qu.slice(0, 300).map(([k, x]) => { const [t, w] = k.split("|"); return `<tr><td>${esc(w)}</td><td>${esc(nom(t))}</td><td class="n">${Q(x.q)}</td><td class="n">${N(x.lin)}</td><td class="n">${(x.sum / x.lin).toFixed(0)} %</td><td class="n ${x.sin / x.lin > 0.2 ? "rojo" : ""}">${P(x.sin / x.lin)}</td><td class="n">${N(x.sobre)}</td><td class="n ${x.reg ? "rojo" : ""}">${N(x.reg)}</td></tr>`; }).join("") + "</tbody>";
+
+  const reg = D.regalos.filter(r => r[0] >= a && r[0] <= b && (!F.tie || r[1] === F.tie));
+  $("tReg").innerHTML = reg.length ? `<thead><tr><th>Fecha</th><th>Tienda</th><th>Cajero</th><th>Producto</th><th class="n">Unidades</th><th class="n">Valor a PVP</th><th>Motivo escrito</th></tr></thead><tbody>` +
+    reg.slice(0, 500).map(r => `<tr><td>${r[0].slice(8, 10)}/${r[0].slice(5, 7)}</td><td>${esc(nom(r[1]))}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td><td class="n">${N(r[4])}</td><td class="n">${Q(r[4] * r[5])}</td><td class="${r[6] ? "" : "rojo"}">${esc(r[6] || "Sin motivo")}</td></tr>`).join("") + "</tbody>"
+    : "<tbody><tr><td>Ningún producto regalado en este período. ✓</td></tr></tbody>";
+
+  $("tOtr").innerHTML = `<thead><tr><th>Texto escrito por el cajero</th><th class="n">Veces (${D.dias} días)</th></tr></thead><tbody>` + D.otros.map(([t, n]) => `<tr><td>${esc(t)}</td><td class="n">${N(n)}</td></tr>`).join("") + "</tbody>";
+}
+$("xls").addEventListener("click", async () => {
+  await window.excelListo;
+  if (!window.XLSX) { alert("No se pudo cargar el generador de Excel. Revisa el internet."); return; }
+  const wb = XLSX.utils.book_new(), R = filas(), [a, b] = rango();
+  const hoja = (nombre, data, w) => { const s = XLSX.utils.json_to_sheet(data.length ? data : [{ "": "Sin datos" }]); s["!cols"] = w.map(x => ({ wch: x })); XLSX.utils.book_append_sheet(wb, s, nombre); };
+  hoja("Por tienda", agrupa(R, f => f[0]).map(([t, x]) => ({ Tienda: nom(t), "Descontado a PVP (Q)": Math.round(x.q), "Líneas": x.lin, "Promedio %": Math.round(x.sum / x.lin), "Sin motivo (líneas)": x.sin, "Más de 25 % (líneas)": x.sobre, "Regalados (líneas)": x.reg })), [24, 18, 10, 10, 14, 14, 14]);
+  hoja("Por motivo", agrupa(R, f => f[3]).map(([g, x]) => ({ Motivo: g, "Descontado a PVP (Q)": Math.round(x.q), "Líneas": x.lin, "Promedio %": Math.round(x.sum / x.lin) })), [30, 18, 10, 10]);
+  hoja("Por cajero", agrupa(R, f => f[0] + "|" + f[2]).map(([k, x]) => { const [t, w] = k.split("|"); return { Cajero: w, Tienda: nom(t), "Descontado a PVP (Q)": Math.round(x.q), "Líneas": x.lin, "Promedio %": Math.round(x.sum / x.lin), "Sin motivo (líneas)": x.sin, "Más de 25 % (líneas)": x.sobre, "Regalados (líneas)": x.reg }; }), [28, 24, 18, 10, 10, 14, 14, 14]);
+  hoja("Regalados", D.regalos.filter(r => r[0] >= a && r[0] <= b && (!F.tie || r[1] === F.tie)).map(r => ({ Fecha: r[0], Tienda: nom(r[1]), Cajero: r[2], Producto: r[3], Unidades: r[4], "Valor a PVP (Q)": Math.round(r[4] * r[5] * 100) / 100, "Motivo escrito": r[6] || "Sin motivo" })), [11, 22, 24, 44, 9, 14, 40]);
+  XLSX.writeFile(wb, `Descuentos - ${new Date().toISOString().slice(0, 10)}.xlsx`);
+});
+</script>
+</body>
+</html>

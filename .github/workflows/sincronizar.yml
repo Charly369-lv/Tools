@@ -109,6 +109,17 @@ jobs:
           CLAVE_EXISTENCIAS: ${{ secrets.CLAVE_EXISTENCIAS }}
         run: python sync/revisar_cajas.py --out site
 
+      # Descuentos en caja por tienda, cajero y motivo, a PVP (cifrado, solo lectura)
+      - name: Descuentos
+        continue-on-error: true
+        env:
+          ODOO_URL: ${{ secrets.ODOO_URL }}
+          ODOO_DB: ${{ secrets.ODOO_DB }}
+          ODOO_USER: ${{ secrets.ODOO_USER }}
+          ODOO_API_KEY: ${{ secrets.ODOO_API_KEY }}
+          CLAVE_EXISTENCIAS: ${{ secrets.CLAVE_EXISTENCIAS }}
+        run: python sync/descuentos.py --out site
+
       # Preventas: historial de ventas de libros por autor, serie e ISBN (cifrado, solo lectura)
       - name: Preventas
         continue-on-error: true
