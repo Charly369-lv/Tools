@@ -559,6 +559,18 @@ function motivos(raw) {
   if (VARIOS.test(base(s)) && limpia(s) !== s) m.push("forma de varios autores");
   return m;
 }
+// Dos autores en un mismo campo, escritos "Nombre Apellido, Nombre Apellido": se sugiere "APELLIDO, NOMBRE / APELLIDO, NOMBRE".
+// Solo si hay exactamente dos partes de 2 palabras o más y la primera no empieza con partícula (de, del, van…); es una sugerencia, se confirma a mano.
+const PARTICULA = /^(DE|DEL|LA|LAS|LOS|DA|DI|LE|VAN|VON|DER|Y|SAN|SANTA)$/;
+function dosAutores(raw) {
+  const s = String(raw || "").replace(/\s+/g, " ").trim().replace(/[\s.,;:]+$/, "");
+  if (s.includes("/") || / Y /i.test(s)) return null;
+  const partes = s.split(",").map(x => x.trim());
+  if (partes.length !== 2 || partes.some(x => x.split(" ").length < 2)) return null;
+  if (PARTICULA.test(base(partes[0]).split(" ")[0])) return null;
+  const inv = x => { const w = x.toUpperCase().split(" "); const ap = w.pop(); return ap + ", " + w.join(" "); };
+  return partes.map(inv).join(" / ");
+}
 const tieneTilde = s => /[ÁÉÍÓÚÜÑáéíóúüñ]/.test(s);
 function lev(a, b) {
   if (a === b) return 0; const m = a.length, n = b.length; if (!m || !n) return m || n;
@@ -598,7 +610,7 @@ function armarGrupos(modo) {
     if (vars.length < 2 && !conProblema) continue;
     vars.sort((a, b) => b.libros.length - a.libros.length || b.v90 - a.v90);
     const mejor = [...vars].sort((a, b) => (tieneTilde(b.raw) - tieneTilde(a.raw)) || (b.libros.length - a.libros.length))[0];
-    const sug = r === "__VARIOS" ? "VARIOS AUTORES" : limpia(mejor.raw);
+    const sug = r === "__VARIOS" ? "VARIOS AUTORES" : (modo === "aut" && dosAutores(mejor.raw)) || limpia(mejor.raw);
     out.push({ k: r, vars, sug, tipo: vars.length > 1 ? "var" : "regla", libros: vars.reduce((s, v) => s + v.libros.length, 0), v90: vars.reduce((s, v) => s + v.v90, 0),
       firma: vars.map(v => v.raw).sort().join("|") });
   }
