@@ -4,6 +4,9 @@ name: Actualizar datos en paralelo (prueba)
 # Por defecto NO publica nada (publicar = no): solo mide tiempos y junta los archivos para revisarlos.
 # Con publicar = sí, también publica en GitHub Pages igual que el flujo de siempre.
 on:
+  # Prueba única: 11:30 p. m. de Guatemala del 13/12/2026 (05:30 UTC del 14/12). QUITAR esta línea después de que corra.
+  schedule:
+    - cron: "30 5 14 12 *"
   workflow_dispatch:
     inputs:
       publicar:
@@ -21,8 +24,35 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+
+  compuerta:
+    name: Revisar que Odoo esté tranquilo
+    runs-on: ubuntu-latest
+    outputs:
+      ok: ${{ steps.revisar.outputs.ok }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Contar ventas recientes (solo en corridas programadas)
+        id: revisar
+        env:
+          ODOO_URL: ${{ secrets.ODOO_URL }}
+          ODOO_DB: ${{ secrets.ODOO_DB }}
+          ODOO_USER: ${{ secrets.ODOO_USER }}
+          ODOO_API_KEY: ${{ secrets.ODOO_API_KEY }}
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            python sync/compuerta.py
+          else
+            echo "Corrida manual: no se revisa la actividad."
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
   base:
     name: Base (catálogo, existencias, negativos, cajas)
+    needs: compuerta
+    if: ${{ needs.compuerta.outputs.ok == 'true' }}
     runs-on: ubuntu-latest
     env:
       ODOO_URL: ${{ secrets.ODOO_URL }}
@@ -65,6 +95,8 @@ jobs:
 
   resurtido:
     name: Resurtido y Tablero del CEDIS
+    needs: compuerta
+    if: ${{ needs.compuerta.outputs.ok == 'true' }}
     runs-on: ubuntu-latest
     env:
       ODOO_URL: ${{ secrets.ODOO_URL }}
@@ -103,6 +135,8 @@ jobs:
 
   compras:
     name: Compras y rentabilidad
+    needs: compuerta
+    if: ${{ needs.compuerta.outputs.ok == 'true' }}
     runs-on: ubuntu-latest
     env:
       ODOO_URL: ${{ secrets.ODOO_URL }}
@@ -139,6 +173,8 @@ jobs:
 
   fitness:
     name: Gimnasios, clasificación, descuentos y preventas
+    needs: compuerta
+    if: ${{ needs.compuerta.outputs.ok == 'true' }}
     runs-on: ubuntu-latest
     env:
       ODOO_URL: ${{ secrets.ODOO_URL }}
