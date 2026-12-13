@@ -129,6 +129,12 @@ class Odoo:
             if st != 200:
                 raise SystemExit(f"Error de Odoo en {model}.{method}: {json.dumps(res, ensure_ascii=False)[:600]}")
             return res
+        # En la conexión clásica, los datos de write/create van por posición: algunos módulos
+        # redefinen esas funciones con otro nombre de parámetro y fallan con "vals=" por nombre.
+        if method == "write" and "vals" in kw:
+            kw = dict(kw); args = list(args) + [kw.pop("vals")]
+        elif method == "create" and "vals_list" in kw:
+            kw = dict(kw); args = list(args) + [kw.pop("vals_list")]
         st, res = self._post("/jsonrpc", {"jsonrpc": "2.0", "method": "call", "params": {
             "service": "object", "method": "execute_kw",
             "args": [self.db, self.uid, self.key, model, method, args, kw]}})
