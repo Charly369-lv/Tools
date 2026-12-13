@@ -21,9 +21,9 @@ on:
         type: boolean
         default: false
       max_productos:
-        description: "Tope de productos por corrida (déjalo vacío: 5000). Súbelo solo si el resumen de la simulación lo justifica"
+        description: "Tope de productos por corrida (si lo dejas vacío, 5000)"
         required: false
-        default: ""
+        default: "20000"
       deshacer:
         description: "Para deshacer: ruta de un registro, ej. sync/cambios/registro/2026-11-27_1530.json (déjalo vacío normalmente)"
         required: false
