@@ -117,6 +117,16 @@ class Odoo:
     def _j2h(self):
         return {"Authorization": "bearer " + self.key, "X-Odoo-Database": self.db}
 
+    @staticmethod
+    def _motivo(res):
+        """Resume un error de Odoo: tipo, mensaje y el final del traceback (donde está la causa)."""
+        try:
+            e = res["error"]; d = e.get("data") or {}
+            debug = str(d.get("debug") or "").strip().splitlines()
+            return f"{d.get('name') or e.get('message')}: {d.get('message') or ''}\n" + "\n".join(debug[-14:])[-1500:]
+        except Exception:
+            return json.dumps(res, ensure_ascii=False)[:600]
+
     def call(self, model, method, args=None, kw=None):
         args, kw = args or [], kw or {}
         if self.mode == "json2":
@@ -127,7 +137,7 @@ class Odoo:
                 body["ids"] = args[0]
             st, res = self._post(f"/json/2/{model}/{method}", body, self._j2h())
             if st != 200:
-                raise SystemExit(f"Error de Odoo en {model}.{method}: {json.dumps(res, ensure_ascii=False)[:600]}")
+                raise SystemExit(f"Error de Odoo en {model}.{method}: {self._motivo({'error': res.get('error', res)} if isinstance(res, dict) else res)}")
             return res
         # En la conexión clásica, los datos de write/create van por posición: algunos módulos
         # redefinen esas funciones con otro nombre de parámetro y fallan con "vals=" por nombre.
@@ -139,7 +149,7 @@ class Odoo:
             "service": "object", "method": "execute_kw",
             "args": [self.db, self.uid, self.key, model, method, args, kw]}})
         if st != 200 or not isinstance(res, dict) or "error" in res or res.get("_html"):
-            raise SystemExit(f"Error de Odoo en {model}.{method}: {json.dumps(res, ensure_ascii=False)[:600]}")
+            raise SystemExit(f"Error de Odoo en {model}.{method}: {self._motivo(res)}")
         return res["result"]
 
     def search_read_all(self, model, domain, fields, order="id"):

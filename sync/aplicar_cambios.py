@@ -263,5 +263,5 @@ if __name__ == "__main__":
         main()
     except SystemExit as e:
         if e.code not in (None, 0):
-            aviso("error", "No se pudo escribir", str(e.code)[:700])
+            aviso("error", "No se pudo escribir", str(e.code)[:1800])
         raise
