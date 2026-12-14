@@ -173,7 +173,10 @@ def main():
 
     print("Proveedores de cada producto…")
     prov_t = {}
+    PROVS_T = collections.defaultdict(set)   # plantilla -> todos sus proveedores
     for s in o.search_read_all("product.supplierinfo", [], ["partner_id", "product_tmpl_id", "price", "currency_id", "sequence"], order="sequence, id"):
+        if s.get("product_tmpl_id") and s.get("partner_id"):
+            PROVS_T[s["product_tmpl_id"][0]].add(s["partner_id"][0])
         if s.get("product_tmpl_id") and s.get("partner_id") and s["product_tmpl_id"][0] not in prov_t:
             prov_t[s["product_tmpl_id"][0]] = (s["partner_id"][0], as_text(s["partner_id"]), float(s.get("price") or 0), mon_idx((s.get("currency_id") or [0])[0]))
 
@@ -183,16 +186,15 @@ def main():
     # compras por proveedor: solo líneas de mercadería (sin servicios como flete), sin IVA, en la moneda de la factura.
     # Los gastos se agregan después con el % de cada proveedor, porque no todos se registran en Odoo.
     CM = collections.defaultdict(lambda: collections.defaultdict(lambda: [0.0] * MESES))
-    COMPRADO2 = set()   # (producto, proveedor) con factura de compra en los últimos 2 años
+    COMPRADO_A = collections.defaultdict(set)   # producto -> proveedores a los que se les ha comprado (facturas)
     try:
         hace = (dt.date.today() - dt.timedelta(days=365 * 6)).isoformat()
-        hace2 = (dt.date.today() - dt.timedelta(days=365 * 2)).isoformat()
         for l in o.search_read_all("account.move.line", [["move_id.move_type", "in", ["in_invoice", "in_refund"]], ["parent_state", "=", "posted"], ["product_id", "!=", False],
                                                          ["product_id.type", "!=", "service"], ["display_type", "=", "product"], ["date", ">=", hace]],
                                    ["product_id", "partner_id", "price_unit", "price_subtotal", "discount", "currency_id", "date", "move_type", "quantity"], order="date desc, id desc"):
             pid, mo = l["product_id"][0], mon_idx((l.get("currency_id") or [0])[0])
-            if l.get("move_type") == "in_invoice" and l.get("partner_id") and (l.get("date") or "") >= hace2:
-                COMPRADO2.add((pid, l["partner_id"][0]))
+            if l.get("move_type") == "in_invoice" and l.get("partner_id"):
+                COMPRADO_A[pid].add(l["partner_id"][0])
             m = mi.get((l.get("date") or "")[:7])
             if m is not None and l.get("partner_id"):
                 CM[l["partner_id"][0]][mo][m] += (-1 if l.get("move_type") == "in_refund" else 1) * float(l.get("price_subtotal") or 0)
@@ -313,6 +315,7 @@ def main():
             CATS.append(madre)
         return CI[madre]
 
+    MOVIDOS = [0]
     filas, VTF = [], []
     for pid in pids:
         p = P.get(pid)
@@ -322,10 +325,13 @@ def main():
         if p.get("type") == "service" or re.search(r"INTERNO", as_text(p.get("categ_id")) or "", re.I):
             continue
         sup = prov_t.get((p.get("product_tmpl_id") or [0])[0])
-        # Proveedores con los que ya no hay relación (proveedor cerrado): solo cuentan los productos que se les compraron en los últimos
-        # 2 años; los demás se muestran bajo su editorial de origen (campo Fabricante).
-        if sup and re.search(r"proveedor cerrado", sup[1] or "", re.I) and (pid, sup[0]) not in COMPRADO2 and (p.get("x_fabricante") or "").strip():
+        # Proveedores con los que ya no hay relación (proveedor cerrado): solo se quedan los productos exclusivos de ellos (nunca comprados
+        # ni dados de alta con otro proveedor); los demás se muestran bajo su editorial de origen (campo Fabricante).
+        tmpl = (p.get("product_tmpl_id") or [0])[0]
+        otros = (PROVS_T.get(tmpl, set()) | COMPRADO_A.get(pid, set())) - {sup[0]} if sup else set()
+        if sup and re.search(r"proveedor cerrado", sup[1] or "", re.I) and otros and (p.get("x_fabricante") or "").strip():
             pv = prov_idx(0, clean(p["x_fabricante"]).upper())
+            MOVIDOS[0] += 1
         else:
             pv = prov_idx(sup[0], sup[1]) if sup else prov_idx(0, "SIN PROVEEDOR")
         vu, vq = VU.get(pid, [0.0] * MESES), VQ.get(pid, [0.0] * MESES)
@@ -360,6 +366,7 @@ def main():
             prev = cm.get(str(mo), [0.0] * MESES)
             cm[str(mo)] = [round(a + x, 2) for a, x in zip(prev, serie)]
 
+    print(f"proveedor cerrado: {MOVIDOS[0]:,} productos pasan a su editorial de origen (no son exclusivos de proveedor cerrado)")
     oc = [[prov_idx(pp, pais.get(pp, ("", ""))[1]), f, round(m)] for pp, f, m in OC if m > 0]
     cxp = [[prov_idx(pp, pais.get(pp, ("", ""))[1]), f, round(m)] for pp, f, m in CXP if m > 0]
     datos = {
