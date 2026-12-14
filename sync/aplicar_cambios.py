@@ -287,6 +287,11 @@ def main():
         autores += reglas_autor(o, cfg, set(c["reglas_autor"]))
     aplicar_autores(o, w, autores, cfg)
     aplicar_editoriales(o, w, c.get("editoriales") or [], cfg)
+    # Fabricante (campo interno x_fabricante): unir formas distintas de la misma empresa
+    if c.get("fabricantes"):
+        print("Fabricante:")
+        aplicar_autores(o, w, [{"antes": a, "despues": f["despues"]} for f in c["fabricantes"] for a in f["antes"]],
+                        dict(cfg, campo_autor="x_fabricante"))
 
     if a.aplicar and w.registro:
         os.makedirs(os.path.join(CAMBIOS, "registro"), exist_ok=True)
