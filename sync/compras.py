@@ -168,7 +168,7 @@ def main():
     print(f"Datos de {len(pids):,} productos…")
     P = {}
     for i in range(0, len(pids), 5000):
-        for p in o.call("product.product", "read", [pids[i:i + 5000]], {"fields": ["barcode", "default_code", "name", "list_price", "standard_price", "categ_id", "product_tmpl_id", "create_date", "type", "x_fabricante"], "context": {"active_test": False}}):
+        for p in o.call("product.product", "read", [pids[i:i + 5000]], {"fields": ["barcode", "default_code", "name", "list_price", "standard_price", "categ_id", "product_tmpl_id", "create_date", "type", "x_fabricante", "brand_id"], "context": {"active_test": False}}):
             P[p["id"]] = p
 
     print("Proveedores de cada producto…")
@@ -280,7 +280,7 @@ def main():
     pids = sorted(set(pids) | {p for p, q in CAMINO.items() if q > 0})
     faltan = [x for x in pids if x not in P]
     for i in range(0, len(faltan), 5000):
-        for p in o.call("product.product", "read", [faltan[i:i + 5000]], {"fields": ["barcode", "default_code", "name", "list_price", "standard_price", "categ_id", "product_tmpl_id", "create_date", "type", "x_fabricante"], "context": {"active_test": False}}):
+        for p in o.call("product.product", "read", [faltan[i:i + 5000]], {"fields": ["barcode", "default_code", "name", "list_price", "standard_price", "categ_id", "product_tmpl_id", "create_date", "type", "x_fabricante", "brand_id"], "context": {"active_test": False}}):
             P[p["id"]] = p
 
     partner_ids = sorted({v[0] for v in prov_t.values()} | set(CO) | {x[0] for x in OC} | {x[0] for x in CXP})
@@ -316,6 +316,18 @@ def main():
         return CI[madre]
 
     MOVIDOS = [0]
+    # Proveedor habitual de cada sello (y de cada Fabricante), sin contar a proveedor cerrado: el que más productos de ese sello tiene
+    es_cerrado = lambda nombre: bool(re.search(r"proveedor cerrado", nombre or "", re.I))
+    por_sello = collections.defaultdict(collections.Counter)
+    por_fab = collections.defaultdict(collections.Counter)
+    for p_ in P.values():
+        sp = prov_t.get((p_.get("product_tmpl_id") or [0])[0])
+        if not sp or es_cerrado(sp[1]):
+            continue
+        if p_.get("brand_id"):
+            por_sello[p_["brand_id"][0]][(sp[0], sp[1])] += 1
+        if (p_.get("x_fabricante") or "").strip():
+            por_fab[clean(p_["x_fabricante"]).upper()][(sp[0], sp[1])] += 1
     filas, VTF = [], []
     for pid in pids:
         p = P.get(pid)
@@ -325,12 +337,16 @@ def main():
         if p.get("type") == "service" or re.search(r"INTERNO", as_text(p.get("categ_id")) or "", re.I):
             continue
         sup = prov_t.get((p.get("product_tmpl_id") or [0])[0])
-        # Proveedores con los que ya no hay relación (proveedor cerrado): solo se quedan los productos exclusivos de ellos (nunca comprados
-        # ni dados de alta con otro proveedor); los demás se muestran bajo su editorial de origen (campo Fabricante).
-        tmpl = (p.get("product_tmpl_id") or [0])[0]
-        otros = (PROVS_T.get(tmpl, set()) | COMPRADO_A.get(pid, set())) - {sup[0]} if sup else set()
-        if sup and re.search(r"proveedor cerrado", sup[1] or "", re.I) and otros and (p.get("x_fabricante") or "").strip():
-            pv = prov_idx(0, clean(p["x_fabricante"]).upper())
+        # proveedor cerrado (ya no hay relación): sus productos pasan al proveedor al que normalmente le compramos ese sello
+        # (o ese Fabricante). Solo se quedan en proveedor cerrado los sellos que únicamente conseguimos por ellos (ej. sello ejemplo).
+        alt = None
+        if sup and es_cerrado(sup[1]):
+            if p.get("brand_id") and por_sello.get(p["brand_id"][0]):
+                alt = por_sello[p["brand_id"][0]].most_common(1)[0][0]
+            elif (p.get("x_fabricante") or "").strip() and por_fab.get(clean(p["x_fabricante"]).upper()):
+                alt = por_fab[clean(p["x_fabricante"]).upper()].most_common(1)[0][0]
+        if alt:
+            pv = prov_idx(alt[0], alt[1])
             MOVIDOS[0] += 1
         else:
             pv = prov_idx(sup[0], sup[1]) if sup else prov_idx(0, "SIN PROVEEDOR")
@@ -366,7 +382,7 @@ def main():
             prev = cm.get(str(mo), [0.0] * MESES)
             cm[str(mo)] = [round(a + x, 2) for a, x in zip(prev, serie)]
 
-    print(f"proveedor cerrado: {MOVIDOS[0]:,} productos pasan a su editorial de origen (no son exclusivos de proveedor cerrado)")
+    print(f"proveedor cerrado: {MOVIDOS[0]:,} productos pasan al proveedor habitual de su sello; los demás son exclusivos de proveedor cerrado")
     oc = [[prov_idx(pp, pais.get(pp, ("", ""))[1]), f, round(m)] for pp, f, m in OC if m > 0]
     cxp = [[prov_idx(pp, pais.get(pp, ("", ""))[1]), f, round(m)] for pp, f, m in CXP if m > 0]
     datos = {
