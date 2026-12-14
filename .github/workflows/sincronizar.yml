@@ -1,12 +1,15 @@
 name: Actualizar datos
 
+# Qué hace, según lo que lo lanzó:
+#  - Botón "Run workflow", escritura desde la app, o si cambió algo en sync/: lee Odoo completo, en 4 trabajos a la vez (~6 min), y publica.
+#  - Solo cambiaron apps (carpeta site/): NO lee Odoo; reusa los datos ya publicados y publica las apps nuevas (~1 min).
+#  - Horario de la noche: dos disparos de respaldo (1:47 y 3:47 a. m. de Guatemala). Si ya hubo una actualización completa
+#    en las últimas 4 horas, el segundo no repite nada. Se evita la hora en punto porque GitHub la atrasa muchas horas.
 on:
-  # Todos los días a las 2:00 a. m. de Guatemala (8:00 UTC)
   schedule:
-    - cron: "0 8 * * *"
-  # Botón "Run workflow" para actualizar en cualquier momento
+    - cron: "47 7 * * *"
+    - cron: "47 9 * * *"
   workflow_dispatch:
-  # También al subir cambios a las apps
   push:
     branches: [main]
     paths: ["site/**", "sync/**", "!sync/cambios/pendiente.json"]
@@ -15,219 +18,278 @@ permissions:
   contents: write
   pages: write
   id-token: write
+  actions: read
 
 concurrency:
   group: sincronizar
   cancel-in-progress: false
 
 jobs:
-  sincronizar:
+
+  modo:
+    name: Decidir qué hace falta
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.publicar1.outputs.page_url || steps.publicar2.outputs.page_url || steps.publicar3.outputs.page_url }}
+    outputs:
+      omitir: ${{ steps.d.outputs.omitir }}
+      completo: ${{ steps.d.outputs.completo }}
+      paquete: ${{ steps.d.outputs.paquete }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      # Si lo único que cambió son archivos de las apps (carpeta site/), no hace falta volver a leer Odoo:
-      # se reusan los datos que ya estaban publicados y solo se publican las apps nuevas (~6 min en vez de ~20).
-      # Con el botón "Run workflow", a las 2:00 a. m. o si cambió algo en sync/, siempre se lee Odoo completo.
-      - name: Decidir si hace falta leer Odoo
-        id: modo
+      - name: Decidir
+        id: d
         env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
           EVENTO: ${{ github.event_name }}
           ANTES: ${{ github.event.before }}
           ACTUAL: ${{ github.sha }}
         run: |
-          completo=true
-          if [ "$EVENTO" = "push" ] && git cat-file -e "$ANTES" 2>/dev/null; then
-            otros=$(git diff --name-only "$ANTES" "$ACTUAL" | grep -v '^site/' || true)
-            if [ -z "$otros" ]; then completo=false; fi
+          omitir=false; completo=true; paquete=""
+          # Corrida programada: si hubo una actualización completa hace menos de 4 horas, no se repite
+          if [ "$EVENTO" = "schedule" ] && [ -f sync/ultima-sincronizacion.json ]; then
+            f=$(python3 -c "import json;print(json.load(open('sync/ultima-sincronizacion.json'))['fecha_utc'])" 2>/dev/null || true)
+            if [ -n "$f" ]; then
+              t=$(date -u -d "$f UTC" +%s 2>/dev/null || echo 0)
+              edad=$(( $(date -u +%s) - t ))
+              echo "Última actualización completa: $f UTC (hace $((edad/60)) min)"
+              [ "$edad" -lt 14400 ] && omitir=true
+            fi
           fi
+          # Solo cambiaron apps (site/): se reusan los datos ya publicados
+          if [ "$omitir" = false ] && [ "$EVENTO" = "push" ] && git cat-file -e "$ANTES" 2>/dev/null; then
+            otros=$(git diff --name-only "$ANTES" "$ACTUAL" | grep -v '^site/' || true)
+            if [ -z "$otros" ]; then
+              paquete=$(gh api "repos/$REPO/actions/artifacts?name=github-pages&per_page=30" --jq '[.artifacts[]|select(.expired==false)]|sort_by(.created_at)|last|.id // empty' || true)
+              [ -n "$paquete" ] && completo=false
+            fi
+          fi
+          echo "omitir=$omitir" >> "$GITHUB_OUTPUT"
           echo "completo=$completo" >> "$GITHUB_OUTPUT"
-          echo "Leer Odoo completo: $completo"
+          echo "paquete=$paquete" >> "$GITHUB_OUTPUT"
+          echo "omitir=$omitir completo=$completo paquete=$paquete"
 
-      - name: Traer los datos ya publicados
-        id: traer
-        if: steps.modo.outputs.completo == 'false'
+  base:
+    name: Base (catálogo, existencias, negativos, cajas)
+    needs: modo
+    if: ${{ needs.modo.outputs.omitir != 'true' && needs.modo.outputs.completo == 'true' }}
+    runs-on: ubuntu-latest
+    env:
+      ODOO_URL: ${{ secrets.ODOO_URL }}
+      ODOO_DB: ${{ secrets.ODOO_DB }}
+      ODOO_USER: ${{ secrets.ODOO_USER }}
+      ODOO_API_KEY: ${{ secrets.ODOO_API_KEY }}
+      CLAVE_EXISTENCIAS: ${{ secrets.CLAVE_EXISTENCIAS }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet cryptography
+      - name: Marca de inicio
+        run: touch /tmp/inicio && sleep 1
+      - name: Descargar datos
+        run: python sync/sync_odoo.py --out site
+      - name: Existencias protegidas
+        continue-on-error: true
+        run: python sync/existencias.py --out site
+      - name: Negativos por tienda
+        continue-on-error: true
+        run: python sync/negativos.py --out site
+      - name: Revisión de cajas
+        continue-on-error: true
+        run: python sync/revisar_cajas.py --out site
+      - name: Guardar lo generado
+        if: always()
+        run: |
+          find site -type f -newer /tmp/inicio > /tmp/lista.txt
+          cat /tmp/lista.txt
+          [ -s /tmp/lista.txt ] && tar -czf /tmp/datos-base.tgz -T /tmp/lista.txt || echo "Sin archivos nuevos"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: datos-base
+          path: /tmp/datos-base.tgz
+          if-no-files-found: warn
+          retention-days: 2
+
+  resurtido:
+    name: Resurtido y Tablero del CEDIS
+    needs: modo
+    if: ${{ needs.modo.outputs.omitir != 'true' && needs.modo.outputs.completo == 'true' }}
+    runs-on: ubuntu-latest
+    env:
+      ODOO_URL: ${{ secrets.ODOO_URL }}
+      ODOO_DB: ${{ secrets.ODOO_DB }}
+      ODOO_USER: ${{ secrets.ODOO_USER }}
+      ODOO_API_KEY: ${{ secrets.ODOO_API_KEY }}
+      CLAVE_EXISTENCIAS: ${{ secrets.CLAVE_EXISTENCIAS }}
+      CLAVE_CEDIS: ${{ secrets.CLAVE_CEDIS }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet cryptography
+      - name: Marca de inicio
+        run: touch /tmp/inicio && sleep 1
+      - name: Resurtido de tiendas
+        continue-on-error: true
+        run: python sync/resurtido.py --out site
+      - name: Tablero del CEDIS
+        continue-on-error: true
+        run: python sync/cedis.py --out site
+      - name: Guardar lo generado
+        if: always()
+        run: |
+          find site -type f -newer /tmp/inicio > /tmp/lista.txt
+          cat /tmp/lista.txt
+          [ -s /tmp/lista.txt ] && tar -czf /tmp/datos-resurtido.tgz -T /tmp/lista.txt || echo "Sin archivos nuevos"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: datos-resurtido
+          path: /tmp/datos-resurtido.tgz
+          if-no-files-found: warn
+          retention-days: 2
+
+  compras:
+    name: Compras y rentabilidad
+    needs: modo
+    if: ${{ needs.modo.outputs.omitir != 'true' && needs.modo.outputs.completo == 'true' }}
+    runs-on: ubuntu-latest
+    env:
+      ODOO_URL: ${{ secrets.ODOO_URL }}
+      ODOO_DB: ${{ secrets.ODOO_DB }}
+      ODOO_USER: ${{ secrets.ODOO_USER }}
+      ODOO_API_KEY: ${{ secrets.ODOO_API_KEY }}
+      CLAVE_EXISTENCIAS: ${{ secrets.CLAVE_EXISTENCIAS }}
+      CLAVE_COMPRAS_FINANZAS: ${{ secrets.CLAVE_COMPRAS_FINANZAS }}
+      CLAVE_COMPRAS: ${{ secrets.CLAVE_COMPRAS }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet cryptography
+      - name: Marca de inicio
+        run: touch /tmp/inicio && sleep 1
+      - name: Compras y rentabilidad
+        continue-on-error: true
+        run: python sync/compras.py --out site
+      - name: Guardar lo generado
+        if: always()
+        run: |
+          find site -type f -newer /tmp/inicio > /tmp/lista.txt
+          cat /tmp/lista.txt
+          [ -s /tmp/lista.txt ] && tar -czf /tmp/datos-compras.tgz -T /tmp/lista.txt || echo "Sin archivos nuevos"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: datos-compras
+          path: /tmp/datos-compras.tgz
+          if-no-files-found: warn
+          retention-days: 2
+
+  fitness:
+    name: Gimnasios, clasificación, descuentos y preventas
+    needs: modo
+    if: ${{ needs.modo.outputs.omitir != 'true' && needs.modo.outputs.completo == 'true' }}
+    runs-on: ubuntu-latest
+    env:
+      ODOO_URL: ${{ secrets.ODOO_URL }}
+      ODOO_DB: ${{ secrets.ODOO_DB }}
+      ODOO_USER: ${{ secrets.ODOO_USER }}
+      ODOO_API_KEY: ${{ secrets.ODOO_API_KEY }}
+      CLAVE_EXISTENCIAS: ${{ secrets.CLAVE_EXISTENCIAS }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet cryptography
+      - name: Marca de inicio
+        run: touch /tmp/inicio && sleep 1
+      - name: Mayoreo Gimnasios y clasificación
+        continue-on-error: true
+        run: python sync/gimnasios.py --out site
+      - name: Descuentos
+        continue-on-error: true
+        run: python sync/descuentos.py --out site
+      - name: Preventas
+        continue-on-error: true
+        run: python sync/preventa.py --out site
+      - name: Guardar lo generado
+        if: always()
+        run: |
+          find site -type f -newer /tmp/inicio > /tmp/lista.txt
+          cat /tmp/lista.txt
+          [ -s /tmp/lista.txt ] && tar -czf /tmp/datos-fitness.tgz -T /tmp/lista.txt || echo "Sin archivos nuevos"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: datos-fitness
+          path: /tmp/datos-fitness.tgz
+          if-no-files-found: warn
+          retention-days: 2
+
+  juntar:
+    name: Juntar y preparar el sitio
+    needs: [modo, base, resurtido, compras, fitness]
+    # Si falla la descarga base no se publica nada; los demás pueden fallar sin frenar (como siempre)
+    if: ${{ !cancelled() && needs.modo.outputs.omitir != 'true' && (needs.modo.outputs.completo == 'false' || needs.base.result == 'success') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Traer los datos ya publicados (solo cambiaron apps)
+        if: needs.modo.outputs.completo == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          PAQUETE: ${{ needs.modo.outputs.paquete }}
         run: |
-          ok=false
-          id=$(gh api "repos/$REPO/actions/artifacts?name=github-pages&per_page=30" --jq '[.artifacts[]|select(.expired==false)]|sort_by(.created_at)|last|.id // empty' || true)
-          if [ -n "$id" ] && gh api "repos/$REPO/actions/artifacts/$id/zip" > /tmp/a.zip && mkdir -p /tmp/prev && unzip -q -o /tmp/a.zip -d /tmp/prev && [ -f /tmp/prev/artifact.tar ]; then
-            mkdir -p /tmp/prev/sitio && tar -xf /tmp/prev/artifact.tar -C /tmp/prev/sitio
-            # Las apps del repositorio mandan; solo se completan los archivos de datos que no están en el repositorio
-            if [ -f /tmp/prev/sitio/ultima-sincronizacion.json ]; then
-              cp -rn /tmp/prev/sitio/. site/ && ok=true
-            fi
-          fi
-          if [ "$ok" = true ]; then echo "completo=false" >> "$GITHUB_OUTPUT"; else echo "No se pudo traer lo publicado: se lee Odoo completo"; echo "completo=true" >> "$GITHUB_OUTPUT"; fi
+          gh api "repos/$REPO/actions/artifacts/$PAQUETE/zip" > /tmp/a.zip
+          mkdir -p /tmp/prev/sitio && unzip -q -o /tmp/a.zip -d /tmp/prev
+          tar -xf /tmp/prev/artifact.tar -C /tmp/prev/sitio
+          [ -f /tmp/prev/sitio/ultima-sincronizacion.json ] || { echo "El paquete publicado no trae datos"; exit 1; }
+          # Las apps del repositorio mandan; solo se completan los archivos de datos que no están en el repositorio
+          cp -rn /tmp/prev/sitio/. site/
 
-      - name: Descargar datos
-        if: steps.traer.outputs.completo != 'false'
-        env:
-          ODOO_URL: ${{ secrets.ODOO_URL }}
-          ODOO_DB: ${{ secrets.ODOO_DB }}
-          ODOO_USER: ${{ secrets.ODOO_USER }}
-          ODOO_API_KEY: ${{ secrets.ODOO_API_KEY }}
-        run: python sync/sync_odoo.py --out site
-
-      # Existencias por bodega para la app de surtido, cifradas con la clave CLAVE_EXISTENCIAS.
-      # Si falla o no está la clave, lo demás se publica igual.
-      - name: Existencias protegidas
-        if: steps.traer.outputs.completo != 'false'
-        continue-on-error: true
-        env:
-          ODOO_URL: ${{ secrets.ODOO_URL }}
-          ODOO_DB: ${{ secrets.ODOO_DB }}
-          ODOO_USER: ${{ secrets.ODOO_USER }}
-          ODOO_API_KEY: ${{ secrets.ODOO_API_KEY }}
-          CLAVE_EXISTENCIAS: ${{ secrets.CLAVE_EXISTENCIAS }}
+      - uses: actions/download-artifact@v4
+        if: needs.modo.outputs.completo == 'true'
+        with:
+          pattern: datos-*
+          path: /tmp/trozos
+          merge-multiple: true
+      - name: Juntar los archivos generados
+        if: needs.modo.outputs.completo == 'true'
         run: |
-          pip install --quiet cryptography
-          python sync/existencias.py --out site
-
-      # Negativos por tienda y traslados que llegan a cubrirlos (dashboard de Diferencias). Solo lee Odoo.
-      - name: Negativos por tienda
-        if: steps.traer.outputs.completo != 'false'
-        continue-on-error: true
-        env:
-          ODOO_URL: ${{ secrets.ODOO_URL }}
-          ODOO_DB: ${{ secrets.ODOO_DB }}
-          ODOO_USER: ${{ secrets.ODOO_USER }}
-          ODOO_API_KEY: ${{ secrets.ODOO_API_KEY }}
-          CLAVE_EXISTENCIAS: ${{ secrets.CLAVE_EXISTENCIAS }}
+          for f in /tmp/trozos/*.tgz; do [ -f "$f" ] && tar -xzf "$f"; done
+          {
+            echo "## Archivos generados"
+            echo '```'
+            find site -type f \( -name '*.enc' -o -name 'ultima-sincronizacion.json' -o -path 'site/checador/c/*' -o -path 'site/checador/r/*' -o -name 'catalogo.json' \) -printf '%s\t%p\n' | sort -k2 | head -80
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Comprobar que no falte nada importante
         run: |
-          pip install --quiet cryptography
-          python sync/negativos.py --out site
-
-      # Resurtido automático BOD → tiendas (cifrado). Si falla, lo demás se publica igual.
-      - name: Resurtido de tiendas
-        if: steps.traer.outputs.completo != 'false'
-        continue-on-error: true
-        env:
-          ODOO_URL: ${{ secrets.ODOO_URL }}
-          ODOO_DB: ${{ secrets.ODOO_DB }}
-          ODOO_USER: ${{ secrets.ODOO_USER }}
-          ODOO_API_KEY: ${{ secrets.ODOO_API_KEY }}
-          CLAVE_EXISTENCIAS: ${{ secrets.CLAVE_EXISTENCIAS }}
-        run: python sync/resurtido.py --out site
-
-      # Tablero del CEDIS (privado): prioridades del resurtido, cifradas con su propia clave (secreto CLAVE_CEDIS)
-      - name: Tablero del CEDIS
-        if: steps.traer.outputs.completo != 'false'
-        continue-on-error: true
-        env:
-          CLAVE_EXISTENCIAS: ${{ secrets.CLAVE_EXISTENCIAS }}
-          CLAVE_CEDIS: ${{ secrets.CLAVE_CEDIS }}
-        run: python sync/cedis.py --out site
-
-      # Candidatos para el surtido de Gimnasios (cifrado). Si falla, lo demás se publica igual.
-      - name: Mayoreo Gimnasios
-        if: steps.traer.outputs.completo != 'false'
-        continue-on-error: true
-        env:
-          ODOO_URL: ${{ secrets.ODOO_URL }}
-          ODOO_DB: ${{ secrets.ODOO_DB }}
-          ODOO_USER: ${{ secrets.ODOO_USER }}
-          ODOO_API_KEY: ${{ secrets.ODOO_API_KEY }}
-          CLAVE_EXISTENCIAS: ${{ secrets.CLAVE_EXISTENCIAS }}
-        run: python sync/gimnasios.py --out site
-
-      # Revisión de cajas: usuarios, empleados y descuentos por tienda (cifrado, solo lectura)
-      - name: Revisión de cajas
-        if: steps.traer.outputs.completo != 'false'
-        continue-on-error: true
-        env:
-          ODOO_URL: ${{ secrets.ODOO_URL }}
-          ODOO_DB: ${{ secrets.ODOO_DB }}
-          ODOO_USER: ${{ secrets.ODOO_USER }}
-          ODOO_API_KEY: ${{ secrets.ODOO_API_KEY }}
-          CLAVE_EXISTENCIAS: ${{ secrets.CLAVE_EXISTENCIAS }}
-        run: python sync/revisar_cajas.py --out site
-
-      # Descuentos en caja por tienda, cajero y motivo, a PVP (cifrado, solo lectura)
-      - name: Descuentos
-        if: steps.traer.outputs.completo != 'false'
-        continue-on-error: true
-        env:
-          ODOO_URL: ${{ secrets.ODOO_URL }}
-          ODOO_DB: ${{ secrets.ODOO_DB }}
-          ODOO_USER: ${{ secrets.ODOO_USER }}
-          ODOO_API_KEY: ${{ secrets.ODOO_API_KEY }}
-          CLAVE_EXISTENCIAS: ${{ secrets.CLAVE_EXISTENCIAS }}
-        run: python sync/descuentos.py --out site
-
-      # Preventas: historial de ventas de libros por autor, serie e ISBN (cifrado, solo lectura)
-      - name: Preventas
-        if: steps.traer.outputs.completo != 'false'
-        continue-on-error: true
-        env:
-          ODOO_URL: ${{ secrets.ODOO_URL }}
-          ODOO_DB: ${{ secrets.ODOO_DB }}
-          ODOO_USER: ${{ secrets.ODOO_USER }}
-          ODOO_API_KEY: ${{ secrets.ODOO_API_KEY }}
-          CLAVE_EXISTENCIAS: ${{ secrets.CLAVE_EXISTENCIAS }}
-        run: python sync/preventa.py --out site
-
-      # Compras y rentabilidad (app privada de finanzas, sin enlace en índices). Dos claves propias.
-      - name: Compras y rentabilidad
-        if: steps.traer.outputs.completo != 'false'
-        continue-on-error: true
-        env:
-          ODOO_URL: ${{ secrets.ODOO_URL }}
-          ODOO_DB: ${{ secrets.ODOO_DB }}
-          ODOO_USER: ${{ secrets.ODOO_USER }}
-          ODOO_API_KEY: ${{ secrets.ODOO_API_KEY }}
-          CLAVE_COMPRAS_FINANZAS: ${{ secrets.CLAVE_COMPRAS_FINANZAS }}
-          CLAVE_COMPRAS: ${{ secrets.CLAVE_COMPRAS }}
-        run: python sync/compras.py --out site
-
+          faltan=0
+          for f in site/ultima-sincronizacion.json site/datos/existencias.enc site/resurtido/resurtido.enc site/clasificacion/datos.enc site/preventa/ventas.enc site/descuentos/datos.enc site/cajas/datos.enc site/diferencias/negativos.enc site/finanzas-d33eda5e/fin.enc site/cedis-576d9d95/datos.enc site/fitness/datos.enc; do
+            [ -s "$f" ] || { echo "::warning::Falta $f"; faltan=$((faltan+1)); }
+          done
+          echo "Archivos que faltan: $faltan"
       - uses: actions/configure-pages@v5
-
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site
           retention-days: 7
 
-      # A veces GitHub tarda unos segundos en registrar el paquete recién subido ("Found 0 artifacts").
-      # Se intenta publicar hasta 3 veces, esperando entre intentos.
-      - name: Publicar en GitHub Pages
-        id: publicar1
-        continue-on-error: true
-        uses: actions/deploy-pages@v4
-
-      - name: Esperar y reintentar (2.º intento)
-        if: steps.publicar1.outcome == 'failure'
-        run: sleep 45
-
-      - name: Publicar en GitHub Pages (2.º intento)
-        id: publicar2
-        if: steps.publicar1.outcome == 'failure'
-        continue-on-error: true
-        uses: actions/deploy-pages@v4
-
-      - name: Esperar y reintentar (3.er intento)
-        if: steps.publicar1.outcome == 'failure' && steps.publicar2.outcome == 'failure'
-        run: sleep 90
-
-      - name: Publicar en GitHub Pages (3.er intento)
-        id: publicar3
-        if: steps.publicar1.outcome == 'failure' && steps.publicar2.outcome == 'failure'
-        uses: actions/deploy-pages@v4
-
       # GitHub apaga las tareas programadas si el repositorio pasa 60 días sin cambios.
-      # Este paso guarda la fecha de la última sincronización para mantenerlo activo.
+      # Este paso guarda la fecha de la última sincronización completa (y la usa el control de las corridas programadas).
       - name: Registrar sincronización
-        if: steps.traer.outputs.completo != 'false'
+        if: needs.modo.outputs.completo == 'true'
         run: |
           cp site/ultima-sincronizacion.json sync/ultima-sincronizacion.json
           git config user.name "Actualizador"
@@ -235,3 +297,33 @@ jobs:
           git add sync/ultima-sincronizacion.json
           git commit -m "Actualización de datos" || echo "Sin cambios"
           git push || echo "No se pudo registrar (no afecta la publicación)"
+
+  publicar:
+    name: Publicar en GitHub Pages
+    needs: juntar
+    if: ${{ needs.juntar.result == 'success' }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publicar1.outputs.page_url || steps.publicar2.outputs.page_url || steps.publicar3.outputs.page_url }}
+    steps:
+      # A veces GitHub tarda unos segundos en registrar el paquete recién subido ("Found 0 artifacts"): se reintenta.
+      - name: Publicar en GitHub Pages
+        id: publicar1
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Esperar y reintentar (2.º intento)
+        if: steps.publicar1.outcome == 'failure'
+        run: sleep 15
+      - name: Publicar en GitHub Pages (2.º intento)
+        id: publicar2
+        if: steps.publicar1.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Esperar y reintentar (3.er intento)
+        if: steps.publicar1.outcome == 'failure' && steps.publicar2.outcome == 'failure'
+        run: sleep 60
+      - name: Publicar en GitHub Pages (3.er intento)
+        id: publicar3
+        if: steps.publicar1.outcome == 'failure' && steps.publicar2.outcome == 'failure'
+        uses: actions/deploy-pages@v4
