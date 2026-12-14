@@ -61,6 +61,10 @@ input[type=number] { width: 90px; }
 .notice.bad { background: var(--red-bg); }
 .notice.ok { background: var(--green-bg); }
 .stores { display: flex; flex-wrap: wrap; gap: 6px; }
+.stores label { font-size: 13px; background: var(--soft); border-radius: 6px; padding: 6px 10px; display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.stores label.on { background: var(--navy, #112369); color: #fff; }
+.stores input { width: 18px; height: 18px; }
+.stores label.on .small-t { color: #dfe4f5; }
 .stores span { font-size: 13px; background: var(--soft); border-radius: 6px; padding: 4px 8px; }
 .sets { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 .sets label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; color: var(--muted); }
@@ -174,7 +178,7 @@ body .mast :is(a, button, input, select, textarea, summary, [tabindex]):focus-vi
       <p class="status" id="wmStatus">Aún no hay reportes de tiendas.</p>
       <div class="stores" id="wmStores"></div>
       <label class="drop" id="wmDrop"><b>Sube uno o varios reportes de tiendas</b><span class="muted">CSV o Excel con Tienda, Item Nbr, Descripción, On hand, En camino y Días sin venta. Puede venir una tienda por archivo o todas juntas.</span><input type="file" id="wmFile" accept=".xlsx,.xls,.csv,.txt" multiple hidden></label>
-      <div class="row" id="wmTools" hidden><button type="button" class="ghost small" id="wmClear">Quitar todos los reportes</button></div>
+      <div class="row" id="wmTools" hidden><button type="button" class="ghost small" id="wmTodas">Elegir todas</button><button type="button" class="ghost small" id="wmNinguna">Ninguna</button><button type="button" class="ghost small" id="wmClear">Quitar todos los reportes</button></div>
     </div>
   </section>
 
@@ -260,7 +264,8 @@ const hoy = () => new Date().toLocaleDateString("es-GT", { day: "numeric", month
 let STOCK = null;              // { v, L:[bodegas], p:{barra:[ref,[i,n,...]]}, r:{ref:barra} }
 let APR = lsGet("surtido-aprobados", null);   // { fecha, nombre, items:[[barra, plu, titulo, precio, autor, tema, editorial]] }
 let EQ = lsGet("surtido-equiv", {});          // { itemNbr: barra | "NO" }
-let WM = [];                   // filas de tiendas
+let WM = [];
+let ELT = new Set();           // tiendas elegidas para surtir hoy (se eligen después de subir el archivo)                   // filas de tiendas
 let CF = Object.assign({ min: 2, dias: 90, nuevos: 25, un: 2, sinLocs: [] }, lsGet("surtido-ajustes", {}));
 let RES = null, SEL = null, TAB = "sug";
 let ELEG = lsGet("surtido-elegidos", {});   // { tienda: { barra: unidades } } nuevos elegidos a mano
@@ -442,11 +447,15 @@ function pintarTiendas() {
   const ts = tiendas();
   $("wmTools").hidden = !ts.length;
   if (!ts.length) { $("wmStatus").textContent = "Aún no hay reportes de tiendas."; $("wmStatus").className = "status"; $("wmStores").innerHTML = ""; $("s3").classList.remove("done"); return; }
-  $("wmStatus").textContent = `${ts.length} ${ts.length === 1 ? "tienda cargada" : "tiendas cargadas"}. Puedes subir más.`;
+  for (const x of [...ELT]) if (!ts.find(t => t.tienda === x)) ELT.delete(x);
+  $("wmStatus").textContent = `${ts.length} ${ts.length === 1 ? "tienda cargada" : "tiendas cargadas"}. Marca las que vas a surtir hoy: ${ELT.size ? ELT.size + (ELT.size === 1 ? " elegida." : " elegidas.") : "ninguna elegida todavía."}`;
   $("wmStatus").className = "status ok"; $("s3").classList.add("done");
-  $("wmStores").innerHTML = ts.map(t => `<span>${esc(t.tienda)} ${esc(t.nombre)} · ${t.n} artículos · ${t.u} uds.</span>`).join("");
+  $("wmStores").innerHTML = ts.map(t => `<label class="${ELT.has(t.tienda) ? "on" : ""}"><input type="checkbox" data-tienda="${esc(t.tienda)}" ${ELT.has(t.tienda) ? "checked" : ""}>${esc(t.nombre || "Tienda " + t.tienda)} <span class="small-t">${t.n} art. · ${t.u} uds.</span></label>`).join("");
 }
-$("wmClear").addEventListener("click", () => { WM = []; pintarTiendas(); recalcular(); });
+$("wmClear").addEventListener("click", () => { WM = []; ELT.clear(); pintarTiendas(); recalcular(); });
+$("wmStores").addEventListener("change", e => { const c = e.target.closest("input[data-tienda]"); if (!c) return; c.checked ? ELT.add(c.dataset.tienda) : ELT.delete(c.dataset.tienda); pintarTiendas(); recalcular(); });
+$("wmTodas").addEventListener("click", () => { tiendas().forEach(t => ELT.add(t.tienda)); pintarTiendas(); recalcular(); });
+$("wmNinguna").addEventListener("click", () => { ELT.clear(); pintarTiendas(); recalcular(); });
 
 // ---------------------------------------------------------------- identificación por nombre
 function puntaje(t, a) {
@@ -521,7 +530,7 @@ const txtBodegas = m => m && m.size ? [...m].sort((a, b) => b[1] - a[1]).map(([l
 // ---------------------------------------------------------------- cálculo
 function recalcular() {
   CACHE_ID.clear();
-  const ok = APX.length && WM.length;
+  const ok = APX.length && WM.length && ELT.size;
   $("s5").hidden = !ok; $("s4").hidden = true;
   if (!ok) return;
   // Identificación de cada artículo (una vez por Item Nbr)
@@ -530,7 +539,7 @@ function recalcular() {
   const pend = [...porItem.values()].filter(x => x.id.pendiente);
   pintarPendientes(pend);
 
-  const ts = tiendas();
+  const ts = tiendas().filter(t => ELT.has(t.tienda));   // solo las tiendas elegidas; las demás sí cuentan para saber qué se vende
   const pool = new Map();           // existencia disponible por barra (se va descontando)
   const poolDe = a => { if (!STOCK) return null; if (!pool.has(a.barra)) pool.set(a.barra, stockDe(a)); return pool.get(a.barra); };
   // Popularidad en la cadena: tiendas donde vendió en los últimos 30 días
