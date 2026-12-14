@@ -257,6 +257,28 @@ def reglas_fabricante(o, w, reglas):
         RESUMEN.append(f"Fabricante relleno: {total:,}; sin proveedor {sin:,}")
 
 
+def fabricante_por_proveedor(o, w, reglas):
+    """reglas: [{"fabricante": "...", "proveedor": "...", "despues": "..."}]. Cambia Fabricante solo en los productos
+    que hoy tienen ese Fabricante y cuyo proveedor principal (primero de la ficha) es ese proveedor."""
+    f = "x_fabricante"
+    total = 0
+    for r in reglas:
+        prods = o.search_read_all("product.template", [[f, "=", r["fabricante"]]], [f])
+        ids = [p["id"] for p in prods]
+        prim = {}
+        for i in range(0, len(ids), 5000):
+            for s_ in o.search_read_all("product.supplierinfo", [["product_tmpl_id", "in", ids[i:i + 5000]]], ["product_tmpl_id", "partner_id"], order="sequence, id"):
+                t = s_["product_tmpl_id"][0]
+                if t not in prim and s_.get("partner_id"):
+                    prim[t] = s_["partner_id"][1]
+        sel = [p for p in prods if prim.get(p["id"]) == r["proveedor"]]
+        w.write("product.template", [p["id"] for p in sel], {f: r["despues"]}, {p["id"]: {f: p[f]} for p in sel})
+        total += len(sel)
+        print(f"  '{r['fabricante']}' comprado a '{r['proveedor']}' → '{r['despues']}': {len(sel):,} productos")
+    print(f"Fabricante por proveedor: {total:,} productos {'cambiados' if w.aplicar else 'por cambiar'}")
+    RESUMEN.append(f"Fabricante por proveedor: {total:,}")
+
+
 def aplicar_editoriales(o, w, cambios, cfg):
     if not cambios:
         return
@@ -353,6 +375,8 @@ def main():
     aplicar_autores(o, w, autores, cfg)
     aplicar_editoriales(o, w, c.get("editoriales") or [], cfg)
     # Fabricante (campo interno x_fabricante): unir formas distintas de la misma empresa
+    if c.get("fabricante_por_proveedor"):
+        fabricante_por_proveedor(o, w, c["fabricante_por_proveedor"])
     if c.get("reglas_fabricante"):
         reglas_fabricante(o, w, set(c["reglas_fabricante"]))
     if c.get("fabricantes"):
