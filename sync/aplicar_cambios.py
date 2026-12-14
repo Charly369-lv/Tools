@@ -195,7 +195,7 @@ def reglas_autor(o, cfg, reglas):
 
 # ---------------------------------------------------------------- Fabricante (campo interno): formato y valores de relleno
 def _sin_tildes_con_enie(s):
-    s = str(s or "").replace("\u00a0", " ").replace("¥", "Ñ").replace("ñ", "\x00").replace("Ñ", "\x00")
+    s = str(s or "").replace("´", "'").replace("`", "'").replace("\u00a0", " ").replace("¥", "Ñ").replace("ñ", "\x00").replace("Ñ", "\x00")
     s = unicodedata.normalize("NFD", s).encode("ascii", "ignore").decode().replace("\x00", "Ñ")
     return re.sub(r"\s+", " ", s.replace("\u200e", "")).strip().upper()
 
