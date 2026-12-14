@@ -177,7 +177,11 @@ def reglas_autor(o, cfg, reglas):
             nuevo = "VARIOS AUTORES"
         elif v != v.upper() and "minusculas" in reglas:
             if "," in v:
-                nuevo = re.sub(r"\s*,\s*", ", ", limpio(v)).upper()
+                partes = [x.strip() for x in v.split(",")]
+                # Dos o más autores "Nombre Apellido, Nombre Apellido": no se decide aquí (se revisa en la app)
+                dos = len(partes) > 2 or (len(partes) == 2 and all(len(x.split()) >= 2 for x in partes)
+                                          and _base(partes[0]).split()[0] not in ("DE", "DEL", "LA", "LAS", "LOS", "VAN", "VON", "DI", "DA", "LE"))
+                nuevo = None if dos else re.sub(r"\s*,\s*", ", ", limpio(v)).upper()
             else:
                 nuevo = buenas.get(" ".join(sorted(_base(v).split())))
         elif "comas" in reglas and (re.search(r"\s,|,\S", v) or re.search(r"\s{2,}", v) or v != v.strip()):
