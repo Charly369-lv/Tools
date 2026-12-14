@@ -168,7 +168,7 @@ def main():
     print(f"Datos de {len(pids):,} productos…")
     P = {}
     for i in range(0, len(pids), 5000):
-        for p in o.call("product.product", "read", [pids[i:i + 5000]], {"fields": ["barcode", "default_code", "name", "list_price", "standard_price", "categ_id", "product_tmpl_id", "create_date", "type"], "context": {"active_test": False}}):
+        for p in o.call("product.product", "read", [pids[i:i + 5000]], {"fields": ["barcode", "default_code", "name", "list_price", "standard_price", "categ_id", "product_tmpl_id", "create_date", "type", "x_fabricante"], "context": {"active_test": False}}):
             P[p["id"]] = p
 
     print("Proveedores de cada producto…")
@@ -183,12 +183,16 @@ def main():
     # compras por proveedor: solo líneas de mercadería (sin servicios como flete), sin IVA, en la moneda de la factura.
     # Los gastos se agregan después con el % de cada proveedor, porque no todos se registran en Odoo.
     CM = collections.defaultdict(lambda: collections.defaultdict(lambda: [0.0] * MESES))
+    COMPRADO2 = set()   # (producto, proveedor) con factura de compra en los últimos 2 años
     try:
         hace = (dt.date.today() - dt.timedelta(days=365 * 6)).isoformat()
+        hace2 = (dt.date.today() - dt.timedelta(days=365 * 2)).isoformat()
         for l in o.search_read_all("account.move.line", [["move_id.move_type", "in", ["in_invoice", "in_refund"]], ["parent_state", "=", "posted"], ["product_id", "!=", False],
                                                          ["product_id.type", "!=", "service"], ["display_type", "=", "product"], ["date", ">=", hace]],
                                    ["product_id", "partner_id", "price_unit", "price_subtotal", "discount", "currency_id", "date", "move_type", "quantity"], order="date desc, id desc"):
             pid, mo = l["product_id"][0], mon_idx((l.get("currency_id") or [0])[0])
+            if l.get("move_type") == "in_invoice" and l.get("partner_id") and (l.get("date") or "") >= hace2:
+                COMPRADO2.add((pid, l["partner_id"][0]))
             m = mi.get((l.get("date") or "")[:7])
             if m is not None and l.get("partner_id"):
                 CM[l["partner_id"][0]][mo][m] += (-1 if l.get("move_type") == "in_refund" else 1) * float(l.get("price_subtotal") or 0)
@@ -274,7 +278,7 @@ def main():
     pids = sorted(set(pids) | {p for p, q in CAMINO.items() if q > 0})
     faltan = [x for x in pids if x not in P]
     for i in range(0, len(faltan), 5000):
-        for p in o.call("product.product", "read", [faltan[i:i + 5000]], {"fields": ["barcode", "default_code", "name", "list_price", "standard_price", "categ_id", "product_tmpl_id", "create_date", "type"], "context": {"active_test": False}}):
+        for p in o.call("product.product", "read", [faltan[i:i + 5000]], {"fields": ["barcode", "default_code", "name", "list_price", "standard_price", "categ_id", "product_tmpl_id", "create_date", "type", "x_fabricante"], "context": {"active_test": False}}):
             P[p["id"]] = p
 
     partner_ids = sorted({v[0] for v in prov_t.values()} | set(CO) | {x[0] for x in OC} | {x[0] for x in CXP})
@@ -318,7 +322,12 @@ def main():
         if p.get("type") == "service" or re.search(r"INTERNO", as_text(p.get("categ_id")) or "", re.I):
             continue
         sup = prov_t.get((p.get("product_tmpl_id") or [0])[0])
-        pv = prov_idx(sup[0], sup[1]) if sup else prov_idx(0, "SIN PROVEEDOR")
+        # Proveedores con los que ya no hay relación (proveedor cerrado): solo cuentan los productos que se les compraron en los últimos
+        # 2 años; los demás se muestran bajo su editorial de origen (campo Fabricante).
+        if sup and re.search(r"proveedor cerrado", sup[1] or "", re.I) and (pid, sup[0]) not in COMPRADO2 and (p.get("x_fabricante") or "").strip():
+            pv = prov_idx(0, clean(p["x_fabricante"]).upper())
+        else:
+            pv = prov_idx(sup[0], sup[1]) if sup else prov_idx(0, "SIN PROVEEDOR")
         vu, vq = VU.get(pid, [0.0] * MESES), VQ.get(pid, [0.0] * MESES)
         ultimo = max((i for i in range(MESES) if vu[i] > 0), default=-1)
         filas.append([
