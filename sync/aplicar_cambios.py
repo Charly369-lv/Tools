@@ -33,6 +33,7 @@ import datetime as dt
 import json
 import os
 import re
+import unicodedata
 import shutil
 import sys
 
@@ -146,6 +147,47 @@ def aplicar_autores(o, w, cambios, cfg):
     RESUMEN.append(f"Autores: {total:,} productos {'cambiados' if w.aplicar else 'por cambiar'}")
 
 
+# ---------------------------------------------------------------- reglas automáticas de formato de autor
+_PUNT = re.compile(r"[.,;:'\"´`()\[\]\-_/&]+")
+
+
+def _base(s):
+    s = unicodedata.normalize("NFD", str(s or "")).encode("ascii", "ignore").decode().upper()
+    return re.sub(r"\s+", " ", _PUNT.sub(" ", s)).strip()
+
+
+def reglas_autor(o, cfg, reglas):
+    """Arma cambios de autor seguros (sin decidir orden de nombres a ciegas):
+    - varios: V.V.A.A → VARIOS AUTORES
+    - comas: "BRADY,J" / "SMITH , L.J" → "BRADY, J" / "SMITH, L.J"; espacios dobles
+    - minusculas: con coma → solo mayúsculas; sin coma → solo si ya existe en Odoo la misma persona como "APELLIDO, NOMBRE"."""
+    f = cfg.get("campo_autor") or "x_studio_char_field_6jq_1jakal40e"
+    grupos = o.call("product.template", "read_group", [[[f, "!=", False]], [f], [f]], {"lazy": False})
+    V = {g[f]: g["__count"] for g in grupos if g.get(f)}
+    buenas = {}
+    for v, n in V.items():
+        if v == v.upper() and "," in v and not re.search(r"\s,|,\S|\s{2,}", v):
+            k = " ".join(sorted(_base(v).split()))
+            if k not in buenas or n > V[buenas[k]]:
+                buenas[k] = v
+    out = []
+    for v, n in V.items():
+        nuevo = None
+        if "varios" in reglas and v.strip() == "V.V.A.A":
+            nuevo = "VARIOS AUTORES"
+        elif v != v.upper() and "minusculas" in reglas:
+            if "," in v:
+                nuevo = re.sub(r"\s*,\s*", ", ", limpio(v)).upper()
+            else:
+                nuevo = buenas.get(" ".join(sorted(_base(v).split())))
+        elif "comas" in reglas and (re.search(r"\s,|,\S", v) or re.search(r"\s{2,}", v) or v != v.strip()):
+            nuevo = re.sub(r"\s*,\s*", ", ", limpio(v))
+        if nuevo and nuevo != v:
+            out.append({"antes": v, "despues": nuevo})
+    print(f"Reglas de autor {sorted(reglas)}: {len(out):,} formas por corregir")
+    return out
+
+
 def aplicar_editoriales(o, w, cambios, cfg):
     if not cambios:
         return
@@ -236,7 +278,10 @@ def main():
             aplicar_categorias(o, w, c["bazar"], "Recuperar bazar")
         else:
             print(f"Recuperar bazar: {len(c['bazar']):,} libros en espera. Se aplican con 'incluir bazar' cuando la nueva marca de bazar esté lista.")
-    aplicar_autores(o, w, c.get("autores") or [], cfg)
+    autores = list(c.get("autores") or [])
+    if c.get("reglas_autor"):
+        autores += reglas_autor(o, cfg, set(c["reglas_autor"]))
+    aplicar_autores(o, w, autores, cfg)
     aplicar_editoriales(o, w, c.get("editoriales") or [], cfg)
 
     if a.aplicar and w.registro:
