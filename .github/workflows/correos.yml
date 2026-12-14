@@ -2,8 +2,8 @@ name: Correos automáticos
 
 on:
   schedule:
-    - cron: "0 13 * * 1"   # lunes 7:00 a. m. de Guatemala: Top 25 y remarcaje
-    - cron: "0 13 1 * *"   # día 1 de cada mes, 7:00 a. m.: ranking del bazar
+    - cron: "37 12 * * 1"   # lunes ~6:37 a. m. (fuera de la hora en punto, que GitHub atrasa) de Guatemala: Top 25 y remarcaje
+    - cron: "37 12 1 * *"   # día 1 de cada mes, ~6:37 a. m.: ranking del bazar
   workflow_dispatch:
     inputs:
       que:
@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   semanales:
-    if: github.event.schedule == '0 13 * * 1' || (github.event_name == 'workflow_dispatch' && inputs.que != 'ranking')
+    if: github.event.schedule == '37 12 * * 1' || (github.event_name == 'workflow_dispatch' && inputs.que != 'ranking')
     runs-on: ubuntu-latest
     env:
       ODOO_URL: ${{ secrets.ODOO_URL }}
@@ -85,7 +85,7 @@ jobs:
           exit 1
 
   ranking:
-    if: github.event.schedule == '0 13 1 * *' || (github.event_name == 'workflow_dispatch' && inputs.que != 'semanales')
+    if: github.event.schedule == '37 12 1 * *' || (github.event_name == 'workflow_dispatch' && inputs.que != 'semanales')
     runs-on: ubuntu-latest
     env:
       ODOO_URL: ${{ secrets.ODOO_URL }}
