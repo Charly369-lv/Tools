@@ -195,7 +195,7 @@ def reglas_autor(o, cfg, reglas):
 
 # ---------------------------------------------------------------- Fabricante (campo interno): formato y valores de relleno
 def _sin_tildes_con_enie(s):
-    s = str(s or "").replace("ñ", "\x00").replace("Ñ", "\x00")
+    s = str(s or "").replace("\u00a0", " ").replace("¥", "Ñ").replace("ñ", "\x00").replace("Ñ", "\x00")
     s = unicodedata.normalize("NFD", s).encode("ascii", "ignore").decode().replace("\x00", "Ñ")
     return re.sub(r"\s+", " ", s.replace("\u200e", "")).strip().upper()
 
@@ -225,6 +225,24 @@ def reglas_fabricante(o, w, reglas):
                 t = s_["product_tmpl_id"][0]
                 if t not in prov and s_.get("partner_id"):
                     prov[t] = _sin_tildes_con_enie(s_["partner_id"][1])
+        # Se usa la forma de Fabricante que ya tienen los demás productos de ese proveedor (si no hay, el nombre del proveedor)
+        pids = set()
+        for t, n in list(prov.items()):
+            pids.add(n)
+        cuenta = collections.defaultdict(collections.Counter)
+        todos = o.search_read_all("product.supplierinfo", [], ["product_tmpl_id", "partner_id"], order="sequence, id")
+        primero = {}
+        for s_ in todos:
+            t = (s_.get("product_tmpl_id") or [0])[0]
+            if t and t not in primero and s_.get("partner_id"):
+                primero[t] = _sin_tildes_con_enie(s_["partner_id"][1])
+        fabs = o.search_read_all("product.template", [[f, "!=", False], [f, "not in", RELLENO_FAB]], [f])
+        for p in fabs:
+            if p["id"] in primero:
+                cuenta[primero[p["id"]]][_sin_tildes_con_enie(p[f])] += 1
+        for t, n in list(prov.items()):
+            if cuenta.get(n):
+                prov[t] = cuenta[n].most_common(1)[0][0]
         por = collections.defaultdict(list)
         for p in prods:
             if p["id"] in prov:
