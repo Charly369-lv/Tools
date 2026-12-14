@@ -28,12 +28,51 @@ jobs:
       url: ${{ steps.publicar1.outputs.page_url || steps.publicar2.outputs.page_url || steps.publicar3.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
+      # Si lo único que cambió son archivos de las apps (carpeta site/), no hace falta volver a leer Odoo:
+      # se reusan los datos que ya estaban publicados y solo se publican las apps nuevas (~6 min en vez de ~20).
+      # Con el botón "Run workflow", a las 2:00 a. m. o si cambió algo en sync/, siempre se lee Odoo completo.
+      - name: Decidir si hace falta leer Odoo
+        id: modo
+        env:
+          EVENTO: ${{ github.event_name }}
+          ANTES: ${{ github.event.before }}
+          ACTUAL: ${{ github.sha }}
+        run: |
+          completo=true
+          if [ "$EVENTO" = "push" ] && git cat-file -e "$ANTES" 2>/dev/null; then
+            otros=$(git diff --name-only "$ANTES" "$ACTUAL" | grep -v '^site/' || true)
+            if [ -z "$otros" ]; then completo=false; fi
+          fi
+          echo "completo=$completo" >> "$GITHUB_OUTPUT"
+          echo "Leer Odoo completo: $completo"
+
+      - name: Traer los datos ya publicados
+        id: traer
+        if: steps.modo.outputs.completo == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          ok=false
+          id=$(gh api "repos/$REPO/actions/artifacts?name=github-pages&per_page=5" --jq '[.artifacts[]|select(.expired==false)][0].id // empty' || true)
+          if [ -n "$id" ] && gh api "repos/$REPO/actions/artifacts/$id/zip" > /tmp/a.zip && mkdir -p /tmp/prev && unzip -q -o /tmp/a.zip -d /tmp/prev && [ -f /tmp/prev/artifact.tar ]; then
+            mkdir -p /tmp/prev/sitio && tar -xf /tmp/prev/artifact.tar -C /tmp/prev/sitio
+            # Las apps del repositorio mandan; solo se completan los archivos de datos que no están en el repositorio
+            if [ -f /tmp/prev/sitio/ultima-sincronizacion.json ]; then
+              cp -rn /tmp/prev/sitio/. site/ && ok=true
+            fi
+          fi
+          if [ "$ok" = true ]; then echo "completo=false" >> "$GITHUB_OUTPUT"; else echo "No se pudo traer lo publicado: se lee Odoo completo"; echo "completo=true" >> "$GITHUB_OUTPUT"; fi
+
       - name: Descargar datos
+        if: steps.traer.outputs.completo != 'false'
         env:
           ODOO_URL: ${{ secrets.ODOO_URL }}
           ODOO_DB: ${{ secrets.ODOO_DB }}
@@ -44,6 +83,7 @@ jobs:
       # Existencias por bodega para la app de surtido, cifradas con la clave CLAVE_EXISTENCIAS.
       # Si falla o no está la clave, lo demás se publica igual.
       - name: Existencias protegidas
+        if: steps.traer.outputs.completo != 'false'
         continue-on-error: true
         env:
           ODOO_URL: ${{ secrets.ODOO_URL }}
@@ -57,6 +97,7 @@ jobs:
 
       # Negativos por tienda y traslados que llegan a cubrirlos (dashboard de Diferencias). Solo lee Odoo.
       - name: Negativos por tienda
+        if: steps.traer.outputs.completo != 'false'
         continue-on-error: true
         env:
           ODOO_URL: ${{ secrets.ODOO_URL }}
@@ -70,6 +111,7 @@ jobs:
 
       # Resurtido automático BOD → tiendas (cifrado). Si falla, lo demás se publica igual.
       - name: Resurtido de tiendas
+        if: steps.traer.outputs.completo != 'false'
         continue-on-error: true
         env:
           ODOO_URL: ${{ secrets.ODOO_URL }}
@@ -81,6 +123,7 @@ jobs:
 
       # Tablero del CEDIS (privado): prioridades del resurtido, cifradas con su propia clave (secreto CLAVE_CEDIS)
       - name: Tablero del CEDIS
+        if: steps.traer.outputs.completo != 'false'
         continue-on-error: true
         env:
           CLAVE_EXISTENCIAS: ${{ secrets.CLAVE_EXISTENCIAS }}
@@ -89,6 +132,7 @@ jobs:
 
       # Candidatos para el surtido de Gimnasios (cifrado). Si falla, lo demás se publica igual.
       - name: Mayoreo Gimnasios
+        if: steps.traer.outputs.completo != 'false'
         continue-on-error: true
         env:
           ODOO_URL: ${{ secrets.ODOO_URL }}
@@ -100,6 +144,7 @@ jobs:
 
       # Revisión de cajas: usuarios, empleados y descuentos por tienda (cifrado, solo lectura)
       - name: Revisión de cajas
+        if: steps.traer.outputs.completo != 'false'
         continue-on-error: true
         env:
           ODOO_URL: ${{ secrets.ODOO_URL }}
@@ -111,6 +156,7 @@ jobs:
 
       # Descuentos en caja por tienda, cajero y motivo, a PVP (cifrado, solo lectura)
       - name: Descuentos
+        if: steps.traer.outputs.completo != 'false'
         continue-on-error: true
         env:
           ODOO_URL: ${{ secrets.ODOO_URL }}
@@ -122,6 +168,7 @@ jobs:
 
       # Preventas: historial de ventas de libros por autor, serie e ISBN (cifrado, solo lectura)
       - name: Preventas
+        if: steps.traer.outputs.completo != 'false'
         continue-on-error: true
         env:
           ODOO_URL: ${{ secrets.ODOO_URL }}
@@ -133,6 +180,7 @@ jobs:
 
       # Compras y rentabilidad (app privada de finanzas, sin enlace en índices). Dos claves propias.
       - name: Compras y rentabilidad
+        if: steps.traer.outputs.completo != 'false'
         continue-on-error: true
         env:
           ODOO_URL: ${{ secrets.ODOO_URL }}
@@ -148,6 +196,7 @@ jobs:
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site
+          retention-days: 7
 
       # A veces GitHub tarda unos segundos en registrar el paquete recién subido ("Found 0 artifacts").
       # Se intenta publicar hasta 3 veces, esperando entre intentos.
@@ -178,6 +227,7 @@ jobs:
       # GitHub apaga las tareas programadas si el repositorio pasa 60 días sin cambios.
       # Este paso guarda la fecha de la última sincronización para mantenerlo activo.
       - name: Registrar sincronización
+        if: steps.traer.outputs.completo != 'false'
         run: |
           cp site/ultima-sincronizacion.json sync/ultima-sincronizacion.json
           git config user.name "Actualizador"
