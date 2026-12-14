@@ -4,9 +4,6 @@ name: Actualizar datos en paralelo (prueba)
 # Por defecto NO publica nada (publicar = no): solo mide tiempos y junta los archivos para revisarlos.
 # Con publicar = sí, también publica en GitHub Pages igual que el flujo de siempre.
 on:
-  # Prueba única: 11:30 p. m. de Guatemala del 13/12/2026 (05:30 UTC del 14/12). QUITAR esta línea después de que corra.
-  schedule:
-    - cron: "30 5 14 12 *"
   workflow_dispatch:
     inputs:
       publicar:
