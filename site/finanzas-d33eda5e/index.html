@@ -171,7 +171,7 @@ async function bajar(url) { const r = await fetch(url + "?t=" + Date.now(), { ca
 
 // ================================================================ estado y ajustes
 let D = null, ROL = null, CLAVE = null, DEMO = false;
-let V = { tab: "resumen", area: "todo", periodo: "12m", vistaProv: "rent", moneda: "USD", prov: null, filtro: "", color: "", orden: ["inv", -1] };
+let V = { tab: "resumen", area: "todo", periodo: "12m", vistaProv: "rent", moneda: "USD", prov: null, filtro: "", color: "", fab: "", orden: ["inv", -1] };
 const AJ_DEF = {
   ver: 4, tc: null, modoCosto: "factura", tcCost: { USD: 7.8 }, meta: 61, minMargen: 50, metaProv: {}, factPvp: 40, factProv: {}, consig: {}, pctOtro: 25,
   pctPais: { "Guatemala": 12, "México": 20, "Mexico": 20, "España": 30, "Spain": 30, "Argentina": 20, "Estados Unidos": 25, "United States": 25, "Colombia": 35, "India": 20 },
@@ -479,7 +479,7 @@ const colsProv = () => V.vistaProv === "rep" ? COLS_REP : COLS_RENT;
 function filtrados() {
   const f = V.filtro.trim().toUpperCase(), C = colsProv();
   const col = C.find(c => c[0] === V.orden[0]) || C.find(c => c[0] === "v12");
-  return CALC.lista.filter(p => (!f || p.n.includes(f)) && (!V.color || p.s === V.color || (V.color === "e" && p.est) || (V.color === "c" && p.consig)))
+  return CALC.lista.filter(p => (!V.fab || (D.prov[p.i].f || p.n) === V.fab) && (!f || p.n.includes(f)) && (!V.color || p.s === V.color || (V.color === "e" && p.est) || (V.color === "c" && p.consig)))
     .sort((a, b) => { const x = col[2](a), y = col[2](b); return (x < y ? -1 : x > y ? 1 : 0) * V.orden[1]; });
 }
 function vProveedores() {
@@ -487,6 +487,7 @@ function vProveedores() {
   v.innerHTML = `<section class="card">
     <div class="row between">
       <div class="row"><div class="seg" role="group" aria-label="Vista"><button type="button" data-vp="rent" aria-pressed="${V.vistaProv !== "rep"}">Rentabilidad</button><button type="button" data-vp="rep" aria-pressed="${V.vistaProv === "rep"}">Como mi reporte</button></div>
+        <select id="fFab" title="Fabricante: la empresa madre (ej. Penguin Random House junta todas las Random)"><option value="">Todos los fabricantes</option>${[...new Set(D.prov.map(p => p.f || p.n))].sort().map(n => `<option${V.fab === n ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>
         <input id="fBus" type="search" placeholder="Buscar proveedor…" value="${esc(V.filtro)}" style="width:220px">
         <select id="fCol"><option value="">Todos los colores</option>${["v", "a", "n", "r"].map(k => `<option value="${k}"${V.color === k ? " selected" : ""}>${NOMBRE[k]}</option>`).join("")}<option value="e"${V.color === "e" ? " selected" : ""}>Estratégicos</option><option value="c"${V.color === "c" ? " selected" : ""}>Consignación</option></select></div>
       <button type="button" class="ghost" id="bXls">Descargar Excel</button></div>
@@ -496,7 +497,7 @@ function vProveedores() {
   </section>`;
   const llenar = () => {
     const l = filtrados();
-    $("cuenta").textContent = `${l.length} proveedores, con ${dinero(sum(l.map(p => p.inv)))} de inventario propio y ${dinero(sum(l.map(p => p.v12)))} de venta`;
+    $("cuenta").textContent = `${V.fab ? V.fab + ": " : ""}${l.length} proveedores, con ${dinero(sum(l.map(p => p.inv)))} de inventario propio y ${dinero(sum(l.map(p => p.v12)))} de venta`;
     $("tb").innerHTML = l.slice(0, 800).map(p => `<tr class="clic" tabindex="0" data-p="${p.i}">${C.map(c => `<td${c[3] ? ' class="n"' : ""}>${c[4](p)}</td>`).join("")}</tr>`).join("");
     if (V.vistaProv === "rep") { const s = k => sum(l.map(p => k(p)));
       $("tf").innerHTML = `<tr><td colspan="3"><b>Total</b></td><td class="n"><b>${qz(s(p => p.c12))}</b></td><td class="n"><b>${qz(s(p => p.v12))}</b></td><td class="n"><b>${qz(s(p => p.gan))}</b></td><td></td><td></td><td class="n"><b>${qz(s(p => p.deja))}</b></td><td></td><td class="n"><b>${num(s(p => p.u12 * CALC.PER.anual))}</b></td><td class="n"><b>${num(s(p => p.ex))}</b></td><td></td><td class="n"><b>${qz(s(p => p.invN))}</b></td><td></td><td class="n"><b>${qz(s(p => p.invpvp))}</b></td></tr>`; } else $("tf").innerHTML = "";
@@ -505,6 +506,7 @@ function vProveedores() {
   llenar();
   $("fBus").oninput = e => { V.filtro = e.target.value; llenar(); };
   $("fCol").onchange = e => { V.color = e.target.value; llenar(); };
+  $("fFab").onchange = e => { V.fab = e.target.value; llenar(); };
   v.querySelectorAll("[data-vp]").forEach(b => b.onclick = () => { V.vistaProv = b.dataset.vp; vProveedores(); });
   v.querySelectorAll("th.ord").forEach(th => th.onclick = () => { const c = th.dataset.c; V.orden = [c, V.orden[0] === c ? -V.orden[1] : (c === "n" || c === "pais" ? 1 : -1)]; vProveedores(); });
   $("bXls").onclick = excelProveedores;

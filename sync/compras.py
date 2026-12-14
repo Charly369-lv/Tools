@@ -316,6 +316,7 @@ def main():
         return CI[madre]
 
     MOVIDOS = [0]
+    FAB_DE = collections.defaultdict(collections.Counter)   # proveedor -> Fabricante de sus productos
     # Proveedor habitual de cada sello (y de cada Fabricante), sin contar a proveedor cerrado: el que más productos de ese sello tiene
     es_cerrado = lambda nombre: bool(re.search(r"proveedor cerrado", nombre or "", re.I))
     por_sello = collections.defaultdict(collections.Counter)
@@ -350,6 +351,8 @@ def main():
             MOVIDOS[0] += 1
         else:
             pv = prov_idx(sup[0], sup[1]) if sup else prov_idx(0, "SIN PROVEEDOR")
+        if (p.get("x_fabricante") or "").strip():
+            FAB_DE[pv][clean(p["x_fabricante"]).upper()] += 1
         vu, vq = VU.get(pid, [0.0] * MESES), VQ.get(pid, [0.0] * MESES)
         ultimo = max((i for i in range(MESES) if vu[i] > 0), default=-1)
         filas.append([
@@ -389,7 +392,7 @@ def main():
         "generado": dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
         "meses": meses, "tc": round(1 / usd, 4) if usd else 7.7,
         "cols": ["id", "codigo", "nombre", "prov", "cat", "pvp", "costo_odoo", "precio_prov", "existencia", "venta_uni", "venta_q", "alta", "ult_mes", "en_camino", "precio_factura", "moneda_factura", "mes_factura", "moneda_prov"],
-        "prov": PROV, "cats": CATS, "prod": filas, "mon": MON, "v": 3,
+        "prov": [dict(pr, f=(FAB_DE[ix].most_common(1)[0][0] if FAB_DE.get(ix) else pr["n"])) for ix, pr in enumerate(PROV)], "cats": CATS, "prod": filas, "mon": MON, "v": 3,
     }
     zip_ = lambda d: gzip.compress(json.dumps(d, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
     plano = zip_(datos)   # compradores: proveedores, productos y pedido sugerido
