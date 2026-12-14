@@ -313,6 +313,35 @@ def cambio_por_ids(o, w, regla):
     RESUMEN.append(f"Por lista {regla['despues']}: {len(prods):,}")
 
 
+def fabricante_lista(o, w, regla):
+    """Llena "Fabricante (lista)" (x_fabricante_id → x_fabricantes) con el Fabricante de texto, solo donde está vacío.
+    No crea fabricantes nuevos: usa la lista que ya existe. regla: {"corregir": {texto: texto bueno}, "omitir": [..]}"""
+    corr, omitir = regla.get("corregir") or {}, set(regla.get("omitir") or [])
+    lista = {r["x_name"]: r["id"] for r in o.search_read_all("x_fabricantes", [], ["x_name"])}
+    prods = o.search_read_all("product.template", [["x_fabricante", "!=", False], ["x_fabricante_id", "=", False]], ["x_fabricante"])
+    grupos, sin = collections.defaultdict(list), collections.Counter()
+    for p in prods:
+        t = p["x_fabricante"]
+        if t in omitir:
+            continue
+        dest = corr.get(t, t)
+        if dest in lista:
+            grupos[(t, dest)].append(p["id"])
+        else:
+            sin[t] += 1
+    n = 0
+    for (t, dest), ids in grupos.items():
+        vals = {"x_fabricante_id": lista[dest]}
+        if dest != t:
+            vals["x_fabricante"] = dest
+        w.write("product.template", ids, vals, {i: {"x_fabricante_id": False, "x_fabricante": t} for i in ids})
+        n += len(ids)
+    print(f"Fabricante (lista): {n:,} de {len(prods):,} productos vacíos {'llenados' if w.aplicar else 'por llenar'}.")
+    if sin:
+        print("Sin fabricante en la lista (no se tocan):", ", ".join(f"{k} ({v})" for k, v in sin.most_common(30)))
+    RESUMEN.append(f"Fabricante (lista): {n:,} productos; {sum(sin.values()):,} sin fabricante en la lista")
+
+
 def aplicar_editoriales(o, w, cambios, cfg):
     if not cambios:
         return
@@ -415,6 +444,8 @@ def main():
         reglas_autor_interno(o, w)
     if c.get("fabricante_por_proveedor"):
         fabricante_por_proveedor(o, w, c["fabricante_por_proveedor"])
+    if c.get("fabricante_lista"):
+        fabricante_lista(o, w, c["fabricante_lista"])
     if c.get("reglas_fabricante"):
         reglas_fabricante(o, w, set(c["reglas_fabricante"]))
     if c.get("fabricantes"):
