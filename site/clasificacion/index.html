@@ -609,7 +609,9 @@ function armarGrupos(modo) {
     const conProblema = vars.some(v => motivos(v.raw).length);
     if (vars.length < 2 && !conProblema) continue;
     vars.sort((a, b) => b.libros.length - a.libros.length || b.v90 - a.v90);
-    const mejor = [...vars].sort((a, b) => (tieneTilde(b.raw) - tieneTilde(a.raw)) || (b.libros.length - a.libros.length))[0];
+    // Regla: autores como "APELLIDO, NOMBRE". Se prefiere la variante que ya trae coma; luego la que tiene tildes; luego la de más libros.
+    const conComa = v => modo === "aut" && v.raw.includes(",") ? 1 : 0;
+    const mejor = [...vars].sort((a, b) => (conComa(b) - conComa(a)) || (tieneTilde(b.raw) - tieneTilde(a.raw)) || (b.libros.length - a.libros.length))[0];
     const sug = r === "__VARIOS" ? "VARIOS AUTORES" : (modo === "aut" && dosAutores(mejor.raw)) || limpia(mejor.raw);
     out.push({ k: r, vars, sug, tipo: vars.length > 1 ? "var" : "regla", libros: vars.reduce((s, v) => s + v.libros.length, 0), v90: vars.reduce((s, v) => s + v.v90, 0),
       firma: vars.map(v => v.raw).sort().join("|") });
