@@ -29,6 +29,7 @@ Uso:
   python sync/aplicar_cambios.py --deshacer sync/cambios/registro/2026-11-27_1530.json --aplicar
 """
 import argparse
+import collections
 import datetime as dt
 import json
 import os
@@ -192,6 +193,52 @@ def reglas_autor(o, cfg, reglas):
     return out
 
 
+# ---------------------------------------------------------------- Fabricante (campo interno): formato y valores de relleno
+def _sin_tildes_con_enie(s):
+    s = str(s or "").replace("ñ", "\x00").replace("Ñ", "\x00")
+    s = unicodedata.normalize("NFD", s).encode("ascii", "ignore").decode().replace("\x00", "Ñ")
+    return re.sub(r"\s+", " ", s.replace("\u200e", "")).strip().upper()
+
+
+RELLENO_FAB = ["S/F", "SIN FABRICANTE", "1", "."]
+
+
+def reglas_fabricante(o, w, reglas):
+    f = "x_fabricante"
+    if "formato" in reglas:
+        grupos = o.call("product.template", "read_group", [[[f, "!=", False]], [f], [f]], {"lazy": False})
+        cambios = []
+        for g in grupos:
+            v = g.get(f)
+            if v and v.strip() not in RELLENO_FAB:
+                n = _sin_tildes_con_enie(v)
+                if n and n != v:
+                    cambios.append({"antes": v, "despues": n})
+        print(f"Fabricante, formato: {len(cambios):,} formas")
+        aplicar_autores(o, w, cambios, {"campo_autor": f})
+    if "relleno" in reglas:
+        prods = o.search_read_all("product.template", [[f, "in", RELLENO_FAB + [" S/F", "S/F "]]], [f])
+        ids = [p["id"] for p in prods]
+        prov = {}
+        for i in range(0, len(ids), 5000):
+            for s_ in o.search_read_all("product.supplierinfo", [["product_tmpl_id", "in", ids[i:i + 5000]]], ["product_tmpl_id", "partner_id"], order="sequence, id"):
+                t = s_["product_tmpl_id"][0]
+                if t not in prov and s_.get("partner_id"):
+                    prov[t] = _sin_tildes_con_enie(s_["partner_id"][1])
+        por = collections.defaultdict(list)
+        for p in prods:
+            if p["id"] in prov:
+                por[prov[p["id"]]].append(p)
+        total = 0
+        for nuevo, ps in sorted(por.items(), key=lambda x: -len(x[1])):
+            w.write("product.template", [p["id"] for p in ps], {f: nuevo}, {p["id"]: {f: p[f]} for p in ps})
+            total += len(ps)
+            print(f"  relleno → '{nuevo}': {len(ps):,} productos")
+        sin = len(prods) - total
+        print(f"Fabricante, relleno: {total:,} productos {'cambiados' if w.aplicar else 'por cambiar'}; {sin:,} sin proveedor en la ficha (se quedan igual)")
+        RESUMEN.append(f"Fabricante relleno: {total:,}; sin proveedor {sin:,}")
+
+
 def aplicar_editoriales(o, w, cambios, cfg):
     if not cambios:
         return
@@ -288,6 +335,8 @@ def main():
     aplicar_autores(o, w, autores, cfg)
     aplicar_editoriales(o, w, c.get("editoriales") or [], cfg)
     # Fabricante (campo interno x_fabricante): unir formas distintas de la misma empresa
+    if c.get("reglas_fabricante"):
+        reglas_fabricante(o, w, set(c["reglas_fabricante"]))
     if c.get("fabricantes"):
         print("Fabricante:")
         aplicar_autores(o, w, [{"antes": a, "despues": f["despues"]} for f in c["fabricantes"] for a in f["antes"]],
