@@ -343,7 +343,7 @@ def main():
         if sup and es_cerrado(sup[1]):
             if p.get("brand_id") and por_sello.get(p["brand_id"][0]):
                 alt = por_sello[p["brand_id"][0]].most_common(1)[0][0]
-            elif (p.get("x_fabricante") or "").strip() and por_fab.get(clean(p["x_fabricante"]).upper()):
+            if not alt and (p.get("x_fabricante") or "").strip() and por_fab.get(clean(p["x_fabricante"]).upper()):
                 alt = por_fab[clean(p["x_fabricante"]).upper()].most_common(1)[0][0]
         if alt:
             pv = prov_idx(alt[0], alt[1])
