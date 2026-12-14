@@ -217,8 +217,16 @@ def main():
     CAMINO = collections.defaultdict(float)   # product_id -> unidades por recibir
     OC = []                                   # (partner_id, fecha prevista, quetzales pendientes)
     try:
-        for l in o.search_read_all("purchase.order.line", [["state", "=", "purchase"], ["display_type", "=", False]],
-                                   ["product_id", "partner_id", "product_qty", "qty_received", "price_unit", "currency_id", "date_planned"]):
+        # Se descartan los pedidos que Odoo ya da por recibidos completos: lo que "falta" en ellos son restos cancelados,
+        # pedidos no cargados o cargos de flete/servicio, no mercancía en camino (decisión del 14/12/2026).
+        campos_oc = ["product_id", "partner_id", "product_qty", "qty_received", "price_unit", "currency_id", "date_planned"]
+        dom_oc = [["state", "=", "purchase"], ["display_type", "=", False]]
+        try:
+            lineas_oc = o.search_read_all("purchase.order.line", dom_oc + [["order_id.receipt_status", "!=", "full"]], campos_oc)
+        except SystemExit as e:
+            print("  Aviso: no se pudo filtrar por estado de recepción, se leen todos:", str(e)[:200])
+            lineas_oc = o.search_read_all("purchase.order.line", dom_oc, campos_oc)
+        for l in lineas_oc:
             falta = float(l.get("product_qty") or 0) - float(l.get("qty_received") or 0)
             if falta <= 0:
                 continue
