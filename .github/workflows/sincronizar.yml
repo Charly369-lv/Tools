@@ -61,7 +61,7 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           ok=false
-          id=$(gh api "repos/$REPO/actions/artifacts?name=github-pages&per_page=5" --jq '[.artifacts[]|select(.expired==false)][0].id // empty' || true)
+          id=$(gh api "repos/$REPO/actions/artifacts?name=github-pages&per_page=30" --jq '[.artifacts[]|select(.expired==false)]|sort_by(.created_at)|last|.id // empty' || true)
           if [ -n "$id" ] && gh api "repos/$REPO/actions/artifacts/$id/zip" > /tmp/a.zip && mkdir -p /tmp/prev && unzip -q -o /tmp/a.zip -d /tmp/prev && [ -f /tmp/prev/artifact.tar ]; then
             mkdir -p /tmp/prev/sitio && tar -xf /tmp/prev/artifact.tar -C /tmp/prev/sitio
             # Las apps del repositorio mandan; solo se completan los archivos de datos que no están en el repositorio
