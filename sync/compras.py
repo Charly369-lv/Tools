@@ -132,9 +132,18 @@ def main():
     # ------------------------------------------------------------ existencias
     print("Existencias…")
     EX = collections.defaultdict(float)
-    for q in o.search_read_all("stock.quant", [["location_id.usage", "=", "internal"]], ["product_id", "quantity"]):
-        if q.get("product_id"):
-            EX[q["product_id"][0]] += float(q.get("quantity") or 0)
+    # Odoo entrega la suma por producto ya hecha (mucho más rápido que leer cada renglón); si falla, se lee renglón por renglón.
+    try:
+        for g in o.call("stock.quant", "read_group", [[["location_id.usage", "=", "internal"]], ["quantity:sum", "product_id"], ["product_id"]], {"lazy": False}):
+            if g.get("product_id"):
+                EX[g["product_id"][0]] += float(g.get("quantity") or 0)
+        print(f"  Existencias sumadas en Odoo: {len(EX):,} productos", flush=True)
+    except SystemExit as e:
+        print("  Aviso: suma en Odoo no disponible, se lee renglón por renglón:", str(e)[:200])
+        EX.clear()
+        for q in o.search_read_all("stock.quant", [["location_id.usage", "=", "internal"]], ["product_id", "quantity"]):
+            if q.get("product_id"):
+                EX[q["product_id"][0]] += float(q.get("quantity") or 0)
 
     # ------------------------------------------------------------ monedas (tasa = unidades por 1 quetzal)
     tasas = {}
