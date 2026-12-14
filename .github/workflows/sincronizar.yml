@@ -301,7 +301,7 @@ jobs:
   publicar:
     name: Publicar en GitHub Pages
     needs: juntar
-    if: ${{ needs.juntar.result == 'success' }}
+    if: ${{ !cancelled() && needs.juntar.result == 'success' }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
