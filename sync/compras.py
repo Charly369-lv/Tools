@@ -18,6 +18,8 @@ import collections
 import datetime as dt
 import gzip
 import json
+import re
+import unicodedata
 import os
 import sys
 
@@ -166,7 +168,7 @@ def main():
     print(f"Datos de {len(pids):,} productos…")
     P = {}
     for i in range(0, len(pids), 5000):
-        for p in o.call("product.product", "read", [pids[i:i + 5000]], {"fields": ["barcode", "default_code", "name", "list_price", "standard_price", "categ_id", "product_tmpl_id", "create_date"], "context": {"active_test": False}}):
+        for p in o.call("product.product", "read", [pids[i:i + 5000]], {"fields": ["barcode", "default_code", "name", "list_price", "standard_price", "categ_id", "product_tmpl_id", "create_date", "type"], "context": {"active_test": False}}):
             P[p["id"]] = p
 
     print("Proveedores de cada producto…")
@@ -272,7 +274,7 @@ def main():
     pids = sorted(set(pids) | {p for p, q in CAMINO.items() if q > 0})
     faltan = [x for x in pids if x not in P]
     for i in range(0, len(faltan), 5000):
-        for p in o.call("product.product", "read", [faltan[i:i + 5000]], {"fields": ["barcode", "default_code", "name", "list_price", "standard_price", "categ_id", "product_tmpl_id", "create_date"], "context": {"active_test": False}}):
+        for p in o.call("product.product", "read", [faltan[i:i + 5000]], {"fields": ["barcode", "default_code", "name", "list_price", "standard_price", "categ_id", "product_tmpl_id", "create_date", "type"], "context": {"active_test": False}}):
             P[p["id"]] = p
 
     partner_ids = sorted({v[0] for v in prov_t.values()} | set(CO) | {x[0] for x in OC} | {x[0] for x in CXP})
@@ -284,8 +286,14 @@ def main():
     # ------------------------------------------------------------ armar tablas compactas
     PROV, PI = [], {}
 
+    # Proveedores dados de alta dos veces con nombre casi igual ("EJEMPLO, S.A." / "EJEMPLO, S.A") se suman como uno solo.
+    def llave_prov(nombre):
+        n = unicodedata.normalize("NFD", str(nombre or "")).encode("ascii", "ignore").decode().upper()
+        n = re.sub(r"\b(SOCIEDAD ANONIMA|S\.?\s?A\.?|INC\.?|LLC|S\.?L\.?U?\.?|LTD\.?|CORP\.?|DE C\.?V\.?|GMBH)(?=\W|$)", "", n)
+        return re.sub(r"[^A-Z0-9]", "", n)
+
     def prov_idx(partner_id, nombre):
-        key = partner_id or nombre
+        key = llave_prov(pais.get(partner_id, ("", ""))[1] or nombre) or partner_id or nombre
         if key not in PI:
             PI[key] = len(PROV)
             PROV.append({"id": partner_id or 0, "n": (pais.get(partner_id, ("", ""))[1] or clean(nombre).upper() or "SIN PROVEEDOR"),
@@ -306,6 +314,9 @@ def main():
         p = P.get(pid)
         if not p:
             continue
+        # Fuera de los reportes: servicios y productos internos (certificados, gift card, envíos, propinas, rentas, talleres)
+        if p.get("type") == "service" or re.search(r"INTERNO", as_text(p.get("categ_id")) or "", re.I):
+            continue
         sup = prov_t.get((p.get("product_tmpl_id") or [0])[0])
         pv = prov_idx(sup[0], sup[1]) if sup else prov_idx(0, "SIN PROVEEDOR")
         vu, vq = VU.get(pid, [0.0] * MESES), VQ.get(pid, [0.0] * MESES)
@@ -324,7 +335,8 @@ def main():
             if q > 0:
                 VTF.append([fila, ti, round(q, 1)])
     for partner_id, serie in CO.items():
-        PROV[prov_idx(partner_id, pais.get(partner_id, ("", ""))[1])]["co"] = [round(x) for x in serie]
+        pr = PROV[prov_idx(partner_id, pais.get(partner_id, ("", ""))[1])]
+        pr["co"] = [round(a + x) for a, x in zip(pr["co"], serie)]
     # líneas de mercadería si cubren al menos 80 % de lo facturado ese mes; si no (facturas sin detalle), el total sin IVA de la factura
     for partner_id, por_mon in CMI.items():
         for mo, serie in por_mon.items():
@@ -333,7 +345,11 @@ def main():
                 if serie[k] and abs(lin[k]) < 0.8 * abs(serie[k]):
                     lin[k] = serie[k]
     for partner_id, por_mon in CM.items():
-        PROV[prov_idx(partner_id, pais.get(partner_id, ("", ""))[1])]["cm"] = {str(mo): [round(x, 2) for x in serie] for mo, serie in por_mon.items()}
+        pr = PROV[prov_idx(partner_id, pais.get(partner_id, ("", ""))[1])]
+        cm = pr.setdefault("cm", {})
+        for mo, serie in por_mon.items():
+            prev = cm.get(str(mo), [0.0] * MESES)
+            cm[str(mo)] = [round(a + x, 2) for a, x in zip(prev, serie)]
 
     oc = [[prov_idx(pp, pais.get(pp, ("", ""))[1]), f, round(m)] for pp, f, m in OC if m > 0]
     cxp = [[prov_idx(pp, pais.get(pp, ("", ""))[1]), f, round(m)] for pp, f, m in CXP if m > 0]
