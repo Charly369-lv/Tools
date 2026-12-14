@@ -279,6 +279,29 @@ def fabricante_por_proveedor(o, w, reglas):
     RESUMEN.append(f"Fabricante por proveedor: {total:,}")
 
 
+def reglas_autor_interno(o, w):
+    """Autor interno (ficha, x_studio_variedad): MAYÚSCULAS sin tildes (con Ñ), comas "APELLIDO, NOMBRE",
+    V.V.A.A → VARIOS AUTORES, ANONIMO → SIN AUTOR. Metadatos no se toca."""
+    f = "x_studio_variedad"
+    grupos = o.call("product.template", "read_group", [[[f, "!=", False]], [f], [f]], {"lazy": False})
+    cambios = []
+    for g in grupos:
+        v = g.get(f)
+        if not v or not v.strip():
+            continue
+        b = _sin_tildes_con_enie(v)
+        if re.fullmatch(r"V\.?\s?V\.?\s?A\.?\s?A\.?", b):
+            n = "VARIOS AUTORES"
+        elif b in ("ANONIMO",):
+            n = "SIN AUTOR"
+        else:
+            n = re.sub(r"\s*,\s*", ", ", b).strip(" ,")
+        if n and n != v:
+            cambios.append({"antes": v, "despues": n})
+    print(f"Autor interno: {len(cambios):,} formas")
+    aplicar_autores(o, w, cambios, {"campo_autor": f})
+
+
 def aplicar_editoriales(o, w, cambios, cfg):
     if not cambios:
         return
@@ -375,6 +398,8 @@ def main():
     aplicar_autores(o, w, autores, cfg)
     aplicar_editoriales(o, w, c.get("editoriales") or [], cfg)
     # Fabricante (campo interno x_fabricante): unir formas distintas de la misma empresa
+    if c.get("autor_interno"):
+        reglas_autor_interno(o, w)
     if c.get("fabricante_por_proveedor"):
         fabricante_por_proveedor(o, w, c["fabricante_por_proveedor"])
     if c.get("reglas_fabricante"):
