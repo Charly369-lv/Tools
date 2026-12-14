@@ -302,6 +302,17 @@ def reglas_autor_interno(o, w):
     aplicar_autores(o, w, cambios, {"campo_autor": f})
 
 
+def cambio_por_ids(o, w, regla):
+    """regla: {"campo", "ids", "antes", "despues"}: cambia solo esos productos y solo si hoy tienen el valor "antes"."""
+    f = regla["campo"]
+    prods = []
+    for i in range(0, len(regla["ids"]), 5000):
+        prods += o.search_read_all("product.template", [["id", "in", regla["ids"][i:i + 5000]], [f, "=", regla["antes"]]], [f])
+    w.write("product.template", [p["id"] for p in prods], {f: regla["despues"]}, {p["id"]: {f: p[f]} for p in prods})
+    print(f"Por lista: '{regla['antes']}' → '{regla['despues']}' en {f}: {len(prods):,} de {len(regla['ids']):,} productos {'cambiados' if w.aplicar else 'por cambiar'}")
+    RESUMEN.append(f"Por lista {regla['despues']}: {len(prods):,}")
+
+
 def aplicar_editoriales(o, w, cambios, cfg):
     if not cambios:
         return
@@ -398,6 +409,8 @@ def main():
     aplicar_autores(o, w, autores, cfg)
     aplicar_editoriales(o, w, c.get("editoriales") or [], cfg)
     # Fabricante (campo interno x_fabricante): unir formas distintas de la misma empresa
+    for r in c.get("por_ids") or []:
+        cambio_por_ids(o, w, r)
     if c.get("autor_interno"):
         reglas_autor_interno(o, w)
     if c.get("fabricante_por_proveedor"):
