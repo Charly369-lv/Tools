@@ -372,6 +372,33 @@ def autor_lista(o, w, regla):
     RESUMEN.append(f"Autor (lista): {n:,} libros; {len(nuevos):,} autores nuevos en la lista")
 
 
+def autor_por_ids(o, w, cambios):
+    """Cambia el autor interno (x_studio_variedad) y "Autor (lista)" (x_autor_id) producto por producto,
+    solo si el autor de texto sigue siendo el de "antes". Crea en la lista los autores que falten."""
+    lista = {r["x_name"]: r["id"] for r in o.search_read_all("x_autores", [], ["x_name"])}
+    ids = [c["id"] for c in cambios]
+    actual = {p["id"]: p for p in o.call("product.template", "read", [ids], {"fields": ["x_studio_variedad", "x_autor_id"]})}
+    grupos, saltados = collections.defaultdict(list), 0
+    for c in cambios:
+        p = actual.get(c["id"])
+        if not p or limpio(p["x_studio_variedad"]) != limpio(c["antes"]):
+            saltados += 1
+            continue
+        grupos[c["despues"]].append(c["id"])
+    nuevos = [n for n in grupos if n not in lista]
+    if w.aplicar and nuevos:
+        res = o.call("x_autores", "create", [], {"vals_list": [{"x_name": n} for n in nuevos]})
+        lista.update(dict(zip(nuevos, res)))
+    n = 0
+    for nombre, pids in grupos.items():
+        w.write("product.template", pids, {"x_studio_variedad": nombre, "x_autor_id": lista.get(nombre, -1)},
+                {i: {"x_studio_variedad": actual[i]["x_studio_variedad"], "x_autor_id": m2o_id(actual[i]["x_autor_id"])} for i in pids})
+        n += len(pids)
+    print(f"Autor por producto: {n:,} {'cambiados' if w.aplicar else 'por cambiar'}; {saltados} saltados (ya los cambió alguien); {len(nuevos)} autores nuevos en la lista.")
+    print("Resultado:", ", ".join(f"{k} ({len(v)})" for k, v in sorted(grupos.items(), key=lambda x: -len(x[1]))[:12]))
+    RESUMEN.append(f"Autor por producto: {n:,}; {saltados} saltados; {len(nuevos)} autores nuevos")
+
+
 def aplicar_editoriales(o, w, cambios, cfg):
     if not cambios:
         return
@@ -474,6 +501,8 @@ def main():
         reglas_autor_interno(o, w)
     if c.get("fabricante_por_proveedor"):
         fabricante_por_proveedor(o, w, c["fabricante_por_proveedor"])
+    if c.get("autor_por_ids"):
+        autor_por_ids(o, w, c["autor_por_ids"])
     if c.get("autor_lista"):
         autor_lista(o, w, c["autor_lista"])
     if c.get("fabricante_lista"):
