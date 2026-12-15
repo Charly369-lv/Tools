@@ -16,10 +16,33 @@ def base(s):
 def pal(s):
     return frozenset(w for w in base(s).split() if len(w) > 1 or w.isdigit())
 
-def publica(m):
-    """Forma de Metadatos en MAYÚSCULAS, con tildes, «APELLIDO, NOMBRE»."""
-    m = re.sub(r"\s*,\s*", ", ", m.strip()).upper()
-    return re.sub(r"\s+", " ", m).strip(" .")
+MIN = {"DE", "DEL", "LA", "LAS", "LOS", "Y", "VAN", "VON", "DER", "DA", "DI", "DU", "LE", "EL", "E", "I"}
+
+def capital(w):
+    if w in MIN:
+        return w.lower()
+    if re.fullmatch(r"([A-ZÑ]\.)+[A-ZÑ]?\.?", w):          # iniciales: J.K. / J. J.
+        return w
+    out = "-".join(x[:1] + x[1:].lower() for x in w.split("-"))
+    out = re.sub(r"^(Mc)([a-z])", lambda m: m.group(1) + m.group(2).upper(), out)
+    out = re.sub(r"^(O')([a-z])", lambda m: m.group(1) + m.group(2).upper(), out)
+    return out
+
+def publica(autor, variantes):
+    """Nombre como lo escribe el cliente: «Miguel Ángel Asturias», con tildes tomadas de Metadatos."""
+    tild = {}
+    for v in variantes:
+        for w in re.findall(r"[^\s,;/]+", v.upper()):
+            tild.setdefault(base(w).strip(), w) if w != base(w).strip() else None
+    partes = []
+    for a in autor.split(" / "):
+        if "," in a:
+            ap, no = [x.strip() for x in a.split(",", 1)]
+            a = f"{no} {ap}"
+        ws = [tild.get(base(w).strip(), w) for w in a.split()]
+        nombre = " ".join(capital(w) for w in ws)
+        partes.append(nombre[:1].upper() + nombre[1:])
+    return " / ".join(partes)
 
 grupos = collections.defaultdict(lambda: collections.defaultdict(list))
 for p in prods:
@@ -32,9 +55,7 @@ for autor, formas in grupos.items():
     pa = pal(autor)
     if autor in ("SIN AUTOR", "VARIOS AUTORES"):
         continue
-    # forma pública propuesta: la variante con las mismas palabras, con coma y con más tildes/libros
-    iguales = [(m, len(ps)) for m, ps in formas.items() if m and pal(m) == pa and "," in m]
-    prop = publica(max(iguales, key=lambda x: (sum(ch in "ÁÉÍÓÚÜáéíóúü" for ch in x[0]), x[1]))[0]) if iguales else autor
+    prop = publica(autor, [m for m in formas if m and pal(m) == pa])
     if len(formas) == 1 and next(iter(formas)) == prop:
         continue
     for m, ps in formas.items():
@@ -59,6 +80,6 @@ filas.sort(key=lambda r: (orden[r[0]], -r[4], r[1]))
 os.makedirs("salida", exist_ok=True)
 with open("salida/autores_metadatos.csv", "w", newline="", encoding="utf-8") as f:
     w = csv.writer(f)
-    w.writerow(["Qué pasa", "Autor (lista interna)", "Autor en Metadatos hoy", "Autor en Metadatos propuesto", "Libros", "Existencia", "Ejemplos", "IDs Odoo"])
+    w.writerow(["Qué pasa", "Autor (lista interna)", "Autor en Metadatos hoy", "Autor público propuesto (como lo escribe el cliente)", "Libros", "Existencia", "Ejemplos", "IDs Odoo"])
     w.writerows(filas)
 print(len(filas), "filas;", dict(resumen))
