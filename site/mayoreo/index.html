@@ -98,6 +98,13 @@ select.rev.hecho { border-color: var(--green); }
 tr.click { cursor: pointer; }
 tr.click:hover td, tr.sel td { background: var(--soft); }
 .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.vt-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+.vt-card { background: var(--soft); border-radius: 10px; padding: 14px 16px; display: grid; gap: 2px; }
+.vt-card .v { font: 700 34px/1.1 var(--f-body); font-variant-numeric: tabular-nums; }
+.pc { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pc.up { color: var(--green); } .pc.dn { color: var(--red); } .pc.na { color: var(--muted); font-weight: 400; }
+.vt-bar { display: inline-block; height: 10px; border-radius: 3px; vertical-align: middle; min-width: 2px; }
+.vt-bar.up { background: var(--green); } .vt-bar.dn { background: var(--red); }
 .tabs button[aria-pressed="true"] { background: var(--navy); color: var(--blanco); }
 .tabs button[aria-pressed="false"] { background: transparent; color: var(--ink); border-color: var(--line); }
 .cand { display: grid; gap: 6px; }
@@ -237,6 +244,21 @@ body .mast :is(a, button, input, select, textarea, summary, [tabindex]):focus-vi
       </table></div>
     </section>
   </section>
+
+  <!-- Ventas en porcentaje -->
+  <section class="card" id="vt" hidden>
+    <div class="row" style="justify-content:space-between">
+      <h2>Cómo van las ventas</h2>
+      <div class="tabs" id="vtTabs">
+        <button type="button" data-vt="anios" aria-pressed="true">Por año</button>
+        <button type="button" data-vt="meses" aria-pressed="false">Por mes</button>
+        <button type="button" data-vt="dias" aria-pressed="false">Día a día</button>
+      </div>
+    </div>
+    <p class="muted" id="vtNota"></p>
+    <div id="vtBody"></div>
+    <p class="small-t">Lo que facturamos al mayoreo, medido a precio de venta al público y comparado con el mismo periodo del año anterior. Solo se muestran porcentajes: los montos no se publican.</p>
+  </section>
 </div></main>
 
 <script>
@@ -290,12 +312,58 @@ async function abrirExistencias(clave, silencioso) {
     try { localStorage.setItem("surtido-clave", clave); } catch (e) {}
     pintarExistencias();
     recalcular();
+    abrirVentas(clave);
   } catch (e) {
     if (!silencioso) { $("stErr").textContent = e.message === "clave" ? "Clave incorrecta. Revísala e intenta de nuevo." : "No se pudieron abrir las existencias en este navegador."; $("stErr").hidden = false; }
     $("claveForm").hidden = false;
     if (silencioso) try { localStorage.removeItem("surtido-clave"); } catch (er) {}
   }
 }
+// ---------------------------------------------------------------- ventas en porcentaje (ventas.enc)
+let VT = null, VTAB = "anios";
+async function abrirVentas(clave) {
+  try {
+    const r = await fetch("ventas.enc?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) return;
+    const s = await r.json();
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(clave), "PBKDF2", false, ["deriveKey"]);
+    const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64(s.s), iterations: s.it, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    const plano = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(s.iv) }, key, b64(s.d));
+    VT = JSON.parse(await new Response(new Blob([plano]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+    $("vt").hidden = false; pintarVentas();
+  } catch (e) { $("vt").hidden = true; }
+}
+const MES_N = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const fDia = iso => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d); };
+const diaTxt = iso => fDia(iso).toLocaleDateString("es-GT", { weekday: "short", day: "numeric", month: "short" });
+function pcTxt(p, sinBase) {
+  if (p == null) return `<span class="pc na">${sinBase || "sin comparación"}</span>`;
+  const t = (p > 0 ? "+" : p < 0 ? "−" : "") + Math.abs(p).toLocaleString("es-GT", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " %";
+  return `<span class="pc ${p >= 0 ? "up" : "dn"}">${t}</span>`;
+}
+const barra = p => p == null ? "" : `<span class="vt-bar ${p >= 0 ? "up" : "dn"}" style="width:${Math.min(120, Math.abs(p) * 1.2).toFixed(0)}px"></span>`;
+function pintarVentas() {
+  if (!VT) return;
+  const corte = fDia(VT.corte).toLocaleDateString("es-GT", { day: "numeric", month: "long", year: "numeric" });
+  document.querySelectorAll("#vtTabs button").forEach(b => b.setAttribute("aria-pressed", b.dataset.vt === VTAB));
+  let h = "";
+  if (VTAB === "anios") {
+    $("vtNota").textContent = `Datos al ${corte}. Cada año contra el anterior, en las mismas fechas.`;
+    h = `<div class="vt-cards">` + VT.anios.map(a => `<div class="vt-card"><span class="small-t">${a.a}${a.parcial ? " · del 1 de enero al " + fDia(a.hasta).toLocaleDateString("es-GT", { day: "numeric", month: "long" }) : " · año completo"}</span><span class="v">${pcTxt(a.p)}</span><span class="small-t">contra ${a.parcial ? "las mismas fechas de " : ""}${a.a - 1}</span></div>`).join("") + `</div>`;
+    if (!VT.anios.length) h = `<p class="muted">Todavía no hay un año anterior para comparar.</p>`;
+  } else if (VTAB === "meses") {
+    $("vtNota").textContent = `Datos al ${corte}. Cada mes contra el mismo mes del año anterior.`;
+    h = `<div class="tbl" style="max-height:60vh"><table><thead><tr><th>Mes</th><th class="n">Cambio</th><th></th></tr></thead><tbody>` +
+      VT.meses.map(m => { const [y, mm] = m.m.split("-").map(Number); return `<tr><td>${MES_N[mm - 1]} ${y}${m.parcial ? ` <span class="small-t">(va el mes, mismas fechas)</span>` : ""}</td><td class="n">${pcTxt(m.p, m.hubo ? "sin venta el año anterior" : "sin venta")}</td><td>${barra(m.p)}</td></tr>`; }).join("") + `</tbody></table></div>`;
+  } else {
+    $("vtNota").textContent = `Datos al ${corte}. Cada día contra el mismo día de la semana del año anterior. El acumulado es lo que va del mes contra las mismas fechas.`;
+    h = `<div class="tbl" style="max-height:60vh"><table><thead><tr><th>Día</th><th class="n">Ese día</th><th class="n">Acumulado del mes</th><th></th></tr></thead><tbody>` +
+      VT.dias.slice().reverse().map(d => `<tr><td>${diaTxt(d.d)}</td><td class="n">${pcTxt(d.p, d.hubo ? "sin venta el año anterior" : d.antes ? "sin venta" : "sin venta")}</td><td class="n">${pcTxt(d.ac)}</td><td>${barra(d.ac)}</td></tr>`).join("") + `</tbody></table></div>`;
+  }
+  $("vtBody").innerHTML = h;
+}
+$("vtTabs").addEventListener("click", e => { const b = e.target.closest("button[data-vt]"); if (!b) return; VTAB = b.dataset.vt; pintarVentas(); });
+
 function fechaLocal(v) {
   const d = new Date(String(v).replace(" ", "T") + ":00Z");
   return isNaN(d) ? v : d.toLocaleString("es-GT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });

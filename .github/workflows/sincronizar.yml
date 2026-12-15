@@ -220,6 +220,9 @@ jobs:
       - name: Preventas
         continue-on-error: true
         run: python sync/preventa.py --out site
+      - name: Ventas de mayoreo en porcentaje
+        continue-on-error: true
+        run: python sync/ventas_mayoreo.py --out site
       - name: Guardar lo generado
         if: always()
         run: |

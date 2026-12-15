@@ -56,5 +56,8 @@
     "VIDER": "Vidēre",
     "MAJAD": "Majadas ONCE",
     "BOD": "Bodega Central"
+  },
+  "ventas_mayoreo": {
+    "equipo": "equipo de mayoreo"
   }
 }
