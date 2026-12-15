@@ -204,6 +204,7 @@ const tokens = s => [...new Set(norm(s).split(/[^A-Z0-9]+/).filter(t => t.length
 
 let CAT = [], BYCODE = new Map(), BYREF = new Map(), TOK = new Map(), CTOK = [];
 let INAC_C = new Map(), INAC_R = new Map();
+let LIQ_C = new Set(), LIQ_R = new Set();
 let catReady = false, CAT_V = "";
 
 // ---------- carga del catálogo (con caché en el equipo, compartida con el checador) ----------
@@ -238,6 +239,10 @@ async function loadCatalog() {
   try {
     const r = await fetch("inactivos.json?v=" + encodeURIComponent(CAT_V));
     if (r.ok) { const x = await r.json(); for (const p of x.p) { if (p[0]) INAC_C.set(p[0], p); if (p[1]) INAC_R.set(norm(p[1]), p); } }
+  } catch (e) {}
+  try {
+    const r = await fetch("liquidados.json?v=" + encodeURIComponent(CAT_V));
+    if (r.ok) { const x = await r.json(); LIQ_C = new Set(x.c); LIQ_R = new Set(x.r.map(norm)); }
   } catch (e) {}
   catReady = true;
   $("catMsg").textContent = "Catálogo listo · " + codigoVersion(b.v, CAT.length, b.bz.length);
@@ -445,7 +450,11 @@ function classify() {
     const k = L.p ? "p" + (L.p[0] || L.p[1]) : L.code ? "c" + codeVariants(L.code).slice(-1)[0] : L.name ? "n" + norm(L.name) : null;
     L.k = k; if (k) seen.set(k, (seen.get(k) || 0) + 1);
   }
-  for (const L of RES) L.rep = L.k && seen.get(L.k) > 1;
+  for (const L of RES) {
+    L.rep = L.k && seen.get(L.k) > 1;
+    const c0 = L.p ? L.p[0] : (L.inac ? L.inac[0] : ""), r0 = L.p ? L.p[1] : (L.inac ? L.inac[1] : "");
+    L.liq = !!((c0 && LIQ_C.has(c0)) || (r0 && LIQ_R.has(norm(r0))) || codeVariants(L.code).some(v => LIQ_C.has(v)));
+  }
 }
 
 const ST = {
@@ -464,6 +473,8 @@ function render() {
     ? `<div class="alert"><b>${n0(bz.length)} ${bz.length === 1 ? "producto de este pedido está" : "productos de este pedido están"} en el Bazar de Descuentos.</b><span>No los vuelvas a pedir: se vendieron en oferta. ${pb.length ? `Revisa también ${n0(pb.length)} línea(s) en amarillo que podrían estar en bazar.` : ""}</span></div>`
     : pb.length ? `<div class="notice">Ningún producto confirmado en bazar, pero ${n0(pb.length)} línea(s) en amarillo podrían estarlo. Confírmalas abajo.</div>`
     : `<div class="notice ok">Ningún producto de este pedido está en bazar.</div>`;
+  const lq = RES.filter(L => L.liq);
+  if (lq.length) $("bigAlert").innerHTML += `<div class="notice" style="margin-top:8px"><b>${n0(lq.length)} ${lq.length === 1 ? "producto ya se liquidó" : "productos ya se liquidaron"} en sistema anterior.</b> Se vendieron poco en el sistema anterior: revísalos antes de volver a pedirlos.</div>`;
   const tiles = [["all", "t-all", "Todas"], ["bazar", "t-bazar", "En bazar"], ["rev", "t-rev", "Revisar"], ["ok", "t-ok", "OK"], ["new", "t-new", "Nuevos"], ["inac", "t-inac", "Inactivos"], ["rep", "t-rep", "Repetidos"]];
   $("sum").innerHTML = tiles.filter(([k]) => k === "all" || cnt[k]).map(([k, cls, lab]) => `<button type="button" class="tile ${cls}" data-f="${k}" aria-pressed="${filter === k}"><b>${n0(cnt[k])}</b><span>${lab}</span></button>`).join("");
   const list = RES.filter(L => filter === "all" || (filter === "rep" ? L.rep : L.st === filter));
@@ -480,7 +491,7 @@ function render() {
         <option value="-1" ${L.choice === -1 ? "selected" : ""}>Ninguno: es un producto nuevo</option></select></div>`;
     }
     const price = p ? (isBz(p) ? `<span class="price"><b>${fmt(p[7])}</b> <span class="chip c-bazar">−${p[8]}%</span><br><s>${fmt(p[5])}</s></span>` : (p[5] ? fmt(p[5]) : "—")) : "—";
-    return `<tr class="r-${L.st}"><td class="num how">${L.r + 1}</td><td><span class="chip ${s.chip}">${s.label}</span>${L.possibleBz ? `<br><span class="chip c-bazar" style="margin-top:4px">Posible bazar</span>` : ""}${L.rep ? `<br><span class="chip c-rep">Repetido</span>` : ""}</td><td>${entrada}</td><td>${prod}</td><td class="num">${L.qty === "" ? "" : n0(L.qty)}</td><td class="num">${price}</td></tr>`;
+    return `<tr class="r-${L.st}"><td class="num how">${L.r + 1}</td><td><span class="chip ${s.chip}">${s.label}</span>${L.possibleBz ? `<br><span class="chip c-bazar" style="margin-top:4px">Posible bazar</span>` : ""}${L.rep ? `<br><span class="chip c-rep">Repetido</span>` : ""}${L.liq ? `<br><span class="chip c-rev" style="margin-top:4px" title="Este producto se liquidó en el sistema anterior: se vendió poco.">⚠ Se liquidó en sistema anterior</span>` : ""}</td><td>${entrada}</td><td>${prod}</td><td class="num">${L.qty === "" ? "" : n0(L.qty)}</td><td class="num">${price}</td></tr>`;
   }).join("") || `<tr><td colspan="6" class="muted" style="padding:20px;text-align:center">No hay líneas en este filtro.</td></tr>`;
 }
 $("sum").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (b) { filter = b.dataset.f; render(); } });
@@ -495,7 +506,7 @@ $("tb").addEventListener("change", e => {
 const STX = { bazar: "EN BAZAR - NO PEDIR", rev: "REVISAR", ok: "OK", inac: "INACTIVO EN EL SISTEMA", new: "NUEVO (no está en el sistema)" };
 function outRows(skipBazar) {
   const width = Math.max(0, ...rows.map(r => r.length));
-  const extra = ["Revisión", "En bazar", "% bazar", "Precio bazar", "Precio normal sistema", "Producto en el sistema", "Ref. sistema", "Código sistema", "Cómo se encontró", "Repetido"];
+  const extra = ["Revisión", "En bazar", "% bazar", "Precio bazar", "Precio normal sistema", "Producto en el sistema", "Ref. sistema", "Código sistema", "Cómo se encontró", "Repetido", "Se liquidó en sistema anterior"];
   const head = headerRow >= 0 ? [...Array.from({ length: width }, (_, c) => rows[headerRow][c] ?? ""), ...extra] : [...Array.from({ length: width }, (_, c) => "Columna " + XLSX.utils.encode_col(c)), ...extra];
   const byR = new Map(RES.map(L => [L.r, L]));
   const out = [head];
@@ -504,7 +515,7 @@ function outRows(skipBazar) {
     if (!L) { if (!skipBazar) out.push(base); continue; }
     if (skipBazar && L.st === "bazar") continue;
     const p = L.p;
-    out.push([...base, STX[L.st] + (L.possibleBz ? " (posible bazar)" : ""), p && isBz(p) ? "Sí" : "No", p && isBz(p) ? p[8] / 100 : "", p && isBz(p) ? p[7] : "", p ? p[5] : "", p ? p[2] : (L.inac ? L.inac[2] : ""), p ? p[1] : (L.inac ? L.inac[1] : ""), p ? p[0] : (L.inac ? L.inac[0] : ""), L.how, L.rep ? "Sí" : ""]);
+    out.push([...base, STX[L.st] + (L.possibleBz ? " (posible bazar)" : ""), p && isBz(p) ? "Sí" : "No", p && isBz(p) ? p[8] / 100 : "", p && isBz(p) ? p[7] : "", p ? p[5] : "", p ? p[2] : (L.inac ? L.inac[2] : ""), p ? p[1] : (L.inac ? L.inac[1] : ""), p ? p[0] : (L.inac ? L.inac[0] : ""), L.how, L.rep ? "Sí" : "", L.liq ? "Sí" : ""]);
   }
   return out;
 }
