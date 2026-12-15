@@ -1382,6 +1382,7 @@ async function buscarPrecio(cods) {
   }
   return null;
 }
+const pluTxt = r => r ? `PLU <b class="mono">${esc(r)}</b>` : "";
 const codsDe = (p, c) => [c, p && p.codigo, p && p.ref, ...((p && p.alternos) || [])];
 function htmlPrecio(q, titulo) {
   if (!q || !(q[5] > 0)) return '<div class="precio"><span>Precio: no se encontró en el catálogo. Avisa a tu supervisor si la etiqueta no trae precio.</span></div>';
@@ -1390,7 +1391,8 @@ function htmlPrecio(q, titulo) {
 }
 // Muestra el precio en el aviso del último escaneo sin redibujar la pantalla (así no se pierde un escaneo en curso)
 function mostrarPrecio(f, cods, elId, titulo) {
-  buscarPrecio(cods).then(q => { f.precio = htmlPrecio(q, titulo); const el = $(elId || "rFlash"); if (FLASH === f && el && !el.querySelector(".precio")) el.insertAdjacentHTML("beforeend", f.precio); }).catch(() => {});
+  buscarPrecio(cods).then(q => { f.precio = (f.buscaPlu && q && q[1] ? `<small>${pluTxt(q[1])}</small>` : "") + htmlPrecio(q, titulo);
+    if (f.buscaPlu && q && q[1] && RC && RC.items[f.buscaPlu] && !RC.items[f.buscaPlu].ref) { RC.items[f.buscaPlu].ref = q[1]; lsSet(rcKey(), RC); } const el = $(elId || "rFlash"); if (FLASH === f && el && !el.querySelector(".precio")) el.insertAdjacentHTML("beforeend", f.precio); }).catch(() => {});
 }
 async function abrirCaja(tid, caja) {
   cargando("Abriendo caja…");
@@ -1446,10 +1448,10 @@ function pintarRecepcion() {
       <div class="kpi"><span>Unidades contadas</span><b>${u}</b></div></div>
     <div class="row foto"><label class="btnfoto ${RC.foto || i.foto ? "hecho" : ""}">${RC.foto || i.foto ? "Foto del sello guardada ✓ (tomar otra)" : "Foto del sello" + (i.fotoObligatoria ? " (obligatoria)" : " (opcional)")}<input type="file" id="rFoto" accept="image/*" capture="environment" hidden></label><span class="small" id="rFotoTxt">${RC.selloRoto ? "Sello roto: la foto ayuda al encargado a decidir." : ""}</span></div>
     <form class="scan" id="fR" autocomplete="off"><input id="rc" placeholder="Escanea cada unidad" inputmode="none"><button type="submit">+1</button></form>
-    ${FLASH ? `<div class="flash ${FLASH.t}" id="rFlash">${FLASH.h}${FLASH.s ? `<small>${FLASH.s}</small>` : ""}${FLASH.precio || ""}</div>` : '<div class="flash info">Escanea todo lo que trae la caja, una unidad a la vez. Al terminar, la app compara con lo que se envió. Con cada producto verás su precio para revisar la etiqueta.</div>'}
+    ${FLASH ? `<div class="flash ${FLASH.t}" id="rFlash">${FLASH.h}${FLASH.s ? `<small>${FLASH.s}</small>` : ""}${FLASH.precio || ""}</div>` : '<div class="flash info">Escanea todo lo que trae la caja, una unidad a la vez. Al terminar, la app compara con lo que se envió. Con cada producto verás su PLU y su precio para revisar la etiqueta.</div>'}
     <div class="row"><button type="button" class="ok" id="bFin" ${u && (!i.fotoObligatoria || RC.foto || i.foto) ? "" : "disabled"}>Terminar caja</button><button type="button" class="ghost" id="bUndo" ${RC.hist.length ? "" : "disabled"}>Quitar el último</button><button type="button" class="ghost" id="bMan">Ingresar a mano</button><button type="button" class="ghost" id="bVol">Dejar para después</button></div>
   </section>
-  <section class="card"><h2>Contado en esta caja</h2>${u ? `<div class="tbl"><table><tbody>${Object.values(RC.items).map(x => `<tr><td>${esc(x.nombre)}${x.manual ? ' <span class="chip a">a mano</span>' : ""}${x.extra ? ' <span class="chip r">no viene en la lista</span>' : ""}</td><td class="n big">${x.qty}</td></tr>`).join("")}</tbody></table></div>` : '<p class="muted">Todavía nada.</p>'}</section>`;
+  <section class="card"><h2>Contado en esta caja</h2>${u ? `<div class="tbl"><table><tbody>${Object.values(RC.items).map(x => `<tr><td>${esc(x.nombre)}${x.ref ? `<br><span class="small">${pluTxt(x.ref)}</span>` : ""}${x.manual ? ' <span class="chip a">a mano</span>' : ""}${x.extra ? ' <span class="chip r">no viene en la lista</span>' : ""}</td><td class="n big">${x.qty}</td></tr>`).join("")}</tbody></table></div>` : '<p class="muted">Todavía nada.</p>'}</section>`;
   const rc = $("rc"); rc.focus();
   $("fR").onsubmit = e => { e.preventDefault(); const v = rc.value; rc.value = ""; contar(v); };
   $("bUndo").onclick = () => { const h = RC.hist.pop(); if (!h) return; const x = RC.items[h.k]; x.qty -= h.qty; if (x.qty <= 0) delete RC.items[h.k]; lsSet(rcKey(), RC); FLASH = { t: "info", h: "Quitado: " + x.nombre }; pintarRecepcion(); };
@@ -1467,22 +1469,22 @@ function sumarRec(k, base, qty, manual) {
 function contar(v) {
   const c = limpio(v); if (!c) return;
   const cj = RCJ.get(c);
-  if (cj) { const p = cj.l; sumarRec(p.pid || "x:" + p.codigo, { pid: p.pid, codigo: p.codigo, nombre: p.nombre }, cj.qty); sonar("ok"); FLASH = { t: "ok", h: `+${cj.qty} ${p.nombre} (caja cerrada)` }; mostrarPrecio(FLASH, codsDe(p)); return pintarRecepcion(); }
+  if (cj) { const p = cj.l; sumarRec(p.pid || "x:" + p.codigo, { pid: p.pid, codigo: p.codigo, ref: p.ref, nombre: p.nombre }, cj.qty); sonar("ok"); FLASH = { t: "ok", h: `+${cj.qty} ${p.nombre} (caja cerrada)`, s: pluTxt(p.ref) }; mostrarPrecio(FLASH, codsDe(p)); return pintarRecepcion(); }
   const p = RIDX.get(c);
-  if (p) { sumarRec(p.pid || "x:" + p.codigo, { pid: p.pid, codigo: p.codigo, nombre: p.nombre }, 1); sonar("ok"); FLASH = { t: "ok", h: "+1 " + p.nombre }; }
-  else { sumarRec("x:" + c, { pid: null, codigo: c, nombre: "Código " + c, extra: true }, 1); sonar("err"); FLASH = { t: "err", h: "Este producto no viene en la lista de la caja", s: "Se cuenta como sobrante. Apártalo." }; }
+  if (p) { sumarRec(p.pid || "x:" + p.codigo, { pid: p.pid, codigo: p.codigo, ref: p.ref, nombre: p.nombre }, 1); sonar("ok"); FLASH = { t: "ok", h: "+1 " + p.nombre, s: pluTxt(p.ref) }; }
+  else { sumarRec("x:" + c, { pid: null, codigo: c, nombre: "Código " + c, extra: true }, 1); sonar("err"); FLASH = { t: "err", h: "Este producto no viene en la lista de la caja", s: "Se cuenta como sobrante. Apártalo.", buscaPlu: "x:" + c }; }
   mostrarPrecio(FLASH, codsDe(p, c));
   pintarRecepcion();
 }
 function recManual() {
   const d = dialogo(`<h2>Ingresar a mano</h2>
-    <label class="f">Código, ISBN o referencia<input id="mC" autocomplete="off"></label>
+    <label class="f">Código, ISBN o PLU<input id="mC" autocomplete="off"></label>
     <label class="f">Cantidad<input id="mQ" type="number" min="1" value="1"></label>
     <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="mNo">Cancelar</button><button type="submit">Agregar</button></div>`, () => $("mC").focus());
   $("mNo").onclick = () => d.close();
   $("dlgForm").onsubmit = e => { e.preventDefault(); const c = limpio($("mC").value); const q = Math.max(1, Math.round(+$("mQ").value || 1)); if (!c) return; d.close();
-    const p = RIDX.get(c); if (p) sumarRec(p.pid || "x:" + p.codigo, { pid: p.pid, codigo: p.codigo, nombre: p.nombre }, q, true); else sumarRec("x:" + c, { pid: null, codigo: c, nombre: "Código " + c, extra: true }, q, true);
-    FLASH = { t: p ? "ok" : "err", h: `+${q} ${p ? p.nombre : "Código " + c}`, s: p ? "Ingreso manual" : "No viene en la lista de la caja" }; mostrarPrecio(FLASH, codsDe(p, c)); sonar(p ? "ok" : "err"); pintarRecepcion(); };
+    const p = RIDX.get(c); if (p) sumarRec(p.pid || "x:" + p.codigo, { pid: p.pid, codigo: p.codigo, ref: p.ref, nombre: p.nombre }, q, true); else sumarRec("x:" + c, { pid: null, codigo: c, nombre: "Código " + c, extra: true }, q, true);
+    FLASH = { t: p ? "ok" : "err", h: `+${q} ${p ? p.nombre : "Código " + c}`, s: p ? "Ingreso manual" + (p.ref ? " · " + pluTxt(p.ref) : "") : "No viene en la lista de la caja", buscaPlu: p ? "" : "x:" + c }; mostrarPrecio(FLASH, codsDe(p, c)); sonar(p ? "ok" : "err"); pintarRecepcion(); };
 }
 // Foto del sello: se reduce en el equipo (máx. 1280 px, JPEG) y se guarda en Drive
 function reducirFoto(file) {
@@ -1612,7 +1614,7 @@ function pintarSP() {
   $("bMenu").onclick = menu;
   $("bDeshacer").onclick = () => { const h = BOX.hist.pop(); if (!h) return; const it = BOX.items[h.pid]; it.qty -= h.qty; if (it.qty <= 0) delete BOX.items[h.pid]; guardarBox(); FLASH = { t: "info", h: "Quitado: " + it.nombre, s: "Sácalo de la caja." }; pintarSP(); };
   $("bManual").onclick = () => {
-    const d = dialogo(`<h2>Ingresar a mano</h2><label class="f">Código, ISBN o referencia<input id="mC" autocomplete="off"></label>
+    const d = dialogo(`<h2>Ingresar a mano</h2><label class="f">Código, ISBN o PLU<input id="mC" autocomplete="off"></label>
       <label class="f">Cantidad<input id="mQ" type="number" min="1" value="1"></label>
       <label class="f">Motivo<select id="mM"><option>Código no se lee</option><option>Producto sin código</option><option>Paquete cerrado</option><option>Otro</option></select></label>
       <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="mNo">Cancelar</button><button type="submit">Agregar</button></div>`, () => $("mC").focus());

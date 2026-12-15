@@ -293,14 +293,14 @@ body .mast :is(a, button, input, select, textarea, summary, [tabindex]):focus-vi
   <div class="inner">
     <form class="scan" id="scanForm" autocomplete="off">
       <div class="scan-head">
-        <label for="codigo">Código de barras, referencia interna o nombre</label>
+        <label for="codigo">Código de barras, PLU o nombre</label>
         <span class="scan-tools"><label class="mine-l" id="mineWrap" hidden>Mi tienda <select id="mine"></select></label><span class="priv-pill" id="privPill" hidden title="Modo privado: oculta antes de dejar la pantalla a un cliente">Privado</span><span class="count" id="count"></span><button type="button" class="snd" id="snd" aria-pressed="true">Sonido</button></span>
       </div>
       <div class="field">
         <input id="codigo" name="codigo" placeholder="Escanea o escribe aquí" autofocus spellcheck="false">
         <button type="submit" id="buscar">Buscar</button>
       </div>
-      <p class="hint">Escanea el código, escribe la referencia interna y presiona Enter, o escribe parte del título o del autor.</p>
+      <p class="hint">Escanea el código, escribe el PLU y presiona Enter, o escribe parte del título o del autor.</p>
     </form>
 
     <section class="lock" id="lock" hidden>
@@ -592,14 +592,15 @@ function showIdle() {
 
 function paintPending() {
   if (pendingName == null) return;
-  result.innerHTML = `<div class="loading"><span>Preparando la búsqueda por nombre… ${catPct}%. Mientras tanto, puedes escanear códigos o escribir referencias.</span><div class="bar"><i style="width:${catPct}%"></i></div></div>`;
+  result.innerHTML = `<div class="loading"><span>Preparando la búsqueda por nombre… ${catPct}%. Mientras tanto, puedes escanear códigos o escribir el PLU.</span><div class="bar"><i style="width:${catPct}%"></i></div></div>`;
 }
 
-const idLine = p => `${esc(p[0] || "Sin código")}${p[1] ? " · Ref. " + esc(p[1]) : ""}`;
+const idLine = p => `${esc(p[0] || "Sin código")}${p[1] ? " · PLU " + esc(p[1]) : ""}`;
 const descBlock = p => `
   <div class="desc">
     <h2>${esc(p[2])}</h2>
     <div class="meta">
+      ${p[1] ? `<span>PLU: <b class="mono" style="font-size:1em">${esc(p[1])}</b></span>` : ""}
       ${p[3] ? `<span>Autor: <b>${esc(p[3])}</b></span>` : ""}
       ${p[6] ? `<span>Sección: <b>${esc(p[6])}</b></span>` : ""}
       ${p[4] ? `<span>Sello: <b>${esc(p[4])}</b></span>` : ""}
@@ -734,7 +735,7 @@ function showMiss(q, kind) {
     <div class="band reg"><span class="band-t">Sin resultados</span><span class="band-c">${esc(kind)} ${esc(q)}</span></div>
     <div class="miss">
       <h2>No encontramos este artículo en el inventario de De Museo.</h2>
-      <p>${kind === "Búsqueda" ? "Revisa la ortografía o prueba con menos palabras." : "Revisa que el código o la referencia estén completos, o consulta en caja."}</p>
+      <p>${kind === "Búsqueda" ? "Revisa la ortografía o prueba con menos palabras." : "Revisa que el código o el PLU estén completos, o consulta en caja."}</p>
     </div>`;
   addHistory(q, null);
 }
@@ -749,7 +750,7 @@ function showList(ps, q) {
     <ol class="matches">${ps.slice(0, MAX).map(p => { const s = isBz(p); return `
       <li tabindex="0" data-i="${reg(p)}" class="${s ? "sale" : ""}">
         <span class="mt">${highlight(p[2], q)}</span>
-        <span class="ms">${highlight([p[3], p[4]].filter(Boolean).join(" · "), q)}${p[0] ? ` · <span class="mono">${esc(p[0])}</span>` : ""}${p[1] ? ` · Ref. <span class="mono">${esc(p[1])}</span>` : ""}</span>
+        <span class="ms">${highlight([p[3], p[4]].filter(Boolean).join(" · "), q)}${p[0] ? ` · <span class="mono">${esc(p[0])}</span>` : ""}${p[1] ? ` · PLU <span class="mono">${esc(p[1])}</span>` : ""}</span>
         <span class="mp">${s ? `<em>−${p[8]}% bazar</em><b>${fmt(p[7])}</b><s>${fmt(p[5])}</s>` : enPromo(p) ? `<span class="pc">−${PROMO.porcentaje}% ${esc(PROMO.nombre || "Promoción")}</span><b>${fmt(promoPrecio(p))}</b><s>${fmt(p[5])}</s>` : `<b>${p[5] ? fmt(p[5]) : "—"}</b><span class="n">Precio normal</span>`}${STOCK && EX_ON ? `<span class="ex">${exTxt(p)}</span>` : ""}</span>
       </li>`; }).join("")}</ol>`;
 }
