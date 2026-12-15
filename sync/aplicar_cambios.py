@@ -566,6 +566,34 @@ def titulo_formato(o, w, filas):
     RESUMEN.append(f"Título y formato: {n:,}; {saltados} saltados")
 
 
+def metadatos_publico(o, w):
+    """Metadatos (lo que leen la web y el chatbot): título, autor y editorial en forma pública, desde los datos internos."""
+    import publico
+    T, A, E = "x_studio_char_field_49b_1jakalh9u", "x_studio_char_field_6jq_1jakal40e", "x_studio_char_field_5p6_1jakala7o"
+    ps = o.search_read_all("product.template", [["categ_id.complete_name", "=like", "2006 LIBROS%"], ["qty_available", ">", 0], ["x_titulo", "!=", False]],
+                           ["x_titulo", "x_formato", "x_studio_variedad", "brand_id", T, A, E])
+    ta = publico.tildes(p.get(A) for p in ps)
+    n = collections.Counter()
+    for p in ps:
+        vals = {}
+        t = publico.titulo({"titulo": p["x_titulo"], "formato": p["x_formato"] or ""})
+        a = publico.autor(p["x_studio_variedad"], ta)
+        e = publico.sello((p["brand_id"] or [0, ""])[1])
+        if t and t != (p.get(T) or ""):
+            vals[T] = t
+        if a and a != (p.get(A) or ""):
+            vals[A] = a
+        if e and e != (p.get(E) or ""):
+            vals[E] = e
+        if not vals:
+            continue
+        for k in vals:
+            n[k] += 1
+        w.write("product.template", [p["id"]], vals, {p["id"]: {k: p.get(k) or False for k in vals}})
+    print(f"Metadatos: {n[T]:,} títulos, {n[A]:,} autores y {n[E]:,} editoriales {'cambiados' if w.aplicar else 'por cambiar'} de {len(ps):,} libros")
+    RESUMEN.append(f"Metadatos: {n[T]:,} títulos, {n[A]:,} autores, {n[E]:,} editoriales")
+
+
 def aplicar_editoriales(o, w, cambios, cfg):
     if not cambios:
         return
@@ -676,6 +704,8 @@ def main():
         sello_baz(o, w, c["sello_baz"])
     if c.get("sello_vacio"):   # libros sin sello o con sello de relleno
         sello_baz(o, w, c["sello_vacio"], ("", "BAZ", "S/M", "SM", "S/E", "S/ M"))
+    if c.get("metadatos_publico"):
+        metadatos_publico(o, w)
     if c.get("limpiar_marcas"):
         limpiar_marcas(o, w)
     if c.get("archivar_no_usar"):
