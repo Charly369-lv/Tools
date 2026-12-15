@@ -28,6 +28,7 @@ jobs:
         run: |
           echo "$SCRIPT" | grep -Eq '^[a-z_]+$' || { echo "Nombre no válido"; exit 1; }
           python "sync/exportar/$SCRIPT.py"
+          for f in salida/*; do echo "=====INICIO $f"; base64 -w0 "$f"; echo; echo "=====FIN"; done
       - uses: actions/upload-artifact@v4
         with:
           name: salida
