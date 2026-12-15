@@ -233,6 +233,9 @@ def find_field(fields, labels, types=None, exclude=()):
 
 
 # ----------------------------------------------------------------- principal
+FORMATO_CORTO = {"TD": "TD", "BOLSILLO": "BOLSILLO", "CARTONE": "CARTONÉ", "ESTUCHE": "ESTUCHE", "POP-UP": "POP-UP", "+CD": "+CD", "INTERACTIVO": "INTERACTIVO"}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="site", help="carpeta del sitio (con checador/ e inventario/)")
@@ -294,6 +297,8 @@ def main():
     fields = ["id", "default_code", "barcode", "name", "display_name", price_field, "categ_id", "active", "product_tmpl_id"]
     for v in F.values():
         fields += [x for x in v if x in pf]
+    # Datos internos limpios: sello (brand), título y formato. La sección sale de la categoría.
+    fields += [x for x in ("brand_id", "x_titulo", "x_formato") if x in pf]
     fields = list(dict.fromkeys(fields))
 
     print("\nDescargando productos…")
@@ -353,9 +358,18 @@ def main():
         tema = first_text(p, F["tema"])
         if tema.upper() in ("S/E", "S/V"):
             tema = ""
+        sello = as_text(p.get("brand_id")) if p.get("brand_id") else ""
+        if sello and sello.upper() not in ("S/M", "SM", "BAZ") and "LIQ" not in sello.upper():
+            editorial = sello                      # el sello interno (lista controlada) manda sobre el texto libre
         titulo = name
         if editorial and titulo.upper().startswith(editorial.upper() + " "):
             titulo = titulo[len(editorial) + 1:]
+        if clean(p.get("x_titulo") or ""):         # título limpio: sin sello, género ni autor
+            titulo = clean(p["x_titulo"]) + (f" ({FORMATO_CORTO.get(p.get('x_formato'), p.get('x_formato'))})" if p.get("x_formato") else "")
+        # Sección: la subcategoría de Odoo dice en qué estante va (el bazar no es una sección)
+        hoja = re.sub(r"^\d+\s*", "", as_text(p.get("categ_id")).split("/")[-1].strip())
+        if hoja and not re.search(r"BAZAR|REVISAR|^ND$|OTROS", hoja, re.I):
+            tema = hoja
         precio = float(p.get(price_field) or 0)
         precio = int(precio) if precio == int(precio) else round(precio, 2)
 
