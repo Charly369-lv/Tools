@@ -61,6 +61,7 @@ def limpiar(p):
             t = re.sub(r"\s*[\[]?\s*(" + pat + r")\s*[\]]?", " ", t)
             t = re.sub(r"\(\s*\)", "", t)
             break
+    t = re.sub(r"\s*\(\s*(TAPA BLANDA|RUSTICA|PASTA BLANDA)\s*\)|\s*\b(TAPA BLANDA|PASTA BLANDA)\b", "", t)  # es lo normal: no se indica
     t = re.sub(r"\s+", " ", t).strip(" .,-/")
     m0 = re.match(r"^(EL|LA|LOS|LAS|UN|UNA|UNOS|UNAS|THE)\s+(.+)$", t)   # artículo al final, como en todo el sistema
     if m0 and "," not in m0.group(2)[-6:]:
