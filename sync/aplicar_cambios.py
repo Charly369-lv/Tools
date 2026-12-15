@@ -399,6 +399,93 @@ def autor_por_ids(o, w, cambios):
     RESUMEN.append(f"Autor por producto: {n:,}; {saltados} saltados; {len(nuevos)} autores nuevos")
 
 
+MARCAS = [
+    (re.compile(r"^\s*(BAZ\s+)?Z\s+(?=\S)"), ""),          # "Z " (y "BAZ Z ") al inicio
+    (re.compile(r"^\s*BAZ\s+"), ""),                                # "BAZ " al inicio
+    (re.compile(r"^\s*XX\*?\s*NO PEDIR\s*"), ""),
+    (re.compile(r"\s*\bLIQ\b\.?"), " "),
+    (re.compile(r"\s*\bLIQUIDACION\b(?!ES)"), " "),
+    (re.compile(r"\s*\bDESCATALOGADO\b"), " "),
+    (re.compile(r"\s*\bDESCONTINUA(R|DO)\b"), " "),
+]
+
+def sin_marcas(s):
+    t = (s or "").replace("¤", "Ñ").replace("¥", "Ñ")
+    for rx, rep in MARCAS:
+        t = rx.sub(rep, t)
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def limpiar_marcas(o, w):
+    """Quita marcas viejas de liquidación (Z, BAZ, LIQ, LIQUIDACION, DESCATALOGADO...), arregla ¤/¥ y espacios
+    en el nombre y en NOMBRE DEL LIBRO de Metadatos. No toca categorías ni precios."""
+    TIT = "x_studio_char_field_49b_1jakalh9u"
+    prods = o.search_read_all("product.template", [["active", "in", [True, False]]], ["name", TIT])
+    n_nom = n_tit = 0
+    ej = collections.defaultdict(list)
+    por_valores = collections.defaultdict(list)
+    for p in prods:
+        vals, antes = {}, {}
+        for campo in ("name", TIT):
+            v = p.get(campo) or ""
+            if not v:
+                continue
+            nv = sin_marcas(v)
+            if nv and nv != v:
+                vals[campo] = nv
+                antes[campo] = v
+        if not vals:
+            continue
+        if "name" in vals:
+            n_nom += 1
+        if TIT in vals:
+            n_tit += 1
+        clave = "marca" if any(re.sub(r"\s+", " ", antes[k]).strip().replace("¤", "Ñ").replace("¥", "Ñ") != vals[k] for k in vals) else "espacios/Ñ"
+        if len(ej[clave]) < 12 and "name" in vals:
+            ej[clave].append(f"{antes['name']!r} → {vals['name']!r}")
+        w.write("product.template", [p["id"]], vals, {p["id"]: antes})
+    print(f"Marcas: {n_nom:,} nombres y {n_tit:,} títulos de Metadatos {'limpiados' if w.aplicar else 'por limpiar'}.")
+    for k, v in ej.items():
+        print(f"  Ejemplos ({k}):")
+        for e in v:
+            print("    ", e)
+    RESUMEN.append(f"Marcas: {n_nom:,} nombres, {n_tit:,} títulos de Metadatos")
+
+
+def sello_baz(o, w, filas):
+    """Cambia el sello BAZ por el sello original propuesto y la EDITORIAL de Metadatos que dice BAZ."""
+    ED = "x_studio_char_field_5p6_1jakala7o"
+    marcas = {r["name"].strip(): r["id"] for r in o.search_read_all("product.brand", [], ["name"])}
+    ids = [f["id"] for f in filas]
+    actual = {}
+    for k in range(0, len(ids), 2000):
+        for p in o.call("product.template", "read", [ids[k:k + 2000]], {"fields": ["brand_id", ED]}):
+            actual[p["id"]] = p
+    grupos, falta, saltados, n_meta = collections.defaultdict(list), collections.Counter(), 0, 0
+    for f in filas:
+        p = actual.get(f["id"])
+        if not p or (p["brand_id"] or [0, ""])[1] != "BAZ":
+            saltados += 1
+            continue
+        if f["sello"] not in marcas:
+            falta[f["sello"]] += 1
+            continue
+        meta = f["meta"] if (p.get(ED) or "").strip().upper() == "BAZ" and f["meta"] else None
+        grupos[(f["sello"], meta)].append(f["id"])
+    n = 0
+    for (s, meta), pids in grupos.items():
+        vals = {"brand_id": marcas[s]}
+        if meta:
+            vals[ED] = meta
+            n_meta += len(pids)
+        w.write("product.template", pids, vals, {i: {"brand_id": m2o_id(actual[i]["brand_id"]), ED: actual[i].get(ED)} for i in pids})
+        n += len(pids)
+    print(f"Sello BAZ: {n:,} libros {'cambiados' if w.aplicar else 'por cambiar'} ({n_meta:,} también en la EDITORIAL de Metadatos); {saltados} ya no eran BAZ.")
+    if falta:
+        print("Sellos que no existen en la lista de Brand (no se tocan):", ", ".join(f"{k} ({v})" for k, v in falta.most_common(20)))
+    RESUMEN.append(f"Sello BAZ: {n:,} libros; {n_meta:,} en Metadatos")
+
+
 def aplicar_editoriales(o, w, cambios, cfg):
     if not cambios:
         return
@@ -501,6 +588,10 @@ def main():
         reglas_autor_interno(o, w)
     if c.get("fabricante_por_proveedor"):
         fabricante_por_proveedor(o, w, c["fabricante_por_proveedor"])
+    if c.get("sello_baz"):
+        sello_baz(o, w, c["sello_baz"])
+    if c.get("limpiar_marcas"):
+        limpiar_marcas(o, w)
     if c.get("autor_por_ids"):
         autor_por_ids(o, w, c["autor_por_ids"])
     if c.get("autor_lista"):
