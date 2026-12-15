@@ -246,9 +246,9 @@ function ejemplo() {
   };
   // Cada tarea va en el paso de Despachos donde se hace, en el mismo orden que la app
   const toca = [
-    { paso: 1, p: "r", cat: "LIB", q: "Penguin Random House", por: "8 de los más vendidos agotados · 6 tiendas · 940 piezas listas en bodega", app: "resurtido/", btn: "Resurtido" },
+    { paso: 1, p: "r", cat: "LIB", q: "Editorial ejemplo A", por: "8 de los más vendidos agotados · 6 tiendas · 940 piezas listas en bodega", app: "resurtido/", btn: "Resurtido" },
     { paso: 1, p: "a", cat: "ARO", q: "Inciensos Satya", por: "Se está acabando en 4 tiendas · 310 piezas en bodega", app: "resurtido/", btn: "Resurtido" },
-    { paso: 1, p: "a", cat: "LIB", q: "Planeta", por: "3 productos que se venden agotados · 3 tiendas", app: "resurtido/", btn: "Resurtido" },
+    { paso: 1, p: "a", cat: "LIB", q: "Editorial ejemplo B", por: "3 productos que se venden agotados · 3 tiendas", app: "resurtido/", btn: "Resurtido" },
     { paso: 2, p: "r", cat: "ARO", q: "BOD/INT/106730 → Interplaza Xela", por: "Asignado a Ana Pérez ayer · todavía sin recolectar", app: "despacho/", btn: "Despachos" },
     { paso: 2, p: "r", cat: "LIB", q: "BOD/INT/106721 → Miraflores", por: "Aprobado hace 3 días · 412 uds. · asignado a Pedro Ajú", app: "despacho/", btn: "Despachos" },
     { paso: 2, p: "a", cat: "LIB", q: "3 pedidos de hoy: Antigua, Cobán y Majadas", por: "1,180 uds. · sin asignar: asígnalos en Resurtido", app: "despacho/", btn: "Despachos" },
@@ -341,7 +341,7 @@ function pintar() {
 
   // reparación
   const r = d.reparacion;
-  if (!r) { $("#repFecha").textContent = ""; $("#rep").innerHTML = `<p class="muted" style="margin:0">Todavía no hay reporte de reparación. Cuando Reparación entregue su Excel, se conecta aquí.</p>`; return; }
+  if (!r) { $("#repFecha").textContent = ""; $("#rep").innerHTML = `<p class="muted" style="margin:0">Todavía no hay reporte de reparación. Cuando llegue el Excel, se conecta aquí.</p>`; return; }
   $("#repFecha").textContent = r.fecha;
   $("#rep").innerHTML = `<div class="kpis" style="grid-template-columns:repeat(3,1fr)">
     <div class="kpi"><span class="t">Entraron</span><span class="v">${r.entraron}</span></div>

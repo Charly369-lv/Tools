@@ -487,7 +487,7 @@ function vProveedores() {
   v.innerHTML = `<section class="card">
     <div class="row between">
       <div class="row"><div class="seg" role="group" aria-label="Vista"><button type="button" data-vp="rent" aria-pressed="${V.vistaProv !== "rep"}">Rentabilidad</button><button type="button" data-vp="rep" aria-pressed="${V.vistaProv === "rep"}">Como mi reporte</button></div>
-        <select id="fFab" title="Fabricante: la empresa madre (ej. Penguin Random House junta todas las Random)"><option value="">Todos los fabricantes</option>${[...new Set(D.prov.map(p => p.f || p.n))].sort().map(n => `<option${V.fab === n ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>
+        <select id="fFab" title="Fabricante: la empresa madre (junta todas las casas de un mismo grupo)"><option value="">Todos los fabricantes</option>${[...new Set(D.prov.map(p => p.f || p.n))].sort().map(n => `<option${V.fab === n ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>
         <input id="fBus" type="search" placeholder="Buscar proveedor…" value="${esc(V.filtro)}" style="width:220px">
         <select id="fCol"><option value="">Todos los colores</option>${["v", "a", "n", "r"].map(k => `<option value="${k}"${V.color === k ? " selected" : ""}>${NOMBRE[k]}</option>`).join("")}<option value="e"${V.color === "e" ? " selected" : ""}>Estratégicos</option><option value="c"${V.color === "c" ? " selected" : ""}>Consignación</option></select></div>
       <button type="button" class="ghost" id="bXls">Descargar Excel</button></div>
@@ -624,7 +624,7 @@ function vAjustes() {
     <div class="row">${(D.mon || []).filter(m => m.n !== "GTQ").map(m => `<label class="f">${esc(m.n)}<input class="num" data-tcm="${esc(m.n)}" type="number" step="0.01" min="0" value="${AJ.tcCost[m.n] != null ? AJ.tcCost[m.n] : ""}" placeholder="${num(m.q, 4)}"${dis}></label>`).join("") || '<span class="small">Las monedas aparecen después de la próxima sincronización.</span>'}</div>
     <div class="row"><label class="f">Meta de margen sobre el PVP (%)<input class="num" id="aMeta" type="number" min="1" max="95" value="${AJ.meta}"${dis}></label>
     <label class="f">Margen mínimo (%)<input class="num" id="aMin" type="number" min="1" max="95" value="${AJ.minMargen}"${dis}></label></div>
-    <p class="small" style="margin:0">La meta se cambia por proveedor en su ficha (por ejemplo, 85 % para HEM). El PVP y el costo van con IVA.</p>
+    <p class="small" style="margin:0">La meta se cambia por proveedor en su ficha (por ejemplo, 85 % para uno). El PVP y el costo van con IVA.</p>
   </section>
   <section class="card"><h2>Reglas del semáforo</h2>
     <table><thead><tr><th></th><th class="n">GMROI</th><th class="n">Años de inventario</th></tr></thead><tbody>

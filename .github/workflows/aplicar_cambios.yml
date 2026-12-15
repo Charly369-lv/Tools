@@ -25,7 +25,7 @@ on:
         required: false
         default: "20000"
       deshacer:
-        description: "Para deshacer: ruta de un registro, ej. sync/cambios/registro/2026-11-27_1530.json (déjalo vacío normalmente)"
+        description: "Para deshacer: ruta de un registro, ej. sync/cambios/registro/2026-11-27_1530.enc (déjalo vacío normalmente)"
         required: false
         default: ""
 
@@ -45,12 +45,15 @@ jobs:
       ODOO_DB: ${{ secrets.ODOO_DB }}
       ODOO_WRITE_USER: ${{ secrets.ODOO_WRITE_USER }}
       ODOO_WRITE_API_KEY: ${{ secrets.ODOO_WRITE_API_KEY }}
+      CLAVE_REGISTRO: ${{ secrets.CLAVE_REGISTRO }}
+      CLAVE_EXISTENCIAS: ${{ secrets.CLAVE_EXISTENCIAS }}
       MAXP: ${{ inputs.max_productos }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - run: pip install -q cryptography
       - name: Cambios en Odoo
         run: |
           ARGS=""
@@ -66,6 +69,14 @@ jobs:
           [ "${{ inputs.incluir_bazar }}" = "true" ] && ARGS="$ARGS --incluir-bazar"
           [ -n "${{ inputs.deshacer }}" ] && ARGS="$ARGS --deshacer ${{ inputs.deshacer }}"
           python sync/aplicar_cambios.py $ARGS
+      - name: Detalle cifrado
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: detalle
+          path: detalle.enc
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Guardar registro
         if: inputs.modo == 'aplicar'
         run: |

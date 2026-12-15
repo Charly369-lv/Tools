@@ -442,15 +442,15 @@ def main():
             inac.append([c, r, clean(p.get("name") or "")])
         dump(os.path.join(a.out, "pedidos", "inactivos.json"), {"v": version, "p": inac})
         print(f"  {len(inac):,} productos archivados para el revisor de pedidos")
-    try:  # productos liquidados en sistema anterior (sistema anterior): aviso en el revisor de pedidos
+    try:  # productos liquidados en el sistema anterior: aviso en el revisor de pedidos
         liq = o.search_read_all("product.template", [["product_tag_ids.name", "=", "Liquidado (sistema anterior)"], ["active", "in", [True, False]]],
                                 ["barcode", "default_code"])
         lc = sorted({re.sub(r"\D", "", str(x.get("barcode") or "")) for x in liq} - {""})
         lr = sorted({clean(x.get("default_code") or "") for x in liq} - {""})
         dump(os.path.join(a.out, "pedidos", "liquidados.json"), {"v": version, "c": lc, "r": lr})
-        print(f"  {len(liq):,} productos liquidados en sistema anterior para el revisor de pedidos")
+        print(f"  {len(liq):,} productos liquidados en el sistema anterior para el revisor de pedidos")
     except Exception as e:
-        print("  Aviso: no se pudo publicar la lista de liquidados en sistema anterior.", e)
+        print("  Aviso: no se pudo publicar la lista de liquidados en el sistema anterior.", e)
     with open(os.path.join(a.out, "ultima-sincronizacion.json"), "w", encoding="utf-8") as f:
         json.dump({"fecha_utc": version, "productos": stats["productos"], "en_bazar": stats["en_bazar"],
                    "ubicaciones": len(locations) if locations else None, "modo_api": o.mode}, f, ensure_ascii=False, indent=1)

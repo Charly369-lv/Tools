@@ -18,17 +18,27 @@ jobs:
       ODOO_DB: ${{ secrets.ODOO_DB }}
       ODOO_USER: ${{ secrets.ODOO_USER }}
       ODOO_API_KEY: ${{ secrets.ODOO_API_KEY }}
+      CLAVE_REGISTRO: ${{ secrets.CLAVE_REGISTRO }}
+      CLAVE_EXISTENCIAS: ${{ secrets.CLAVE_EXISTENCIAS }}
       SCRIPT: ${{ inputs.script }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - run: pip install -q cryptography
       - name: Exportar
         run: |
           echo "$SCRIPT" | grep -Eq '^[a-z_]+$' || { echo "Nombre no válido"; exit 1; }
-          python "sync/exportar/$SCRIPT.py"
-          for f in salida/*; do echo "=====INICIO $f"; base64 -w0 "$f"; echo; echo "=====FIN"; done
+          python "sync/exportar/$SCRIPT.py" > /tmp/registro.txt 2>&1 || { echo "La exportación falló (el detalle no se muestra: este registro es público)"; exit 1; }
+          python - <<'PY'
+          import base64, glob, os, sys
+          sys.path.insert(0, "sync")
+          import registro_seguro as rs
+          for f in glob.glob("salida/*"):
+              rs.guardar(f + ".enc", {"nombre": os.path.basename(f), "b64": base64.b64encode(open(f, "rb").read()).decode()})
+              os.remove(f)
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: salida

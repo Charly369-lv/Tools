@@ -153,9 +153,9 @@ def main():
     if a.aplicar and registro:
         os.makedirs(os.path.join(HERE, "cambios", "registro"), exist_ok=True)
         hoy = dt.datetime.now(dt.timezone(dt.timedelta(hours=-6))).strftime("%Y-%m-%d_%H%M")
-        ruta = os.path.join(HERE, "cambios", "registro", f"bazar_{hoy}.json")
-        with open(ruta, "w", encoding="utf-8") as fh:
-            json.dump({"fecha": hoy, "tarea": "preparar bazar", "cambios": registro}, fh, ensure_ascii=False, indent=1)
+        ruta = os.path.join(HERE, "cambios", "registro", f"bazar_{hoy}.enc")
+        import registro_seguro as rs
+        rs.guardar(ruta, {"fecha": hoy, "tarea": "preparar bazar", "cambios": registro})
         print(f"\nRegistro: {os.path.relpath(ruta)}")
 
 

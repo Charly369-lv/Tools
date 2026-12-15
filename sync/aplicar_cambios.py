@@ -26,12 +26,13 @@ Uso:
   python sync/aplicar_cambios.py                    # simula
   python sync/aplicar_cambios.py --aplicar          # escribe en Odoo
   python sync/aplicar_cambios.py --aplicar --incluir-bazar
-  python sync/aplicar_cambios.py --deshacer sync/cambios/registro/2026-11-27_1530.json --aplicar
+  python sync/aplicar_cambios.py --deshacer sync/cambios/registro/2026-11-27_1530.enc --aplicar
 """
 import argparse
 import collections
 import datetime as dt
 import json
+import io
 import os
 import re
 import unicodedata
@@ -41,6 +42,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from sync_odoo import Odoo, as_text, find_field, fields_get_es  # noqa: E402
+import registro_seguro as rs  # noqa: E402
 
 CAMBIOS = os.path.join(HERE, "cambios")
 PENDIENTE = os.path.join(CAMBIOS, "pendiente.json")
@@ -51,7 +53,7 @@ RESUMEN = []   # líneas que la app muestra al terminar
 def aviso(nivel, titulo, texto):
     """Anotación de GitHub (la app la lee con la API): nivel notice o error."""
     esc = lambda t: str(t).replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-    print(f"::{nivel} title={esc(titulo).replace(':', '%3A').replace(',', '%2C')}::{esc(texto)}", flush=True)
+    print(f"::{nivel} title={esc(titulo).replace(':', '%3A').replace(',', '%2C')}::{esc(texto)}", file=sys.__stdout__, flush=True)
 
 
 def limpio(s):
@@ -503,12 +505,12 @@ def archivar_no_usar(o, w):
 
 
 def etiquetar_liquidados(o, w, regla):
-    """Pone la etiqueta de liquidación antigua (sistema anterior) a todo lo que tuvo sello o marca de liquidación."""
+    """Pone la etiqueta de liquidación antigua a todo lo que tuvo sello o marca de liquidación."""
     nombre = regla["etiqueta"]
     marca = re.compile(r"^\s*(BAZ\s+)?Z\s+\S|\bLIQ\b|LIQUIDACION(?!ES)|DESCATALOGADO|DESCONTINUA|^\s*BAZ\s|XX\*?\s*NO PEDIR")
     ids = set(regla.get("ids") or [])
     ruta = os.path.join(CAMBIOS, "registro", regla["registro"])
-    for c in json.load(open(ruta, encoding="utf-8"))["cambios"]:
+    for c in rs.leer(ruta)["cambios"]:
         a = c.get("antes", {})
         if "brand_id" in a or any(marca.search(str(a.get(k) or "").upper()) for k in ("name", "x_studio_char_field_49b_1jakalh9u")):
             ids.add(c["id"])
@@ -735,7 +737,7 @@ def aplicar_editoriales(o, w, cambios, cfg):
 
 
 def deshacer(o, w, archivo):
-    reg = json.load(open(archivo, encoding="utf-8"))
+    reg = rs.leer(archivo)
     n = 0
     for r in reversed(reg["cambios"]):
         if r.get("creado"):
@@ -771,9 +773,11 @@ def main():
     if a.deshacer:
         deshacer(o, w, a.deshacer)
         return
+    if a.aplicar:
+        rs.exigir_clave()   # antes de escribir: sin clave no habría cómo guardar el registro para deshacer
     if not os.path.exists(a.archivo):
         raise SystemExit(f"No hay cambios pendientes: falta {os.path.relpath(a.archivo)}.")
-    c = json.load(open(a.archivo, encoding="utf-8"))
+    c = rs.leer(a.archivo)
     aplicar_categorias(o, w, c.get("categorias") or [], "Categorías")
     if c.get("bazar"):
         if a.incluir_bazar:
@@ -830,25 +834,39 @@ def main():
     if a.aplicar and w.registro:
         os.makedirs(os.path.join(CAMBIOS, "registro"), exist_ok=True)
         hoy = dt.datetime.now(dt.timezone(dt.timedelta(hours=-6))).strftime("%Y-%m-%d_%H%M")
-        ruta = os.path.join(CAMBIOS, "registro", f"{hoy}.json")
-        with open(ruta, "w", encoding="utf-8") as fh:
-            json.dump({"fecha": hoy, "archivo": os.path.basename(a.archivo), "cambios": w.registro}, fh, ensure_ascii=False, indent=1)
+        ruta = os.path.join(CAMBIOS, "registro", f"{hoy}.enc")
+        rs.guardar(ruta, {"fecha": hoy, "archivo": os.path.basename(a.archivo), "cambios": w.registro})
         os.makedirs(os.path.join(CAMBIOS, "aplicados"), exist_ok=True)
         if c.get("bazar") and not a.incluir_bazar:   # el bazar sigue pendiente; lo demás ya se aplicó
-            with open(a.archivo, "w", encoding="utf-8") as fh:
-                json.dump({"bazar": c["bazar"]}, fh, ensure_ascii=False, indent=1)
-            shutil.copy(ruta, os.path.join(CAMBIOS, "aplicados", f"{hoy}.json"))
+            rs.guardar(a.archivo, {"bazar": c["bazar"]})
+            shutil.copy(ruta, os.path.join(CAMBIOS, "aplicados", f"{hoy}.enc"))
         else:
-            shutil.move(a.archivo, os.path.join(CAMBIOS, "aplicados", f"{hoy}.json"))
+            rs.guardar(os.path.join(CAMBIOS, "aplicados", f"{hoy}.enc"), c)
+            os.remove(a.archivo)
         print(f"\nRegistro para deshacer: {os.path.relpath(ruta)}")
     print(f"\nTotal: {w.productos:,} productos {'cambiados' if a.aplicar else 'se cambiarían'}.")
     aviso("notice", "Resultado", ("Escrito en Odoo" if a.aplicar else "Simulación (no se cambió nada)") + "\n" + "\n".join(RESUMEN) +
           f"\nTotal: {w.productos:,} productos {'cambiados' if a.aplicar else 'se cambiarían'}.")
 
 
-if __name__ == "__main__":
+def correr():
+    """En GitHub el registro de la corrida es público: ahí solo sale el resumen; el detalle queda cifrado en detalle.enc."""
+    if not os.environ.get("GITHUB_ACTIONS"):
+        return main()
+    buf, real = io.StringIO(), sys.stdout
+    sys.stdout = buf
     try:
         main()
+    finally:
+        sys.stdout = real
+        if rs.claves():
+            rs.guardar("detalle.enc", {"detalle": buf.getvalue()})
+        print("Detalle guardado cifrado (archivo «detalle» de esta corrida).")
+
+
+if __name__ == "__main__":
+    try:
+        correr()
     except SystemExit as e:
         if e.code not in (None, 0):
             aviso("error", "No se pudo escribir", str(e.code)[:1800])

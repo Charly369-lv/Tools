@@ -13,6 +13,7 @@ Qué lee de Odoo (solo lectura, no cambia nada). Solo fin.enc lleva tiendas, com
   - Existencias en ubicaciones internas.
 Uso: python sync/compras.py --out site
 """
+import hashlib
 import argparse
 import collections
 import datetime as dt
@@ -315,10 +316,11 @@ def main():
             CATS.append(madre)
         return CI[madre]
 
+    CERRADO = "29ccf2105f217e26e67a"   # proveedor con el que ya no se trabaja (huella, sin el nombre: el repositorio es público)
     MOVIDOS = [0]
     FAB_DE = collections.defaultdict(collections.Counter)   # proveedor -> Fabricante de sus productos
-    # Proveedor habitual de cada sello (y de cada Fabricante), sin contar a proveedor cerrado: el que más productos de ese sello tiene
-    es_cerrado = lambda nombre: bool(re.search(r"proveedor cerrado", nombre or "", re.I))
+    # Proveedor habitual de cada sello (y de cada Fabricante), sin contar al proveedor cerrado: el que más productos de ese sello tiene
+    es_cerrado = lambda nombre: any(hashlib.sha256(x.encode()).hexdigest()[:20] == CERRADO for x in re.findall(r"[A-Z]+", (nombre or "").upper()))
     por_sello = collections.defaultdict(collections.Counter)
     por_fab = collections.defaultdict(collections.Counter)
     for p_ in P.values():
@@ -338,8 +340,8 @@ def main():
         if p.get("type") == "service" or re.search(r"INTERNO", as_text(p.get("categ_id")) or "", re.I):
             continue
         sup = prov_t.get((p.get("product_tmpl_id") or [0])[0])
-        # proveedor cerrado (ya no hay relación): sus productos pasan al proveedor al que normalmente le compramos ese sello
-        # (o ese Fabricante). Solo se quedan en proveedor cerrado los sellos que únicamente conseguimos por ellos (ej. sello ejemplo).
+        # Proveedor cerrado: sus productos pasan al proveedor al que normalmente le compramos ese sello
+        # (o ese Fabricante). Solo conserva los sellos que no se consiguen con otro.
         alt = None
         if sup and es_cerrado(sup[1]):
             if p.get("brand_id") and por_sello.get(p["brand_id"][0]):
@@ -385,7 +387,7 @@ def main():
             prev = cm.get(str(mo), [0.0] * MESES)
             cm[str(mo)] = [round(a + x, 2) for a, x in zip(prev, serie)]
 
-    print(f"proveedor cerrado: {MOVIDOS[0]:,} productos pasan al proveedor habitual de su sello; los demás son exclusivos de proveedor cerrado")
+    print(f"Proveedores: {MOVIDOS[0]:,} productos pasan al proveedor habitual de su sello")
     oc = [[prov_idx(pp, pais.get(pp, ("", ""))[1]), f, round(m)] for pp, f, m in OC if m > 0]
     cxp = [[prov_idx(pp, pais.get(pp, ("", ""))[1]), f, round(m)] for pp, f, m in CXP if m > 0]
     datos = {

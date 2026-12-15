@@ -14,7 +14,7 @@ on:
       solo_a:
         description: "Prueba: mandar TODO solo a este correo. Para enviar a las tiendas, bórralo Y pon la variable ENVIAR_A_TIENDAS = si"
         required: false
-        default: "ingrid@demuseo.com"
+        default: "prueba"
 
 permissions:
   contents: write   # para guardar la foto del remarcaje después de enviar
@@ -36,8 +36,8 @@ jobs:
       GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
       CORREOS: ${{ secrets.CORREOS }}
       # Seguro: mientras la variable ENVIAR_A_TIENDAS (Settings → Secrets and variables → Actions → Variables)
-      # no diga "si", TODO se manda solo a ingrid@demuseo.com, también en las corridas programadas.
-      SOLO_A: ${{ inputs.solo_a || (vars.ENVIAR_A_TIENDAS != 'si' && 'prueba' || '') }}
+      # no diga "si", TODO se manda solo al correo de prueba (secreto CORREO_PRUEBA o, si falta, la cuenta que envía), también en las corridas programadas.
+      SOLO_A: ${{ (inputs.solo_a == 'prueba' || (!inputs.solo_a && vars.ENVIAR_A_TIENDAS != 'si')) && (secrets.CORREO_PRUEBA || secrets.GMAIL_USER || 'sin-configurar@example.invalid') || inputs.solo_a }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -96,8 +96,8 @@ jobs:
       GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
       CORREOS: ${{ secrets.CORREOS }}
       # Seguro: mientras la variable ENVIAR_A_TIENDAS (Settings → Secrets and variables → Actions → Variables)
-      # no diga "si", TODO se manda solo a ingrid@demuseo.com, también en las corridas programadas.
-      SOLO_A: ${{ inputs.solo_a || (vars.ENVIAR_A_TIENDAS != 'si' && 'prueba' || '') }}
+      # no diga "si", TODO se manda solo al correo de prueba (secreto CORREO_PRUEBA o, si falta, la cuenta que envía), también en las corridas programadas.
+      SOLO_A: ${{ (inputs.solo_a == 'prueba' || (!inputs.solo_a && vars.ENVIAR_A_TIENDAS != 'si')) && (secrets.CORREO_PRUEBA || secrets.GMAIL_USER || 'sin-configurar@example.invalid') || inputs.solo_a }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

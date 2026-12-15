@@ -2,6 +2,7 @@
 
 - `pendiente.json`: lo que se aprobó en el app Revisión de clasificación. El botón "Escribir en Odoo…" lo sube solo y arranca "Aplicar cambios en Odoo" en modo aplicar (después de confirmar). "Descargar archivo" sirve de respaldo para subirlo a mano.
 - En GitHub: Actions → "Aplicar cambios en Odoo" → Run workflow. Primero en modo **simular**; si lo que muestra está bien, otra vez en modo **aplicar**.
+- Todo se guarda **cifrado** (`.enc`), porque el repositorio es público. El registro de la corrida solo muestra el resumen; el detalle queda cifrado en el archivo «detalle».
 - `registro/`: lo que se cambió y cómo estaba antes. Para deshacer, corre el mismo proceso poniendo la ruta del registro en "deshacer".
 - `aplicados/`: archivos de cambios que ya se aplicaron.
 

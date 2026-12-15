@@ -63,7 +63,7 @@
 
     <section>
       <h2><span class="n">02</span>Prueba en la Caja Móvil</h2>
-      <p>La Caja Móvil (FILGUA) ya está lista: usa la lista «Bazar De Museo», pide empleado al entrar, tiene de cajeros a el cajero de prueba y otro cajero de prueba y de supervisor a el supervisor, y solo los gerentes pueden cambiar precios. Los tres ya tienen su PIN.</p>
+      <p>La Caja Móvil (FILGUA) ya está lista: usa la lista «Bazar De Museo», pide empleado al entrar, tiene dos cajeros de prueba y un supervisor, y solo los gerentes pueden cambiar precios. Los tres ya tienen su PIN.</p>
       <p>En la prueba no se cobra nada: se arma un ticket, se revisa y se borra, para no mover inventario ni contabilidad.</p>
       <ol class="pasos">
         <li><div><b>Abra la caja</b><p>En Odoo, entre a Punto de venta y en la tarjeta «Caja Móvil(FILGUA)» toque Abrir caja. Si pide el efectivo de apertura, ponga 0.</p></div></li>
@@ -71,7 +71,7 @@
         <li><div><b>Escanee un libro de bazar</b><p>Por ejemplo <i>Love Letters to the Dead</i>, código 9781250062963. Su precio normal es Q115.</p><p><span class="ok">Correcto:</span> la caja cobra Q29, igual que el Checador.</p></div></li>
         <li><div><b>Escanee un libro que no esté en bazar</b><p><span class="ok">Correcto:</span> cobra su precio normal.</p></div></li>
         <li><div><b>Intente un descuento como cajero</b><p>Toque una línea del ticket y luego «% Desc.» en el teclado de la caja. Pruebe también «Precio».</p><p><span class="ok">Correcto:</span> no lo deja. Puede que los botones salgan apagados o que la caja pida un gerente. Anote cuál de las dos pasó.</p></div></li>
-        <li><div><b>Autorice el descuento como supervisor</b><p>Toque el nombre del cajero arriba, elija el supervisor y escriba su PIN (o pídale a Carlos que lo escriba). Aplique un 10 % en una línea. Luego toque otra vez el nombre y regrese a Allan.</p><p><span class="ok">Correcto:</span> con el supervisor sí deja; al volver a Allan, ya no.</p></div></li>
+        <li><div><b>Autorice el descuento como supervisor</b><p>Toque el nombre del cajero arriba, elija el supervisor y escriba su PIN (o pídale que lo escriba). Aplique un 10 % en una línea. Luego toque otra vez el nombre y regrese al cajero.</p><p><span class="ok">Correcto:</span> con el supervisor sí deja; al volver al cajero, ya no.</p></div></li>
         <li><div><b>Borre el ticket y cierre</b><p>Borre las líneas con la tecla de borrar hasta vaciar el ticket. Después, en el menú de la caja, Cerrar sesión, y confirme con 0.</p></div></li>
         <li><div><b>Mande el resultado</b><p>Escriba a Carlos qué pasó en cada paso, sobre todo en el 5 y el 6. Con eso se decide cómo se explica la autorización en las tiendas.</p></div></li>
       </ol>
@@ -128,10 +128,10 @@
         <details><summary>Un cajero olvidó su PIN.</summary><p>Usted le pone uno nuevo en Empleados, ficha de la persona, Configuración de RH.</p></details>
         <details><summary>Entró un cajero nuevo.</summary><p>Créelo como empleado con su PIN y agréguelo en Básicos de las cajas de su tienda.</p></details>
         <details><summary>Un cajero dejó de trabajar con nosotros.</summary><p>Archive su ficha de empleado. Así ya no aparece en las cajas y su historial de ventas se conserva.</p></details>
-        <details><summary>No hay supervisor en el turno y un cliente necesita un descuento.</summary><p>No se aplica. Por eso cada turno debe tener al menos un supervisor. Si pasa seguido, avise a Carlos.</p></details>
-        <details><summary>Un libro de bazar sale a precio completo.</summary><p>Revise en la caja que la lista de precios sea «Bazar De Museo». Si lo es, el libro entró al bazar después de armar la lista: avise a Carlos para actualizarla.</p></details>
+        <details><summary>No hay supervisor en el turno y un cliente necesita un descuento.</summary><p>No se aplica. Por eso cada turno debe tener al menos un supervisor. Si pasa seguido, avise a Informática.</p></details>
+        <details><summary>Un libro de bazar sale a precio completo.</summary><p>Revise en la caja que la lista de precios sea «Bazar De Museo». Si lo es, el libro entró al bazar después de armar la lista: avise a Informática para actualizarla.</p></details>
         <details><summary>¿Cambia algo en la web o en el Checador?</summary><p>No. La lista «Bazar De Museo» solo la usan las cajas donde usted la ponga. El Checador sigue igual.</p></details>
-        <details><summary>Antes había cuatro libros con un precio especial.</summary><p>Están en la lista «Public Pricelist», que deja de usarse en las cajas que cambien. Si alguno debe seguir con precio especial, avise a Carlos para pasarlo a la lista del bazar.</p></details>
+        <details><summary>Antes había cuatro libros con un precio especial.</summary><p>Están en la lista «Public Pricelist», que deja de usarse en las cajas que cambien. Si alguno debe seguir con precio especial, avise a Informática para pasarlo a la lista del bazar.</p></details>
       </div>
     </section>
 

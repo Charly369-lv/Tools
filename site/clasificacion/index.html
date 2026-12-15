@@ -828,7 +828,16 @@ async function gh(ruta, opc = {}) {
   if (!r.ok && r.status !== 404) throw new Error("GitHub respondió " + r.status + ". Intenta de nuevo en un momento.");
   return r.status === 204 ? null : (r.status === 404 ? { _no: true } : r.json());
 }
-function b64utf8(t) { const b = new TextEncoder().encode(t); let s = ""; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return btoa(s); }
+function b64utf8(t) { return b64bytes(new TextEncoder().encode(t)); }
+function b64bytes(b) { let s = ""; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return btoa(s); }
+// El repositorio es público: los cambios viajan cifrados con la misma clave con que se abre esta página
+async function cifrarCambios(obj) {
+  const clave = localStorage.getItem("surtido-clave"); if (!clave) throw new Error("Vuelve a escribir la clave de la página antes de enviar.");
+  const s = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)), it = 310000, a64 = u => b64bytes(new Uint8Array(u));
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(clave), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: s, iterations: it, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt"]);
+  return { kdf: "PBKDF2-SHA256", it, s: a64(s), iv: a64(iv), d: a64(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(obj)))) };
+}
 let PEND = null;
 function lineaEj(x) { return `<li>${esc(x.titulo || (Array.isArray(x.antes) ? x.antes.join(", ") : x.antes))}: <span class="small-t">${esc(Array.isArray(x.antes) || !x.titulo ? "" : x.antes + " ")}→ ${esc(x.despues)}</span></li>`; }
 $("escBtn").addEventListener("click", () => {
@@ -849,7 +858,7 @@ $("confSi").addEventListener("click", async () => {
   try {
     const actual = await gh("/contents/" + RUTA + "?ref=main");
     if (!actual._no) throw new Error("Todavía hay cambios esperando en Odoo de un envío anterior. Espera a que termine (unos minutos) y vuelve a intentar.");
-    await gh("/contents/" + RUTA, { method: "PUT", body: JSON.stringify({ message: "Cambios aprobados en Revisión de clasificación", content: b64utf8(JSON.stringify(PEND, null, 1)), branch: "main" }) });
+    await gh("/contents/" + RUTA, { method: "PUT", body: JSON.stringify({ message: "Cambios aprobados en Revisión de clasificación", content: b64utf8(JSON.stringify(await cifrarCambios(PEND))), branch: "main" }) });
     const desde = new Date(Date.now() - 60000).toISOString();
     await gh("/actions/workflows/" + FLUJO + "/dispatches", { method: "POST", body: JSON.stringify({ ref: "main", inputs: { tarea: "cambios aprobados", modo: "aplicar", incluir_bazar: bazar, deshacer: "" } }) });
     $("prepRes").innerHTML = pasos(0);
