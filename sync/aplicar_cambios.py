@@ -342,6 +342,36 @@ def fabricante_lista(o, w, regla):
     RESUMEN.append(f"Fabricante (lista): {n:,} productos; {sum(sin.values()):,} sin fabricante en la lista")
 
 
+def autor_lista(o, w, regla):
+    """Llena "Autor (lista)" (x_autor_id → x_autores) con el autor de texto (x_studio_variedad) en los libros, solo donde está vacío.
+    S/V o vacío → SIN AUTOR. Crea en la lista los autores que falten. regla: {"categoria": "2006 LIBROS"}"""
+    cat = regla.get("categoria", "2006 LIBROS")
+    lista = {r["x_name"]: r["id"] for r in o.search_read_all("x_autores", [], ["x_name"])}
+    prods = o.search_read_all("product.template", [["categ_id.complete_name", "=like", cat + "%"], ["x_autor_id", "=", False]],
+                              ["x_studio_variedad"])
+    grupos = collections.defaultdict(list)
+    for p in prods:
+        t = limpio(p["x_studio_variedad"] or "")
+        if not t or t.upper() in ("S/V", "FALSE"):
+            t = "SIN AUTOR"
+        grupos[t].append(p["id"])
+    nuevos = [n for n in grupos if n not in lista]
+    print(f"Autor (lista): {len(prods):,} libros sin autor de lista; {len(grupos):,} autores distintos, {len(nuevos):,} nuevos en la lista.")
+    if w.aplicar:
+        for k in range(0, len(nuevos), 500):
+            res = o.call("x_autores", "create", [], {"vals_list": [{"x_name": n} for n in nuevos[k:k + 500]]})
+            for n, i in zip(nuevos[k:k + 500], res):
+                lista[n] = i
+    n = 0
+    for t, ids in grupos.items():
+        w.write("product.template", ids, {"x_autor_id": lista.get(t, -1)}, {})
+        n += len(ids)
+    w.registro = [{"modelo": "product.template", "campo": "x_autor_id", "nota": "antes vacío", "ids": [i for v in grupos.values() for i in v]}]
+    print(f"Autor (lista): {n:,} libros {'llenados' if w.aplicar else 'por llenar'}.")
+    print("Más frecuentes:", ", ".join(f"{k} ({len(v)})" for k, v in sorted(grupos.items(), key=lambda x: -len(x[1]))[:15]))
+    RESUMEN.append(f"Autor (lista): {n:,} libros; {len(nuevos):,} autores nuevos en la lista")
+
+
 def aplicar_editoriales(o, w, cambios, cfg):
     if not cambios:
         return
@@ -444,6 +474,8 @@ def main():
         reglas_autor_interno(o, w)
     if c.get("fabricante_por_proveedor"):
         fabricante_por_proveedor(o, w, c["fabricante_por_proveedor"])
+    if c.get("autor_lista"):
+        autor_lista(o, w, c["autor_lista"])
     if c.get("fabricante_lista"):
         fabricante_lista(o, w, c["fabricante_lista"])
     if c.get("reglas_fabricante"):
