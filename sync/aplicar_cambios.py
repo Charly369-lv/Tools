@@ -452,7 +452,7 @@ def limpiar_marcas(o, w):
     RESUMEN.append(f"Marcas: {n_nom:,} nombres, {n_tit:,} títulos de Metadatos")
 
 
-def sello_baz(o, w, filas):
+def sello_baz(o, w, filas, validos=("BAZ",)):
     """Cambia el sello BAZ por el sello original propuesto y la EDITORIAL de Metadatos que dice BAZ."""
     ED = "x_studio_char_field_5p6_1jakala7o"
     marcas = {r["name"].strip(): r["id"] for r in o.search_read_all("product.brand", [], ["name"])}
@@ -464,7 +464,7 @@ def sello_baz(o, w, filas):
     grupos, falta, saltados, n_meta = collections.defaultdict(list), collections.Counter(), 0, 0
     for f in filas:
         p = actual.get(f["id"])
-        if not p or (p["brand_id"] or [0, ""])[1] != "BAZ":
+        if not p or (p["brand_id"] or [0, ""])[1].strip() not in validos:
             saltados += 1
             continue
         if f["sello"] not in marcas:
@@ -674,6 +674,8 @@ def main():
         titulo_formato(o, w, c["titulo_formato"])
     if c.get("sello_baz"):
         sello_baz(o, w, c["sello_baz"])
+    if c.get("sello_vacio"):   # libros sin sello o con sello de relleno
+        sello_baz(o, w, c["sello_vacio"], ("", "BAZ", "S/M", "SM", "S/E", "S/ M"))
     if c.get("limpiar_marcas"):
         limpiar_marcas(o, w)
     if c.get("archivar_no_usar"):
