@@ -530,6 +530,33 @@ def etiquetar_liquidados(o, w, regla):
     RESUMEN.append(f"Etiqueta {nombre}: {len(ids):,} productos")
 
 
+def titulo_formato(o, w, filas):
+    """Llena Título (x_titulo), Formato (x_formato) y el nombre nuevo, producto por producto,
+    solo si el nombre sigue siendo el de "antes"."""
+    ids = [f["id"] for f in filas]
+    actual = {}
+    for i in range(0, len(ids), 2000):
+        for p in o.call("product.template", "read", [ids[i:i + 2000]], {"fields": ["name", "x_titulo", "x_formato"]}):
+            actual[p["id"]] = p
+    n = saltados = 0
+    ejemplos = []
+    for f in filas:
+        p = actual.get(f["id"])
+        if not p or (p["name"] or "").strip() != f["antes"].strip():
+            saltados += 1
+            continue
+        vals = {"name": f["nombre"], "x_titulo": f["titulo"], "x_formato": f.get("formato") or False}
+        w.write("product.template", [f["id"]], vals,
+                {f["id"]: {"name": p["name"], "x_titulo": p["x_titulo"] or False, "x_formato": p["x_formato"] or False}})
+        n += 1
+        if len(ejemplos) < 15:
+            ejemplos.append(f'{p["name"]}  ->  {f["nombre"]}')
+    print(f"Título y formato: {n:,} {'cambiados' if w.aplicar else 'por cambiar'}; {saltados} saltados (el nombre ya cambió).")
+    for e in ejemplos:
+        print("  ", e)
+    RESUMEN.append(f"Título y formato: {n:,}; {saltados} saltados")
+
+
 def aplicar_editoriales(o, w, cambios, cfg):
     if not cambios:
         return
@@ -634,6 +661,8 @@ def main():
         fabricante_por_proveedor(o, w, c["fabricante_por_proveedor"])
     if c.get("etiquetar_liquidados"):
         etiquetar_liquidados(o, w, c["etiquetar_liquidados"])
+    if c.get("titulo_formato"):
+        titulo_formato(o, w, c["titulo_formato"])
     if c.get("sello_baz"):
         sello_baz(o, w, c["sello_baz"])
     if c.get("limpiar_marcas"):
