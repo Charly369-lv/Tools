@@ -570,7 +570,7 @@ def metadatos_publico(o, w):
     """Metadatos (lo que leen la web y el chatbot): título, autor y editorial en forma pública, desde los datos internos."""
     import publico
     T, A, E = "x_studio_char_field_49b_1jakalh9u", "x_studio_char_field_6jq_1jakal40e", "x_studio_char_field_5p6_1jakala7o"
-    ps = o.search_read_all("product.template", [["categ_id.complete_name", "=like", "2006 LIBROS%"], ["qty_available", ">", 0], ["x_titulo", "!=", False]],
+    ps = o.search_read_all("product.template", [["categ_id.complete_name", "=like", "2006 LIBROS%"], ["x_titulo", "!=", False]],
                            ["x_titulo", "x_formato", "x_studio_variedad", "brand_id", T, A, E])
     ta = publico.tildes(p.get(A) for p in ps)
     n = collections.Counter()
