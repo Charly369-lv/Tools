@@ -486,6 +486,22 @@ def sello_baz(o, w, filas):
     RESUMEN.append(f"Sello BAZ: {n:,} libros; {n_meta:,} en Metadatos")
 
 
+def archivar_no_usar(o, w):
+    """Archiva los productos cuyo nombre dice NO USAR y no tienen existencia (ni positiva ni negativa)."""
+    prods = o.search_read_all("product.template", [["name", "ilike", "NO USAR"], ["active", "=", True]], ["name", "qty_available", "type"])
+    arch = [p for p in prods if not p.get("qty_available")]
+    quedan = [p for p in prods if p.get("qty_available")]
+    if arch:
+        w.registro += [{"modelo": "product.template", "id": p["id"], "antes": {"active": True}, "despues": {"active": False}} for p in arch]
+        if w.aplicar:
+            ids = [p["id"] for p in arch]
+            for k in range(0, len(ids), 200):
+                o.call("product.template", "write", [ids[k:k + 200]], {"vals": {"active": False}})
+    print(f"NO USAR: {len(arch)} {'archivados' if w.aplicar else 'por archivar'}; {len(quedan)} no se archivan porque tienen existencia:",
+          ", ".join(f"{p['name']} ({p['qty_available']:g})" for p in quedan[:20]))
+    RESUMEN.append(f"NO USAR: {len(arch)} archivados; {len(quedan)} con existencia")
+
+
 def aplicar_editoriales(o, w, cambios, cfg):
     if not cambios:
         return
@@ -592,6 +608,8 @@ def main():
         sello_baz(o, w, c["sello_baz"])
     if c.get("limpiar_marcas"):
         limpiar_marcas(o, w)
+    if c.get("archivar_no_usar"):
+        archivar_no_usar(o, w)
     if c.get("autor_por_ids"):
         autor_por_ids(o, w, c["autor_por_ids"])
     if c.get("autor_lista"):
