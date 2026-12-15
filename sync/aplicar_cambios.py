@@ -502,6 +502,34 @@ def archivar_no_usar(o, w):
     RESUMEN.append(f"NO USAR: {len(arch)} archivados; {len(quedan)} con existencia")
 
 
+def etiquetar_liquidados(o, w, regla):
+    """Pone la etiqueta de liquidación antigua (sistema anterior) a todo lo que tuvo sello o marca de liquidación."""
+    nombre = regla["etiqueta"]
+    marca = re.compile(r"^\s*(BAZ\s+)?Z\s+\S|\bLIQ\b|LIQUIDACION(?!ES)|DESCATALOGADO|DESCONTINUA|^\s*BAZ\s|XX\*?\s*NO PEDIR")
+    ids = set(regla.get("ids") or [])
+    ruta = os.path.join(CAMBIOS, "registro", regla["registro"])
+    for c in json.load(open(ruta, encoding="utf-8"))["cambios"]:
+        a = c.get("antes", {})
+        if "brand_id" in a or any(marca.search(str(a.get(k) or "").upper()) for k in ("name", "x_studio_char_field_49b_1jakalh9u")):
+            ids.add(c["id"])
+    liq = ["BAZ", "60LIQ", "LIQUIDACION", "LASERLIGHT LIQUIDACION", "WMN LIQUIDACION", "LIQ ARIEL", "LIQ RBA INTEGRAL", "LIQ SIRPUS"]
+    for p in o.search_read_all("product.template", [["brand_id.name", "in", liq], ["active", "in", [True, False]]], ["id"]):
+        ids.add(p["id"])
+    tag = o.call("product.tag", "search", [[["name", "=", nombre]]])
+    if tag:
+        tag = tag[0]
+    elif w.aplicar:
+        tag = o.call("product.tag", "create", [], {"vals_list": [{"name": nombre}]})
+        tag = tag[0] if isinstance(tag, list) else tag
+    ids = sorted(ids)
+    if w.aplicar:
+        for k in range(0, len(ids), 500):
+            o.call("product.template", "write", [ids[k:k + 500]], {"vals": {"product_tag_ids": [(4, tag)]}, "context": {"active_test": False}})
+    w.registro.append({"modelo": "product.tag", "id": tag, "etiqueta": nombre, "productos": ids})
+    print(f"Etiqueta '{nombre}': {len(ids):,} productos {'etiquetados' if w.aplicar else 'por etiquetar'}.")
+    RESUMEN.append(f"Etiqueta {nombre}: {len(ids):,} productos")
+
+
 def aplicar_editoriales(o, w, cambios, cfg):
     if not cambios:
         return
@@ -604,6 +632,8 @@ def main():
         reglas_autor_interno(o, w)
     if c.get("fabricante_por_proveedor"):
         fabricante_por_proveedor(o, w, c["fabricante_por_proveedor"])
+    if c.get("etiquetar_liquidados"):
+        etiquetar_liquidados(o, w, c["etiquetar_liquidados"])
     if c.get("sello_baz"):
         sello_baz(o, w, c["sello_baz"])
     if c.get("limpiar_marcas"):
