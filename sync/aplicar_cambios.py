@@ -536,7 +536,7 @@ def titulo_formato(o, w, filas):
     ids = [f["id"] for f in filas]
     actual = {}
     for i in range(0, len(ids), 2000):
-        for p in o.call("product.template", "read", [ids[i:i + 2000]], {"fields": ["name", "x_titulo", "x_formato"]}):
+        for p in o.call("product.template", "read", [ids[i:i + 2000]], {"fields": ["name", "x_titulo", "x_formato", "brand_id", "x_studio_variedad"]}):
             actual[p["id"]] = p
     n = saltados = 0
     ejemplos = []
@@ -545,7 +545,16 @@ def titulo_formato(o, w, filas):
         if not p or (p["name"] or "").strip() != f["antes"].strip():
             saltados += 1
             continue
-        vals = {"name": f["nombre"], "x_titulo": f["titulo"], "x_formato": f.get("formato") or False}
+        # Nombre: TÍTULO (FORMATO) — AUTOR [SELLO], armado con los datos de la ficha en este momento
+        autor = (p["x_studio_variedad"] or "").strip()
+        sello = (p["brand_id"] or [0, ""])[1].strip()
+        nombre = f["titulo"] + (f' ({f["formato"]})' if f.get("formato") else "")
+        if autor and autor.upper() not in ("SIN AUTOR", "S/V"):
+            nombre += f" — {autor}"
+        if sello and sello.upper() not in ("S/M", "SM", "BAZ", "S/E") and "LIQ" not in sello.upper():
+            nombre += f" [{sello}]"
+        f["nombre"] = nombre
+        vals = {"name": nombre, "x_titulo": f["titulo"], "x_formato": f.get("formato") or False}
         w.write("product.template", [f["id"]], vals,
                 {f["id"]: {"name": p["name"], "x_titulo": p["x_titulo"] or False, "x_formato": p["x_formato"] or False}})
         n += 1
