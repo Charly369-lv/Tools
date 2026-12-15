@@ -36,6 +36,7 @@ generos = sorted(generos, key=len, reverse=True)
 
 def limpiar(p):
     t, notas = norm(p["name"]), []
+    t = re.sub(r"\s+-\s*\d{3,7}$", "", t)          # sufijo de PLU de nombres estilo web («... - 150699»)
     sello = norm((p["brand_id"] or [0, ""])[1])
     autor = norm(p["x_studio_variedad"])
     if sello and t.startswith(sello + " "):
@@ -44,6 +45,7 @@ def limpiar(p):
         t = t[: -len(autor) - 1].strip(" .")
     elif autor and autor not in ("SIN AUTOR", "VARIOS AUTORES", "S/V") and autor in t:
         notas.append("el autor aparece en medio")
+    t = re.sub(r"\s*\b(V\.?\s?V\.?\s?A\.?\s?A\.?|VV\.?\s?AA\.?|VARIOS AUTORES|VARIOS)$", "", t).strip(" .,-")
     for g in generos:
         if t.endswith(" " + g):
             t = t[: -len(g) - 1].strip(" .")
@@ -52,10 +54,16 @@ def limpiar(p):
     for f, pat in FORMATOS:
         if re.search(pat, t):
             formato = f
-            t = re.sub(r"\s*[\(\[]?\s*(" + pat + r")\s*[\)\]]?", " ", t)
+            # dentro de un paréntesis con más texto se quita solo la palabra del formato: «(INCLUYE POSTER - TAPA DURA)»
+            t = re.sub(r"\(([^()]*?)\s*[-,/+]?\s*(?:" + pat + r")\s*[-,/+]?\s*([^()]*)\)",
+                       lambda m: "(" + " ".join(x for x in (m.group(1).strip(" -,/+"), m.group(2).strip(" -,/+")) if x) + ")", t)
+            t = re.sub(r"\s*[\[]?\s*(" + pat + r")\s*[\]]?", " ", t)
             t = re.sub(r"\(\s*\)", "", t)
             break
     t = re.sub(r"\s+", " ", t).strip(" .,-/")
+    m0 = re.match(r"^(EL|LA|LOS|LAS|UN|UNA|UNOS|UNAS|THE)\s+(.+)$", t)   # artículo al final, como en todo el sistema
+    if m0 and "," not in m0.group(2)[-6:]:
+        t = f"{m0.group(2)}, {m0.group(1)}"
     # ¿El título de Metadatos está limpio y coincide?
     m = norm(p.get(TIT))
     if m and not (sello and m.startswith(sello + " ")) and not (autor and len(autor) > 4 and autor in m):
@@ -63,6 +71,9 @@ def limpiar(p):
         for f, pat in FORMATOS:
             mf = re.sub(r"\s*[\(\[]?\s*(" + pat + r")\s*[\)\]]?", " ", mf)
         mf = re.sub(r"\s+", " ", mf).strip(" .,-/")
+        m1 = re.match(r"^(EL|LA|LOS|LAS|UN|UNA|UNOS|UNAS|THE)\s+(.+)$", mf)
+        if m1:
+            mf = f"{m1.group(2)}, {m1.group(1)}"
         if mf == t:
             notas.append("coincide con Metadatos")
         elif len(mf) >= 3:
