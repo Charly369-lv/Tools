@@ -31,7 +31,8 @@ for p in todos:
             if len(palabras) > k:
                 suf[" ".join(palabras[-k:])] += 1
 cats = {norm(re.sub(r"^\d+\s*", "", p["categ_id"][1].split(" / ")[-1])) for p in todos}
-generos = {g for g, c in suf.items() if c >= 25 and not re.search(r"\d", g)} | {c for c in cats if c}
+ART = {"EL", "LA", "LOS", "LAS", "UN", "UNA", "UNOS", "UNAS", "THE", "Y", "DE", "DEL"}
+generos = {g for g, c in suf.items() if c >= 25 and not re.search(r"\d", g) and g.split()[0] not in ART and not g.endswith(",")} | {c for c in cats if c}
 generos = sorted(generos, key=len, reverse=True)
 
 def limpiar(p):
@@ -88,7 +89,7 @@ for p in todos:
         continue
     t, f, notas = limpiar(p)
     a = norm(p["x_studio_variedad"])
-    nombre = t + (f" ({f})" if f else "") + (f" — {a}" if a and a not in ("S/V",) else "")
+    nombre = t + (f" ({f})" if f else "") + (f" — {a}" if a and a not in ("S/V", "SIN AUTOR") else "")
     rev = "" if "coincide con Metadatos" in notas else "Revisar"
     filas.append([p["name"].strip(), t, f, a, nombre, rev, "; ".join(notas), p["qty_available"], p["id"]])
 filas.sort(key=lambda r: (r[5] == "", r[0]))
