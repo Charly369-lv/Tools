@@ -627,22 +627,22 @@ def tipo_portada(o, w):
     RESUMEN.append(f"Tipo de portada: {n:,}")
 
 
-REGLA_NOMBRE = """for rec in records:
-    if not rec.x_titulo or not (rec.categ_id.complete_name or '').startswith('2006 LIBROS'):
-        continue
-    t = rec.x_titulo.strip()
-    if rec.x_formato:
-        t += ' (%s)' % rec.x_formato
-    a = ((rec.x_autor_id.x_name if rec.x_autor_id else rec.x_studio_variedad) or '').strip()
-    if a and a != 'SIN AUTOR':
-        t += ' — ' + a
-    s = (rec.brand_id.name or '').strip()
-    if s and s not in ('S/M', 'SM', 'BAZ', 'S/E') and 'LIQ' not in s:
-        t += ' [%s]' % s
-    for lg in ('es_GT', 'en_US'):
-        r = rec.with_context(lang=lg)
-        if r.name != t:
-            r.write({'name': t})
+REGLA_NOMBRE = """for r in records:
+    cat = r.categ_id.complete_name or ''
+    if r.x_titulo and cat.startswith('2006 LIBROS'):
+        n = r.x_titulo.strip()
+        if r.x_formato:
+            n += ' (%s)' % r.x_formato
+        a = (r.x_autor_id.x_name or r.x_studio_variedad or '').strip()
+        if a and a.upper() not in ('SIN AUTOR', 'S/V'):
+            n += ' — ' + a
+        s = (r.brand_id.name or '').strip()
+        if s and s.upper() not in ('S/M', 'SM', 'BAZ', 'S/E') and 'LIQ' not in s.upper():
+            n += ' [%s]' % s
+        for lg in ('es_GT', 'en_US'):
+            rl = r.with_context(lang=lg)
+            if rl.name != n:
+                rl.write({'name': n})
 """
 
 
