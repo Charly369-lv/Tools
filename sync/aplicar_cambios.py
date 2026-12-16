@@ -675,6 +675,21 @@ def nombre_es(o, w):
     RESUMEN.append(f"Nombre en español: {n:,}")
 
 
+def probar_regla(o, w):
+    """Prueba la regla del nombre en un libro sin existencia: se le cambia el nombre y la regla debe devolverlo."""
+    p = o.call("product.template", "search_read", [[["categ_id.complete_name", "=like", "2006 LIBROS%"], ["x_titulo", "!=", False], ["qty_available", "=", 0]]], {"fields": ["name"], "limit": 1, "context": {"lang": "en_US"}})[0]
+    antes_es = o.call("product.template", "read", [[p["id"]]], {"fields": ["name"], "context": {"lang": "es_GT"}})[0]["name"]
+    print("Prueba: inglés =", p["name"][:60], "| español antes =", antes_es[:60])
+    if not w.aplicar:
+        return
+    try:
+        o.call("product.template", "write", [[p["id"]]], {"vals": {"name": "PRUEBA REGLA"}, "context": {"lang": "es_GT"}})
+    finally:
+        for lg in ("es_GT", "en_US"):
+            print("Prueba: después", lg, "=", o.call("product.template", "read", [[p["id"]]], {"fields": ["name"], "context": {"lang": lg}})[0]["name"][:60])
+    RESUMEN.append("Prueba de la regla hecha")
+
+
 def aplicar_editoriales(o, w, cambios, cfg):
     if not cambios:
         return
@@ -791,6 +806,8 @@ def main():
         tipo_portada(o, w)
     if c.get("regla_nombre"):
         regla_nombre(o, w, int(c["regla_nombre"]))
+    if c.get("probar_regla"):
+        probar_regla(o, w)
     if c.get("nombre_es"):
         nombre_es(o, w)
     if c.get("limpiar_marcas"):
