@@ -594,6 +594,39 @@ def metadatos_publico(o, w):
     RESUMEN.append(f"Metadatos: {n[T]:,} títulos, {n[A]:,} autores, {n[E]:,} editoriales")
 
 
+def tipo_portada(o, w):
+    """Metadatos · TIPO PORTADA: pocos valores claros, a partir del Formato interno y de lo que ya traía el campo."""
+    TP = "x_studio_char_field_29i_1jakakkfm"
+    INT = {"TD": "Tapa dura", "BOLSILLO": "Bolsillo", "CARTONE": "Cartoné", "ESTUCHE": "Estuche", "POP-UP": "Pop-up", "+CD": "Con CD", "INTERACTIVO": "Interactivo"}
+    def norma(v):
+        s = (v or "").strip().lower()
+        if not s:
+            return ""
+        if "hardcover" in s or "pasta dura" in s or "tapa dura" in s or s in ("hardback", "cartoné con sobrecubierta"):
+            return "Tapa dura"
+        if "mass" in s or "pocket" in s or "bolsillo" in s:
+            return "Bolsillo"
+        if "board" in s or "carton" in s or "cartón" in s or "cartoné" in s:
+            return "Cartoné"
+        if "paperback" in s or "pasta blanda" in s or "tapa blanda" in s or "rústica" in s or "rustica" in s or s == "softcover":
+            return "Tapa blanda"
+        return v.strip()
+    ps = o.search_read_all("product.template", [["categ_id.complete_name", "=like", "2006 LIBROS%"], "|", [TP, "!=", False], ["x_formato", "!=", False]], ["x_formato", TP])
+    grupos = collections.defaultdict(list)
+    for p in ps:
+        nuevo = INT.get(p["x_formato"] or "") or norma(p.get(TP))
+        if nuevo and nuevo != (p.get(TP) or ""):
+            grupos[(p.get(TP) or False, nuevo)].append(p["id"])
+    n = 0
+    for (antes, nuevo), ids in sorted(grupos.items(), key=lambda kv: -len(kv[1])):
+        for i in range(0, len(ids), 500):
+            w.write("product.template", ids[i:i + 500], {TP: nuevo}, {x: {TP: antes} for x in ids[i:i + 500]})
+        n += len(ids)
+        print(f"  {len(ids):>6,}  {antes or '(vacío)'}  →  {nuevo}")
+    print(f"Tipo de portada: {n:,} {'cambiados' if w.aplicar else 'por cambiar'} de {len(ps):,}")
+    RESUMEN.append(f"Tipo de portada: {n:,}")
+
+
 def aplicar_editoriales(o, w, cambios, cfg):
     if not cambios:
         return
@@ -706,6 +739,8 @@ def main():
         sello_baz(o, w, c["sello_vacio"], ("", "BAZ", "S/M", "SM", "S/E", "S/ M"))
     if c.get("metadatos_publico"):
         metadatos_publico(o, w)
+    if c.get("tipo_portada"):
+        tipo_portada(o, w)
     if c.get("limpiar_marcas"):
         limpiar_marcas(o, w)
     if c.get("archivar_no_usar"):
