@@ -627,6 +627,54 @@ def tipo_portada(o, w):
     RESUMEN.append(f"Tipo de portada: {n:,}")
 
 
+REGLA_NOMBRE = """for rec in records:
+    if not rec.x_titulo or not (rec.categ_id.complete_name or '').startswith('2006 LIBROS'):
+        continue
+    t = rec.x_titulo.strip()
+    if rec.x_formato:
+        t += ' (%s)' % rec.x_formato
+    a = ((rec.x_autor_id.x_name if rec.x_autor_id else rec.x_studio_variedad) or '').strip()
+    if a and a != 'SIN AUTOR':
+        t += ' — ' + a
+    s = (rec.brand_id.name or '').strip()
+    if s and s not in ('S/M', 'SM', 'BAZ', 'S/E') and 'LIQ' not in s:
+        t += ' [%s]' % s
+    for lg in ('es_GT', 'en_US'):
+        r = rec.with_context(lang=lg)
+        if r.name != t:
+            r.write({'name': t})
+"""
+
+
+def regla_nombre(o, w, accion):
+    """La regla que arma el nombre del libro lo escribe en los dos idiomas."""
+    antes = o.call("ir.actions.server", "read", [[accion]], {"fields": ["code"]})[0]["code"]
+    print("Regla del nombre, código anterior:\n" + antes)
+    if w.aplicar and antes != REGLA_NOMBRE:
+        w.registro.append({"modelo": "ir.actions.server", "id": accion, "antes": {"code": antes}, "despues": {"code": REGLA_NOMBRE}})
+        o.call("ir.actions.server", "write", [[accion]], {"vals": {"code": REGLA_NOMBRE}})
+    RESUMEN.append("Regla del nombre: en los dos idiomas")
+
+
+def nombre_es(o, w):
+    """Copia al español el nombre nuevo de los libros (quedó escrito solo en inglés)."""
+    ids = o.call("product.template", "search", [[["categ_id.complete_name", "=like", "2006 LIBROS%"], ["x_titulo", "!=", False]]])
+    n = 0
+    for i in range(0, len(ids), 2000):
+        lote = ids[i:i + 2000]
+        en = {p["id"]: p["name"] for p in o.call("product.template", "read", [lote], {"fields": ["name"], "context": {"lang": "en_US"}})}
+        es = {p["id"]: p["name"] for p in o.call("product.template", "read", [lote], {"fields": ["name"], "context": {"lang": "es_GT"}})}
+        for x in lote:
+            if en.get(x) and en[x] != es.get(x) and (" — " in en[x] or "[" in en[x] or " — " not in (es.get(x) or "")):
+                n += 1
+                w.productos += 1
+                w.registro.append({"modelo": "product.template", "id": x, "idioma": "es_GT", "antes": {"name": es.get(x)}, "despues": {"name": en[x]}})
+                if w.aplicar:
+                    o.call("product.template", "write", [[x]], {"vals": {"name": en[x]}, "context": {"lang": "es_GT"}})
+    print(f"Nombre en español: {n:,} {'cambiados' if w.aplicar else 'por cambiar'} de {len(ids):,}")
+    RESUMEN.append(f"Nombre en español: {n:,}")
+
+
 def aplicar_editoriales(o, w, cambios, cfg):
     if not cambios:
         return
@@ -741,6 +789,10 @@ def main():
         metadatos_publico(o, w)
     if c.get("tipo_portada"):
         tipo_portada(o, w)
+    if c.get("regla_nombre"):
+        regla_nombre(o, w, int(c["regla_nombre"]))
+    if c.get("nombre_es"):
+        nombre_es(o, w)
     if c.get("limpiar_marcas"):
         limpiar_marcas(o, w)
     if c.get("archivar_no_usar"):
