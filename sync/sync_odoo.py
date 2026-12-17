@@ -39,6 +39,8 @@ PAGE = 5000
 
 
 # ----------------------------------------------------------------- conexión
+IDIOMA_NOMBRES = "es_GT"
+
 class Odoo:
     """Cliente mínimo: intenta la API JSON-2 (Odoo 19+) y, si no está, usa /jsonrpc."""
 
@@ -129,6 +131,9 @@ class Odoo:
 
     def call(self, model, method, args=None, kw=None):
         args, kw = args or [], kw or {}
+        # Los nombres de producto se leen en el idioma que usa el personal (el otro idioma puede estar desactualizado).
+        if model in ("product.template", "product.product") and method in ("read", "search_read") and "context" not in kw:
+            kw = dict(kw, context={"lang": IDIOMA_NOMBRES})
         if self.mode == "json2":
             body = dict(kw)
             if method in ("search_read", "search_count", "search") and args:
