@@ -22,3 +22,8 @@ with open("salida/sin_titulo_es.csv", "w", newline="", encoding="utf-8") as f:
                     p["default_code"] or "", p["categ_id"][1].split(" / ")[-1], p["qty_available"], p.get(TIT) or "", p.get(AUT) or "", p.get(ED) or "", p.get("x_studio_isbn") or ""])
 print("CONTROL sin titulo:", len(filas), "| con existencia:", sum(1 for p in filas.values() if p["qty_available"] > 0),
       "| nombre distinto es/en:", sum(1 for i, p in filas.items() if p["name"] != en.get(i)))
+import gzip
+d = gzip.compress(open("salida/sin_titulo_es.csv", "rb").read())
+os.remove("salida/sin_titulo_es.csv")
+for k in range(0, len(d), 300000):
+    open("salida/p%02d" % (k // 300000), "wb").write(d[k:k + 300000])
