@@ -252,7 +252,7 @@ function ejemplo() {
     { paso: 2, p: "r", cat: "ARO", q: "BOD/INT/106730 → Interplaza Xela", por: "Asignado a Ana Pérez ayer · todavía sin recolectar", app: "despacho/", btn: "Despachos" },
     { paso: 2, p: "r", cat: "LIB", q: "BOD/INT/106721 → Miraflores", por: "Aprobado hace 3 días · 412 uds. · asignado a Pedro Ajú", app: "despacho/", btn: "Despachos" },
     { paso: 2, p: "a", cat: "LIB", q: "3 pedidos de hoy: Antigua, Cobán y Majadas", por: "1,180 uds. · sin asignar: asígnalos en Resurtido", app: "despacho/", btn: "Despachos" },
-    { paso: 2, p: "a", cat: "MER", q: "6 productos sin localidad", por: "No se pueden ordenar por pasillo al recolectar · corregir en Odoo", app: "reparto-e88e877f/", btn: "Reparto" },
+    { paso: 2, p: "a", cat: "MER", q: "6 productos sin localidad", por: "No se pueden ordenar por pasillo al recolectar · corregir en el sistema", app: "reparto-e88e877f/", btn: "Reparto" },
     { paso: 3, p: "a", cat: "LIB", q: "Ola de Luis Tzoc: 4 tiendas", por: "Recolectado a las 11:20 · faltan 2 tiendas por completar", app: "despacho/", btn: "Despachos" },
     { paso: 4, p: "r", cat: "MER", q: "BOD/INT/106698 → Portales", por: "Empezó a las 8:10 y sigue sin «Terminar traslado»: la tienda no puede recibir", app: "despacho/", btn: "Despachos" },
     { paso: 5, p: "a", cat: "", q: "2 cajas elegidas al azar", por: "Modo práctica: no frenan la carga, pero hay que hacerlas", app: "despacho/", btn: "Despachos" },
@@ -453,7 +453,7 @@ function armar(enc, t) {
   for (const p of sinEmpezar.slice(0, 8)) toca.push({ paso: 2, p: p.dias > 2 ? "r" : "a", cat: p.cat, q: p.nombre + " → " + p.tienda,
     por: (p.dias ? "Hace " + plural(p.dias, "día hábil", "días hábiles") : "De hoy") + " · " + fmt(p.uds) + " uds. · " + (p.asignado ? "asignado a " + (p.asignadoNombre || p.asignado) : "sin asignar"), app: "despacho/", btn: "Despachos" });
   if (sinEmpezar.length > 8) toca.push({ paso: 2, p: "a", cat: "", q: "Y " + (sinEmpezar.length - 8) + " pedidos más", por: fmt(sinEmpezar.slice(8).reduce((s, p) => s + p.uds, 0)) + " uds.", app: "despacho/", btn: "Despachos" });
-  if (enc.nSinLocalidad) toca.push({ paso: 2, p: "a", cat: "", q: plural(enc.nSinLocalidad, "producto sin localidad", "productos sin localidad"), por: "Están en el resurtido y no se pueden ordenar por pasillo · corregir en Odoo · " + enc.sinLocalidad.slice(0, 3).map(x => x.ref).join(", "), app: "reparto-e88e877f/", btn: "Reparto" });
+  if (enc.nSinLocalidad) toca.push({ paso: 2, p: "a", cat: "", q: plural(enc.nSinLocalidad, "producto sin localidad", "productos sin localidad"), por: "Están en el resurtido y no se pueden ordenar por pasillo · corregir en el sistema · " + enc.sinLocalidad.slice(0, 3).map(x => x.ref).join(", "), app: "reparto-e88e877f/", btn: "Reparto" });
   // 3. Repartir y cerrar cajas: empezados hace menos de 4 horas
   const viejos = new Set((t.sinTerminar || []).map(x => x.traslado));
   for (const p of ped.filter(p => (p.estado === "en empaque" || p.cajas) && !viejos.has(p.nombre))) toca.push({ paso: 3, p: "a", cat: p.cat, q: p.nombre + " → " + p.tienda, por: plural(p.cajas, "caja cerrada", "cajas cerradas") + " · " + fmt(p.uds) + " uds. pedidas", app: "despacho/", btn: "Despachos" });

@@ -1,8 +1,8 @@
-"""Aplica en Odoo los cambios aprobados en el app Revisión de clasificación.
+"""Aplica en el sistema los cambios aprobados en el app Revisión de clasificación.
 
-Odoo es la fuente de verdad: este script es la ÚNICA pieza que escribe en Odoo, y solo hace lo que el usuario aprobó.
+Odoo es la fuente de verdad: este script es la ÚNICA pieza que escribe en el sistema, y solo hace lo que el usuario aprobó.
 
-Entrada: sync/cambios/pendiente.json (lo descarga el app con "Preparar cambios para Odoo" y el usuario lo sube al repo):
+Entrada: sync/cambios/pendiente.json (lo descarga el app con "Preparar cambios para el sistema" y el usuario lo sube al repo):
   {
     "categorias":  [{"id": <id de product.template>, "titulo": "...", "antes": "2006 LIBROS / 30072 NARRATIVA", "despues": "2006 LIBROS / 30082 ..."}],
     "bazar":       [{"id": ..., "titulo": "...", "antes": "2006 LIBROS / 30114 BAZAR 40%", "despues": "2006 LIBROS / 30042 ...", "bazar": "BAZAR 40%"}],
@@ -24,7 +24,7 @@ Secretos: ODOO_URL, ODOO_DB y un usuario con permiso de escritura en ODOO_WRITE_
 
 Uso:
   python sync/aplicar_cambios.py                    # simula
-  python sync/aplicar_cambios.py --aplicar          # escribe en Odoo
+  python sync/aplicar_cambios.py --aplicar          # escribe en el sistema
   python sync/aplicar_cambios.py --aplicar --incluir-bazar
   python sync/aplicar_cambios.py --deshacer sync/cambios/registro/2026-11-27_1530.enc --aplicar
 """
@@ -61,7 +61,7 @@ def limpio(s):
 
 
 class Escritor:
-    """Escribe en Odoo (o solo cuenta, si simula) y anota cada valor anterior para poder deshacer."""
+    """Escribe en el sistema (o solo cuenta, si simula) y anota cada valor anterior para poder deshacer."""
 
     def __init__(self, o, aplicar, maximo):
         self.o, self.aplicar, self.maximo = o, aplicar, maximo
@@ -116,7 +116,7 @@ def aplicar_categorias(o, w, cambios, nombre):
             continue
         destino = cats.get(limpio(c["despues"]))
         if not destino:
-            print(f"  ✗ la categoría '{c['despues']}' no existe en Odoo")
+            print(f"  ✗ la categoría '{c['despues']}' no existe en el sistema")
             falta += 1
             continue
         por_destino.setdefault(destino, []).append((c["id"], m2o_id(p["categ_id"])))
@@ -163,7 +163,7 @@ def reglas_autor(o, cfg, reglas):
     """Arma cambios de autor seguros (sin decidir orden de nombres a ciegas):
     - varios: V.V.A.A → VARIOS AUTORES
     - comas: "BRADY,J" / "SMITH , L.J" → "BRADY, J" / "SMITH, L.J"; espacios dobles
-    - minusculas: con coma → solo mayúsculas; sin coma → solo si ya existe en Odoo la misma persona como "APELLIDO, NOMBRE"."""
+    - minusculas: con coma → solo mayúsculas; sin coma → solo si ya existe en el sistema la misma persona como "APELLIDO, NOMBRE"."""
     f = cfg.get("campo_autor") or "x_studio_char_field_6jq_1jakal40e"
     grupos = o.call("product.template", "read_group", [[[f, "!=", False]], [f], [f]], {"lazy": False})
     V = {g[f]: g["__count"] for g in grupos if g.get(f)}
@@ -721,7 +721,7 @@ def aplicar_editoriales(o, w, cambios, cfg):
                 w.write(modelo, [destino["id"]], {"name": despues}, {destino["id"]: {"name": destino["name"]}})
                 print(f"  Editorial '{destino['name']}' se renombra '{despues}'")
             else:
-                print(f"  ✗ no encontré en Odoo ninguna editorial llamada {nombres}")
+                print(f"  ✗ no encontré en el sistema ninguna editorial llamada {nombres}")
                 continue
         otras = [r for r in regs if r["id"] != destino["id"]]
         if not otras:
@@ -754,7 +754,7 @@ def deshacer(o, w, archivo):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--aplicar", action="store_true", help="escribir en Odoo (sin esto, solo simula)")
+    ap.add_argument("--aplicar", action="store_true", help="escribir en el sistema (sin esto, solo simula)")
     ap.add_argument("--incluir-bazar", action="store_true", help="también devolver la categoría a los libros de bazar")
     ap.add_argument("--max-productos", type=int, default=5000)
     ap.add_argument("--archivo", default=PENDIENTE)
@@ -768,7 +768,7 @@ def main():
     o = Odoo(env["ODOO_URL"], env["ODOO_DB"], env["ODOO_WRITE_USER"], env["ODOO_WRITE_API_KEY"])
     o.connect()
     w = Escritor(o, a.aplicar, a.max_productos)
-    print(("ESCRIBIENDO EN ODOO" if a.aplicar else "SIMULACIÓN: no se cambia nada en Odoo") + "\n")
+    print(("ESCRIBIENDO EN ODOO" if a.aplicar else "SIMULACIÓN: no se cambia nada en el sistema") + "\n")
 
     if a.deshacer:
         deshacer(o, w, a.deshacer)
@@ -845,7 +845,7 @@ def main():
             os.remove(a.archivo)
         print(f"\nRegistro para deshacer: {os.path.relpath(ruta)}")
     print(f"\nTotal: {w.productos:,} productos {'cambiados' if a.aplicar else 'se cambiarían'}.")
-    aviso("notice", "Resultado", ("Escrito en Odoo" if a.aplicar else "Simulación (no se cambió nada)") + "\n" + "\n".join(RESUMEN) +
+    aviso("notice", "Resultado", ("Escrito en el sistema" if a.aplicar else "Simulación (no se cambió nada)") + "\n" + "\n".join(RESUMEN) +
           f"\nTotal: {w.productos:,} productos {'cambiados' if a.aplicar else 'se cambiarían'}.")
 
 

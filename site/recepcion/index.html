@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Sube la factura del proveedor y ve qué productos ya existen en Odoo, cuáles hay que crear y en qué categoría.">
+<meta name="description" content="Sube la factura del proveedor y ve qué productos ya existen en el sistema, cuáles hay que crear y en qué categoría.">
 <link rel="icon" href="../favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="../icono-180.png">
 <title>Recepción de facturas De Museo</title>
@@ -141,8 +141,8 @@ td .num, .tile b, td.num { font-family: var(--f-num); }
 <main class="pad"><div class="inner">
   <section class="card" id="stepLoad">
     <div style="display:grid;gap:6px">
-      <h2>¿Qué productos de esta factura ya están en Odoo?</h2>
-      <p class="muted">Sube la factura del proveedor antes de ingresarla al sistema. Cada línea se busca en Odoo por ISBN, código de barras o item: te dice cuáles ya existen, cuáles hay que crear y propone su categoría. El archivo no sale de este equipo.</p>
+      <h2>¿Qué productos de esta factura ya están en el sistema?</h2>
+      <p class="muted">Sube la factura del proveedor antes de ingresarla al sistema. Cada línea se busca en el sistema por ISBN, código de barras o item: te dice cuáles ya existen, cuáles hay que crear y propone su categoría. El archivo no sale de este equipo.</p>
     </div>
     <div id="catStatus" class="muted"><span id="catMsg">Cargando catálogo…</span><div class="loadbar" style="margin-top:6px"><i id="catBar"></i></div></div>
     <label class="drop" id="drop" for="file">
@@ -179,7 +179,7 @@ td .num, .tile b, td.num { font-family: var(--f-num); }
     <div class="row" style="justify-content:space-between">
       <h2 id="resTitle">Resultado</h2>
       <div class="row">
-        <button type="button" id="btnNuevos">Descargar nuevos para Odoo</button>
+        <button type="button" id="btnNuevos">Descargar nuevos para el sistema</button>
         <button type="button" class="ghost" id="btnXlsx">Descargar factura revisada</button>
       </div>
     </div>
@@ -191,10 +191,10 @@ td .num, .tile b, td.num { font-family: var(--f-num); }
       <span class="muted" id="qInfo"></span>
     </div>
     <div class="tbl"><table>
-      <thead><tr><th>#</th><th>Estado</th><th>En la factura</th><th>En Odoo</th><th class="num">Cant.</th></tr></thead>
+      <thead><tr><th>#</th><th>Estado</th><th>En la factura</th><th>En el sistema</th><th class="num">Cant.</th></tr></thead>
       <tbody id="tb"></tbody>
     </table></div>
-    <p class="muted">Las líneas en amarillo hay que revisarlas a mano: el ISBN viene con error, el producto está archivado en Odoo, o solo se parece por el título (puede ser otra edición). Elige en la lista si es el mismo o si es nuevo. En los nuevos, revisa la categoría propuesta, sobre todo las de confianza baja.</p>
+    <p class="muted">Las líneas en amarillo hay que revisarlas a mano: el ISBN viene con error, el producto está archivado en el sistema, o solo se parece por el título (puede ser otra edición). Elige en la lista si es el mismo o si es nuevo. En los nuevos, revisa la categoría propuesta, sobre todo las de confianza baja.</p>
   </section>
 </div></main>
 
@@ -206,7 +206,7 @@ window.excelListo = new Promise(function (ok) {
 });
 </script>
 <script>
-// Catálogo: el mismo que usa el checador (../checador/), sincronizado cada noche con Odoo.
+// Catálogo: el mismo que usa el checador (../checador/), sincronizado cada noche con el sistema.
 // Producto: [código, referencia (item), título, autor, editorial, precio, tema, precioBazar?, %descuento?]
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -255,7 +255,7 @@ async function loadCatalog() {
   await loadCategorias();
   buildModel();
   catReady = true;
-  $("catMsg").textContent = (CAT_OF ? "" : "Catálogo listo (las categorías de Odoo llegan con la próxima sincronización) · ") + "Catálogo de Odoo listo · " + codigoVersion(b.v, CAT.length, b.bz.length);
+  $("catMsg").textContent = (CAT_OF ? "" : "Catálogo listo (las categorías del sistema llegan con la próxima sincronización) · ") + "Catálogo del sistema listo · " + codigoVersion(b.v, CAT.length, b.bz.length);
   $("catBar").parentElement.hidden = true;
   if (pendingRun) { const f2 = pendingRun; pendingRun = null; f2(); }
 }
@@ -312,7 +312,7 @@ function inactiveFor(code, ref) {
   const r = norm(String(ref ?? "").trim()); if (r && INAC_R.has(r)) return INAC_R.get(r);
   return null;
 }
-// Parecido por título: palabras en común entre el título de la factura y el de Odoo
+// Parecido por título: palabras en común entre el título de la factura y el del sistema
 function byName(name) {
   const q = tokens(name);
   if (!q.length) return [];
@@ -333,7 +333,7 @@ function byName(name) {
 
 
 // ---------- categoría propuesta ----------
-// Aprende de Odoo (categorias.json: categoría de cada producto del catálogo, en la misma posición)
+// Aprende del sistema (categorias.json: categoría de cada producto del catálogo, en la misma posición)
 // y de Google Books (autor, editorial y temas por ISBN). Más adelante: Metabooks y DILVE.
 const CATS_BASE = ["2001 AROMAS / 30002 ACCESORIOS DE AROMAS", "2001 AROMAS / 30008 ACEITES", "2001 AROMAS / 30035 DIFUSORES", "2001 AROMAS / 30044 ESCENCIAS", "2001 AROMAS / 30055 INCIENSOS", "2001 AROMAS / 30096 PIPAS", "2001 AROMAS / 30109 VELAS", "2002 HOGAR / 30003 ACCESORIOS DE COCINA Y MESA", "2002 HOGAR / 30004 ACCESORIOS DE HOGAR", "2002 HOGAR / 30029 CONTENEDORES", "2002 HOGAR / 30032 DECORACIÓN DEL HOGAR", "2002 HOGAR / 30040 ELECTRONICO", "2002 HOGAR / 30052 HIDRATACIÓN Y ALMACENAMIENTO DE ALIMENTOS", "2002 HOGAR / 30053 HIGIENE", "2002 HOGAR / 30063 JUGUETES", "2002 HOGAR / 30065 MASAJES", "2002 HOGAR / 30069 MUEBLES", "2002 HOGAR / 30099 REGALOS VARIOS", "2002 HOGAR / 30100 REVISAR", "2002 HOGAR / 30105 TÉ", "2002 HOGAR / 30106 TEXTILES", "2002 HOGAR / 30108 VAJILLA", "2002 HOGAR / 30113 OTROS HOGAR", "2003 INTERNO / 30057 INTERNO", "2004 JUEGOS DE MESA / 30060 JUEGOS CLASICOS", "2004 JUEGOS DE MESA / 30061 JUEGOS DE MATERIALES", "2004 JUEGOS DE MESA / 30062 JUEGOS DE SALON", "2004 JUEGOS DE MESA / 30071 MUÑECOS Y PELUCHES", "2005 LIBRERIA VARIOS / 30001 ACCESORIO DE LIBROS", "2005 LIBRERIA VARIOS / 30013 APUNTES", "2005 LIBRERIA VARIOS / 30095 PINTURAS", "2005 LIBRERIA VARIOS / 30103 TARJETAS VARIAS", "2005 LIBRERIA VARIOS / 30107 UTILES", "2006 LIBROS / 30014 ARQUITECTURA Y DISEÑO", "2006 LIBROS / 30015 ARTE", "2006 LIBROS / 30016 ASTROLOGIA", "2006 LIBROS / 30017 ASTRONOMIA", "2006 LIBROS / 30018 AUDIOLIBROS", "2006 LIBROS / 30019 AUTOAYUDA Y SUPERACION PERSONAL", "2006 LIBROS / 30021 BIOGRAFIAS", "2006 LIBROS / 30024 BUDISMO", "2006 LIBROS / 30026 CINE Y MUSICA", "2006 LIBROS / 30027 COCINA", "2006 LIBROS / 30028 COMIC Y MANGA", "2006 LIBROS / 30033 DEPORTES", "2006 LIBROS / 30034 DICCIONARIOS Y ENCICLOPEDIAS", "2006 LIBROS / 30037 DISEÑO Y DECORACION", "2006 LIBROS / 30038 ECONOMIA", "2006 LIBROS / 30039 EDUCACION", "2006 LIBROS / 30042 EMPRESA Y LIDERAZGO", "2006 LIBROS / 30043 ENSAYO Y NO FICCION", "2006 LIBROS / 30045 ESOTERISMO Y OCULTISMO", "2006 LIBROS / 30046 ESPIRITUALIDAD Y RELIGION", "2006 LIBROS / 30047 FENG SHUI", "2006 LIBROS / 30048 FILOSOFIA Y PSICOLOGIA", "2006 LIBROS / 30049 FOTOGRAFIA", "2006 LIBROS / 30050 GUIAS TURISTICAS", "2006 LIBROS / 30054 HISTORIA", "2006 LIBROS / 30056 INFANTIL", "2006 LIBROS / 30058 JARDINERIA", "2006 LIBROS / 30064 LGBTQ+", "2006 LIBROS / 30067 MEDITACION", "2006 LIBROS / 30068 MODA", "2006 LIBROS / 30070 MUJER", "2006 LIBROS / 30072 NARRATIVA", "2006 LIBROS / 30073 NARRATIVA CLASICA", "2006 LIBROS / 30074 NARRATIVA DE TERROR", "2006 LIBROS / 30075 NARRATIVA EN INGLES", "2006 LIBROS / 30076 NARRATIVA EROTICA", "2006 LIBROS / 30077 NARRATIVA FANTASTICA Y DE FICCION", "2006 LIBROS / 30078 NARRATIVA GUATEMALTECA", "2006 LIBROS / 30079 NARRATIVA HISTORICA", "2006 LIBROS / 30080 NARRATIVA ILUSTRADA", "2006 LIBROS / 30081 NARRATIVA JUVENIL", "2006 LIBROS / 30082 NARRATIVA POLICIACA NEGRA", "2006 LIBROS / 30086 PADRES", "2006 LIBROS / 30087 PAQUETES ESPECIALES", "2006 LIBROS / 30088 PAREJA", "2006 LIBROS / 30089 PASATIEMPOS", "2006 LIBROS / 30094 PINTURA Y DIBUJO", "2006 LIBROS / 30097 POESIA", "2006 LIBROS / 30098 POLITICA Y SOCIEDAD", "2006 LIBROS / 30101 SALUD Y BIENESTAR", "2006 LIBROS / 30102 SEXUALIDAD", "2006 LIBROS / 30104 TAROT", "2006 LIBROS / 30110 NARRATIVA ROMANTICA", "2006 LIBROS / 30114 BAZAR 1", "2006 LIBROS / 30115 BAZAR 2", "2006 LIBROS / 30116 BAZAR 3", "2007 MODAS Y ACCESORIOS / 30005 ACCESORIOS DE MODA", "2007 MODAS Y ACCESORIOS / 30006 ACCESORIOS PARA DAMA", "2007 MODAS Y ACCESORIOS / 30007 ACCESORIOS PARA VIAJE", "2007 MODAS Y ACCESORIOS / 30020 BILLETERAS", "2007 MODAS Y ACCESORIOS / 30022 BISUTERIA", "2007 MODAS Y ACCESORIOS / 30023 BOLSAS PARA DAMA", "2007 MODAS Y ACCESORIOS / 30059 JOYERIA", "2007 MODAS Y ACCESORIOS / 30112 OTROS MODA Y ACCESORIOS", "2007 MODAS Y ACCESORIOS / 30111 ANTEOJOS Y ACCESORIOS", "2008 MUSICA / 30036 DISCOS", "2009 PIEDRAS / 30009 ADORNOS DE PIEDRAS SEMIPRECIOSAS", "2009 PIEDRAS / 30012 AMULETOS", "2009 PIEDRAS / 30030 CRISTALES", "2009 PIEDRAS / 30090 PIEDRAS DECORATIVAS", "2009 PIEDRAS / 30091 PIEDRAS SEMIPRECIOSAS", "2009 PIEDRAS / 30092 PIEDRAS Y MINERALES EN JO", "2009 PIEDRAS / 30093 PIEDRAS Y MINERALES RUSTI", "2010 TEMPORADA / 30010 ADORNOS NAVIDEÑOS", "2010 TEMPORADA / 30011 AGENDAS", "2010 TEMPORADA / 30025 CALENDARIOS", "2010 TEMPORADA / 30031 CUADROS DE TEMPORADA", "2010 TEMPORADA / 30041 EMPAQUES", "2010 TEMPORADA / 30051 HALLOWEEN", "2010 TEMPORADA / 30066 MASCARAS", "2010 TEMPORADA / 30083 NAVIDAD", "2010 TEMPORADA / 30084 ND", "2010 TEMPORADA / 30085 OTROS TEMPORADA"];
 let CATS = CATS_BASE.slice(), CAT_OF = null, catModel = null;
@@ -365,7 +365,7 @@ function buildModel() {
 // "GARCÍA MÁRQUEZ, GABRIEL" y "Gabriel García Márquez" → la misma llave
 const autKey = a => { const t = norm(a).replace(/[^A-Z ]/g, " ").split(/\s+/).filter(x => x.length > 1).sort(); return t.length ? t.join(" ") : ""; };
 
-// Temas de Google Books (en inglés) → subcategoría de Odoo (se busca por el nombre)
+// Temas de Google Books (en inglés) → subcategoría del sistema (se busca por el nombre)
 const GB_MAP = [
   [/JUVENILE FICTION|YOUNG ADULT FICTION/, "NARRATIVA JUVENIL"], [/JUVENILE NONFICTION|PICTURE BOOK|BABY|TODDLER/, "INFANTIL"],
   [/COMICS|GRAPHIC NOVEL|MANGA/, "COMIC Y MANGA"], [/FANTASY|SCIENCE FICTION|DYSTOPIAN/, "NARRATIVA FANTASTICA"],
@@ -413,7 +413,7 @@ function proponer(L) {
     if (!m) return 0; let tot = 0; for (const n of m.values()) tot += n;
     const f = w * Math.min(1, tot / need); for (const [c, n] of m) sc[c] += f * n / tot; return tot;
   };
-  if (M && g.a) for (const a of g.a.split(",")) { const n = share(M.aut.get(autKey(a)), 4, 3); if (n) why.push(`${n} ${n === 1 ? "producto" : "productos"} de ${a.trim()} en Odoo`); }
+  if (M && g.a) for (const a of g.a.split(",")) { const n = share(M.aut.get(autKey(a)), 4, 3); if (n) why.push(`${n} ${n === 1 ? "producto" : "productos"} de ${a.trim()} en el sistema`); }
   if (M && g.e) { const n = share(M.edi.get(norm(g.e).trim()), 1.2, 10); if (n) why.push(`editorial ${g.e}`); }
   for (const cat of g.c || []) { const u = norm(cat); const hit = GB_MAP.find(([re]) => re.test(u)); if (hit) { const i = catByLeaf(hit[1]); if (i >= 0) { sc[i] += 3; why.push(`Google Books: ${cat}`); } } }
   // Palabras del título comparadas con los nombres de lo que ya hay en cada categoría (sirve también para lo que no es libro)
@@ -600,7 +600,7 @@ function classify() {
     L.reason = "";
     if (L.choice != null) { L.st = L.choice >= 0 ? "ok" : "new"; L.how = L.choice >= 0 ? "Elegido a mano por título" : "Marcado como nuevo"; }
     else if (L.p) L.st = "ok";
-    else if (L.inac) { L.st = "rev"; L.reason = "Está archivado en Odoo: reactívalo en lugar de crearlo"; }
+    else if (L.inac) { L.st = "rev"; L.reason = "Está archivado en el sistema: reactívalo en lugar de crearlo"; }
     else if (L.err) { L.st = "rev"; L.reason = L.err + ". Revisa el producto físico"; }
     else if (L.similar) { L.st = "rev"; L.reason = "Hay un producto con nombre parecido. ¿Es el mismo o es otra edición?"; }
     else if (!L.code && !L.ref) { L.st = "rev"; L.reason = "La línea no trae ISBN ni item"; }
@@ -612,9 +612,9 @@ function classify() {
 }
 
 const ST = {
-  ok: { chip: "c-ok", label: "Ya existe en Odoo" },
+  ok: { chip: "c-ok", label: "Ya existe en el sistema" },
   rev: { chip: "c-rev", label: "Revisar" },
-  new: { chip: "c-new", label: "Nuevo · Crear en Odoo" },
+  new: { chip: "c-new", label: "Nuevo · Crear en el sistema" },
 };
 const matchQ = L => { if (!query) return true; const p = L.p || []; return norm([L.code, L.ref, L.name, p[0], p[1], p[2], L.inac && L.inac[1]].join(" ")).includes(query); };
 function render() {
@@ -623,8 +623,8 @@ function render() {
   $("resTitle").innerHTML = `<span class="hnum">${n0(RES.length)}</span> líneas en la factura`;
   $("bigAlert").innerHTML = cnt.rev
     ? `<div class="notice"><b>${n0(cnt.rev)} ${cnt.rev === 1 ? "línea necesita" : "líneas necesitan"} revisión</b> antes de crear los nuevos. Toca "Revisar" para verlas.</div>`
-    : cnt.new ? `<div class="notice ok">Todo revisado: ${n0(cnt.ok)} ya existen y ${n0(cnt.new)} hay que crearlos en Odoo.</div>`
-    : `<div class="notice ok">Todos los productos de esta factura ya existen en Odoo.</div>`;
+    : cnt.new ? `<div class="notice ok">Todo revisado: ${n0(cnt.ok)} ya existen y ${n0(cnt.new)} hay que crearlos en el sistema.</div>`
+    : `<div class="notice ok">Todos los productos de esta factura ya existen en el sistema.</div>`;
   const tiles = [["all", "t-all", "Todas"], ["ok", "t-ok", "Ya existen"], ["rev", "t-rev", "Revisar"], ["new", "t-new", "Nuevos"], ["rep", "t-rep", "Repetidos en la factura"]];
   $("sum").innerHTML = tiles.filter(([k]) => k === "all" || cnt[k]).map(([k, cls, lab]) => `<button type="button" class="tile ${cls}" data-f="${k}" aria-pressed="${filter === k}"><b>${n0(cnt[k])}</b><span>${lab}</span></button>`).join("");
   $("btnNuevos").disabled = !cnt.new;
@@ -636,7 +636,7 @@ function render() {
     const entrada = [L.code && `<span class="mono">${esc(L.code)}</span>`, L.ref && `Item <span class="mono">${esc(L.ref)}</span>`, L.name && esc(L.name)].filter(Boolean).join("<br>");
     let prod = p ? `<span class="pname">${esc(p[2])}</span><br><span class="mono how">${p[1] ? "Item " + esc(p[1]) : "Sin item"}${p[0] ? " · " + esc(p[0]) : ""}</span>${p[4] ? `<br><span class="how">${esc(p[4])}</span>` : ""}`
       : L.inac ? `<span class="pname">${esc(L.inac[2])}</span><br><span class="mono how">Archivado${L.inac[1] ? " · Item " + esc(L.inac[1]) : ""}${L.inac[0] ? " · " + esc(L.inac[0]) : ""}</span>`
-      : `<span class="how">No está en Odoo.</span>`;
+      : `<span class="how">No está en el sistema.</span>`;
     if (L.how) prod += `<br><span class="how">Encontrado por: ${esc(L.how)}</span>`;
     if (L.reason) prod += `<span class="reason">${esc(L.reason)}</span>`;
     if (L.cands.length) {
@@ -649,7 +649,7 @@ function render() {
       const g = L.gb || {}, c = catOf(L), pr = L.prop;
       if (g.a || g.e) prod += `<br><span class="how">${esc([g.a, g.e].filter(Boolean).join(" · "))} <span class="mono">(Google Books)</span></span>`;
       prod += `<div class="catbox"><span class="how">Categoría ${L.cat != null ? "elegida" : "propuesta"}${pr && pr.conf && L.cat == null ? ` <span class="chip conf-${pr.conf}">Confianza ${pr.conf.toLowerCase()}</span>` : ""}</span>
-        <select data-cat="${L.r}" aria-label="Categoría en Odoo">${pr === undefined && L.cat == null ? `<option value="">Proponiendo…</option>` : `<option value="">— Elegir categoría —</option>`}${catOptions().replace(`value="${c}"`, `value="${c}" selected`)}</select>
+        <select data-cat="${L.r}" aria-label="Categoría en el sistema">${pr === undefined && L.cat == null ? `<option value="">Proponiendo…</option>` : `<option value="">— Elegir categoría —</option>`}${catOptions().replace(`value="${c}"`, `value="${c}" selected`)}</select>
         ${pr && pr.why && L.cat == null ? `<span class="how">Por: ${esc(pr.why)}</span>` : ""}</div>`;
     }
     return `<tr class="r-${L.st}"><td class="num how">${L.r + 1}</td><td><span class="chip ${s.chip}">${s.label}</span>${L.rep ? `<br><span class="chip c-rep">Repetido</span>` : ""}</td><td>${entrada}</td><td>${prod}</td><td class="num">${L.qty === "" ? "" : n0(L.qty)}</td></tr>`;
@@ -682,7 +682,7 @@ const STX = { ok: "YA EXISTE", rev: "REVISAR", new: "NUEVO - CREAR EN ODOO" };
 $("btnXlsx").addEventListener("click", () => {
   if (!RES.length) return;
   const width = Math.max(0, ...rows.map(r => r.length));
-  const extra = ["Estado", "Motivo", "Item en Odoo", "Nombre en Odoo", "Código en Odoo", "Cómo se encontró", "Repetido"];
+  const extra = ["Estado", "Motivo", "Item en el sistema", "Nombre en el sistema", "Código en el sistema", "Cómo se encontró", "Repetido"];
   const head = [...Array.from({ length: width }, (_, c) => headerRow >= 0 ? rows[headerRow][c] ?? "" : "Columna " + XLSX.utils.encode_col(c)), ...extra];
   const byR = new Map(RES.map(L => [L.r, L]));
   const out = [head];
@@ -716,7 +716,7 @@ $("btnNuevos").addEventListener("click", () => {
   const sinCat = list.filter(n => !n.cat).length;
   const rev = RES.filter(L => L.st === "rev").length;
   const avisos = [];
-  if (sinCat) avisos.push(`${n0(sinCat)} ${sinCat === 1 ? "producto va" : "productos van"} sin categoría: complétala en el archivo o en Odoo`);
+  if (sinCat) avisos.push(`${n0(sinCat)} ${sinCat === 1 ? "producto va" : "productos van"} sin categoría: complétala en el archivo o en el sistema`);
   if (rev) avisos.push(`quedan ${n0(rev)} líneas en "Revisar" que <b>no</b> van en el archivo: resuélvelas y vuelve a descargar`);
   if (avisos.length) $("bigAlert").innerHTML = `<div class="notice">Se descargaron ${n0(list.length)} productos nuevos. Ojo: ${avisos.join("; ")}.</div>`;
 });

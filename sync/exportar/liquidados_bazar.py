@@ -37,7 +37,7 @@ os.makedirs("salida", exist_ok=True)
 with open("salida/liquidados_sin_bazar.csv", "w", newline="", encoding="utf-8") as f:
     w = csv.writer(f)
     w.writerow(["Código", "Ref.", "Producto", "Sello", "Categoría", "Existencia", "PVP", "Primera entrada", "Última entrada",
-                "Unidades recibidas", "Creado en Odoo"])
+                "Unidades recibidas", "Creado en el sistema"])
     for p in sorted(sin, key=lambda p: (max([d for d, _ in fechas[p["id"]]] or [""]), p["name"])):
         fs = fechas[p["id"]]
         w.writerow([p["barcode"] or "", p["default_code"] or "", p["name"], (p["brand_id"] or [0, ""])[1], (p["categ_id"] or [0, ""])[1],

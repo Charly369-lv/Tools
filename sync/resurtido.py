@@ -159,7 +159,7 @@ def main():
     pf = fields_get_es(o, "product.product", ["string", "type"])
     f_edi = (find_field(pf, ["Editorial"], ("char", "many2one", "selection")) or [None])[0]
     # Localidad del estante en BOD (campo propio "Localidad"); la app de reparto la muestra junto al PLU
-    # En Odoo hay dos campos: x_local (Localidad, el que se usa) y x_localidad (LOCALIDAD, de respaldo si el primero está vacío)
+    # En el sistema hay dos campos: x_local (Localidad, el que se usa) y x_localidad (LOCALIDAD, de respaldo si el primero está vacío)
     f_locs = find_field(pf, ["Localidad", "Ubicación en estante", "Estante"], ("char", "text", "many2one", "selection"))[:2]
     print("Campos de localidad:", ", ".join(f_locs) or "(no encontrado)")
     campos = ["barcode", "default_code", "name", "list_price", "categ_id", "product_tmpl_id", "create_date", "uom_id"] + ([f_edi] if f_edi else []) + f_locs

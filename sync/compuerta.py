@@ -1,4 +1,4 @@
-"""Revisa si Odoo está tranquilo antes de una prueba programada (solo lectura).
+"""Revisa si el sistema está tranquilo antes de una prueba programada (solo lectura).
 
 Cuenta las ventas de caja de los últimos 20 minutos. Si hay más de MAXIMO, escribe ok=false para que
 el flujo no corra la prueba. Deja la decisión en $GITHUB_OUTPUT.

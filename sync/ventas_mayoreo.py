@@ -3,7 +3,7 @@
 Qué publica: SOLO porcentajes de cambio contra el mismo periodo del año anterior (por año, por mes y día a día),
 del total de la cadena. Los montos y las unidades nunca salen de aquí: se calculan en memoria y se descartan.
 
-Qué lee de Odoo (solo lectura): pedidos de venta confirmados y ventas de caja del equipo de ventas de mayoreo
+Qué lee del sistema (solo lectura): pedidos de venta confirmados y ventas de caja del equipo de ventas de mayoreo
 (config.json → ventas_mayoreo.equipo, o la variable EQUIPO_MAYOREO). El valor se mide a PVP: unidades × PVP actual.
 Uso: python sync/ventas_mayoreo.py --out site
 """
@@ -105,7 +105,7 @@ def main():
 
     equipos = o.call("crm.team", "search", [[["name", "ilike", equipo]]], {"context": {"active_test": False}})
     if not equipos:
-        raise SystemExit("No se encontró el equipo de ventas de mayoreo en Odoo.")
+        raise SystemExit("No se encontró el equipo de ventas de mayoreo en el sistema.")
 
     lineas = []   # (fecha, product_id, unidades)
     # Pedidos de venta confirmados del equipo

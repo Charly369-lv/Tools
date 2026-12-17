@@ -226,7 +226,7 @@ function pctDe(pi) {
 }
 function factDe(pi) { const n = D.prov[pi].n; return (AJ.factProv[n] != null && AJ.factProv[n] !== "" ? Number(AJ.factProv[n]) : Number(AJ.factPvp) || 40) / 100; }
 const esConsig = pi => { const p = D.prov[pi], v = AJ.consig[p.n]; return v === true || (v !== false && p.pais === "Guatemala"); };
-// quetzales por unidad de moneda para costear: el que fija la gerencia (USD 7.8) o, si no, el de Odoo
+// quetzales por unidad de moneda para costear: el que fija la gerencia (USD 7.8) o, si no, el del sistema
 function tcCosto(mi) {
   const m = (D.mon || [])[mi]; if (!m || m.n === "GTQ") return 1;
   return AJ.tcCost[m.n] != null && AJ.tcCost[m.n] !== "" ? Number(AJ.tcCost[m.n]) : m.q;
@@ -324,7 +324,7 @@ function razones(p) {
     out.push(`<b>${anios(p.a)} de inventario:</b> es lo que tardaría en venderse lo que ya hay, al ritmo actual${p.a > U.nA ? ". Es demasiado" : ""}.`);
   }
   if (!p.consig && p.v12 > 0 && isFinite(p.mgp)) out.push(`<b>Margen real ${pct(p.mgp)}</b> contra la meta de ${pct(p.meta)}${p.mgp < AJ.minMargen / 100 ? ` y por debajo del mínimo de ${num(AJ.minMargen)} %` : ""}${p.deja > 0 ? `: se dejaron de ganar ${dinero(p.deja)} en ${CALC.PER.nombre}` : ""}.`);
-  if (p.nEst && p.nProd) out.push(`<span class="small">${num(p.nEst)} de ${num(p.nProd)} productos no tienen factura ni precio de proveedor en Odoo; su costo se estimó con la meta de margen.</span>`);
+  if (p.nEst && p.nProd) out.push(`<span class="small">${num(p.nEst)} de ${num(p.nProd)} productos no tienen factura ni precio de proveedor en el sistema; su costo se estimó con la meta de margen.</span>`);
   if (p.m > 0.05) out.push(`<b>${pct(p.m)} del inventario está muerto</b> (sin una sola venta en 12 meses): ${dinero(p.muerto)} que se pueden liquidar.`);
   if (!p.consig && p.c12 > p.cv12 * 1.15 && p.cv12 > 0) out.push(`En ${CALC.PER.nombre} se le compró ${dinero(p.c12)} pero solo se vendió ${dinero(p.cv12)} a costo: <b>el inventario sigue creciendo</b>.`);
   return out;
@@ -338,7 +338,7 @@ function cab() {
     .concat(ROL === "fin" ? [["tiendas", "Tiendas"], ["flujo", "Flujo de caja"]] : []).concat([["ajustes", "Ajustes"]]);
   return `<section class="stack">
     <div class="row between"><div><h1>Compras y rentabilidad</h1>
-      <p class="muted" style="margin:4px 0 0">${DEMO ? "<b>Datos de ejemplo</b> (inventados para ver cómo funciona)" : "Datos de Odoo del " + esc(D.generado)}. Ventas y compras de ${esc(periodo().nombre)}; costo ${AJ.modoCosto === "odoo" ? "de Odoo" : AJ.modoCosto === "pvp" ? "como % del PVP" : "de la última factura con gastos"}. GMROI y años, llevados a un año.</p></div>
+      <p class="muted" style="margin:4px 0 0">${DEMO ? "<b>Datos de ejemplo</b> (inventados para ver cómo funciona)" : "Datos del sistema del " + esc(D.generado)}. Ventas y compras de ${esc(periodo().nombre)}; costo ${AJ.modoCosto === "odoo" ? "del sistema" : AJ.modoCosto === "pvp" ? "como % del PVP" : "de la última factura con gastos"}. GMROI y años, llevados a un año.</p></div>
       <div class="row">
         <label class="f">Período<select id="selPer">${periodos().map(o => `<option value="${o[0]}"${V.periodo === o[0] ? " selected" : ""}>${esc(o[1])}</option>`).join("")}</select></label>
         <label class="f">Área<select id="selArea">${opts.map(o => `<option value="${o[0]}"${V.area === o[0] ? " selected" : ""}>${esc(o[1])}</option>`).join("")}</select></label>
@@ -613,14 +613,14 @@ function vAjustes() {
   <div class="g2">
   <section class="card"><h2>Moneda y costo</h2>
     <label class="f">Tipo de cambio (quetzales por 1 USD)<input class="num" id="aTc" type="number" step="0.01" value="${esc(AJ.tc || "")}" placeholder="${num(D.tc, 2)}"${dis}></label>
-    <p class="small" style="margin:0">Vacío = el de Odoo (${num(D.tc, 4)}).</p>
+    <p class="small" style="margin:0">Vacío = el del sistema (${num(D.tc, 4)}).</p>
     <div class="f" style="font-size:13px;font-weight:700;color:var(--muted)">Cómo se calcula el costo de cada producto</div>
     <label class="row"><input type="radio" name="aModo" value="factura"${AJ.modoCosto === "factura" ? " checked" : ""}${dis}> <span><b>Última factura del proveedor</b><br><span class="small">Precio de la factura × (1 + % de gastos) × tipo de cambio de costeo. Sin factura: el precio del proveedor en el producto; sin ninguno: PVP × (1 − meta de margen).</span></span></label>
     <label class="row"><input type="radio" name="aModo" value="pvp"${AJ.modoCosto === "pvp" ? " checked" : ""}${dis}> <span><b>Porcentaje del PVP</b> <input class="num" id="aFac" type="number" min="1" max="100" value="${AJ.factPvp}"${dis}> %<br><span class="small">Como en la política de compras: el costo de cada producto es su PVP por este %. Se cambia por proveedor en su ficha.</span></span></label>
-    <label class="row"><input type="radio" name="aModo" value="odoo"${AJ.modoCosto === "odoo" ? " checked" : ""}${dis}> <span><b>Costo de Odoo tal cual</b><br><span class="small">Cuando Odoo ya tenga el costo bruto puesto en CEDIS al 100 %.</span></span></label>
+    <label class="row"><input type="radio" name="aModo" value="odoo"${AJ.modoCosto === "odoo" ? " checked" : ""}${dis}> <span><b>Costo del sistema tal cual</b><br><span class="small">Cuando el sistema ya tenga el costo bruto puesto en CEDIS al 100 %.</span></span></label>
   </section>
   <section class="card"><h2>Tipo de cambio de costeo y meta de margen</h2>
-    <p class="small" style="margin:0">Quetzales por cada unidad de moneda al costear facturas y compras. Vacío = el de Odoo.</p>
+    <p class="small" style="margin:0">Quetzales por cada unidad de moneda al costear facturas y compras. Vacío = el del sistema.</p>
     <div class="row">${(D.mon || []).filter(m => m.n !== "GTQ").map(m => `<label class="f">${esc(m.n)}<input class="num" data-tcm="${esc(m.n)}" type="number" step="0.01" min="0" value="${AJ.tcCost[m.n] != null ? AJ.tcCost[m.n] : ""}" placeholder="${num(m.q, 4)}"${dis}></label>`).join("") || '<span class="small">Las monedas aparecen después de la próxima sincronización.</span>'}</div>
     <div class="row"><label class="f">Meta de margen sobre el PVP (%)<input class="num" id="aMeta" type="number" min="1" max="95" value="${AJ.meta}"${dis}></label>
     <label class="f">Margen mínimo (%)<input class="num" id="aMin" type="number" min="1" max="95" value="${AJ.minMargen}"${dis}></label></div>
@@ -802,7 +802,7 @@ function vPedido() {
     <div class="tbl" style="max-height:520px"><table><thead><tr><th>Producto</th><th>Clase</th><th class="n">Vende al mes</th><th class="n">Hay</th><th class="n">En camino</th><th class="n">Pedir</th><th class="n">Monto</th><th>Por qué</th></tr></thead><tbody>
     ${sel.lineas.sort((a, b) => b.monto - a.monto).map(l => `<tr><td><span class="mono small">${esc(l.c)}</span><br>${esc(l.n)}</td><td><span class="chip">${l.clase}</span></td><td class="n">${num(l.base, 1)}</td><td class="n">${num(l.ex)}</td><td class="n">${num(l.cam)}</td><td class="n"><b>${num(l.qty)}</b></td><td class="n">${dinero(l.monto)}</td><td class="small" style="min-width:260px">${esc(l.motivo)}</td></tr>`).join("")}
     </tbody></table></div>
-    <p class="small" style="margin:0">Clase A: los productos que hacen el 80 % de lo que se vende de este proveedor; llevan más colchón. La app solo recomienda: el pedido se hace en Odoo.</p></section>` : ""}`;
+    <p class="small" style="margin:0">Clase A: los productos que hacen el 80 % de lo que se vende de este proveedor; llevan más colchón. La app solo recomienda: el pedido se hace en el sistema.</p></section>` : ""}`;
   v.querySelectorAll("[data-pp]").forEach(tr => { tr.onclick = () => { V.pedProv = +tr.dataset.pp; vPedido(); }; tr.onkeydown = e => { if (e.key === "Enter") tr.onclick(); }; });
   $("bXlsPed").onclick = () => excelPedido(con);
 }
@@ -865,7 +865,7 @@ function vTiendas() {
         <div style="position:absolute;top:0;bottom:0;${val >= 0 ? "left:50%" : "right:50%"};width:${w}%;background:${val < 0 ? "var(--red)" : t.gastos ? "var(--green)" : "var(--line)"};border-radius:3px"></div></div></td>
       <td>${t.s ? `<span class="sem ${t.s}">${NOM_T[t.s]}</span>` : '<span class="small">sin gastos</span>'}</td></tr>`; }).join("")}
     </tbody></table></div>
-    <p class="small" style="margin:0">La venta y el costo salen de Odoo (lo que salió de cada tienda a clientes en 12 meses, menos devoluciones). Los gastos son los mensuales de abajo, por 12.</p>
+    <p class="small" style="margin:0">La venta y el costo salen del sistema (lo que salió de cada tienda a clientes en 12 meses, menos devoluciones). Los gastos son los mensuales de abajo, por 12.</p>
   </section>
   <section class="card"><div class="row between"><h2>Gastos mensuales por tienda (Q)</h2>
     <div class="row"><button type="button" class="ghost sm" id="tPlan">Bajar plantilla de Excel</button><label class="ghost sm" style="cursor:pointer;border:2px solid var(--line);border-radius:10px;padding:4px 12px;font-weight:700;font-size:13px">Subir Excel<input type="file" id="tSubir" accept=".xlsx,.xls,.csv" hidden></label></div></div>
@@ -976,7 +976,7 @@ function vFlujo() {
       ${TIPOS.filter(t => t[0] !== "pedido" || AJF.incluirPedido).map(t => `<tr><td>${t[1]}</td>${P.map(x => { const m = (x.t[t[0]] || 0); return `<td class="n ${t[2] < 0 && m ? "down" : ""}">${m ? (t[2] < 0 ? "−" : "") + dinero(m).replace("−", "") : ""}</td>`; }).join("")}</tr>`).join("")}
       <tr><td><b>Saldo final</b></td>${P.map(x => `<td class="n" style="${x.bajo ? "background:var(--red-bg);color:var(--red)" : ""}"><b>${dinero(x.fin)}</b></td>`).join("")}</tr>
     </tbody></table></div>
-    <p class="small" style="margin:0">Cobros: venta promedio de 12 meses con la estacionalidad de cada mes. Compras colocadas: pedidos de Odoo aún sin recibir, en su fecha prevista${Number(AJF.credito) ? " más " + AJF.credito + " días de crédito" : ""}. Facturas: por pagar en Odoo, en su vencimiento (las vencidas, hoy).</p>
+    <p class="small" style="margin:0">Cobros: venta promedio de 12 meses con la estacionalidad de cada mes. Compras colocadas: pedidos del sistema aún sin recibir, en su fecha prevista${Number(AJF.credito) ? " más " + AJF.credito + " días de crédito" : ""}. Facturas: por pagar en el sistema, en su vencimiento (las vencidas, hoy).</p>
   </section>
   <div class="g2">
   <section class="card"><h2>Datos de partida</h2>

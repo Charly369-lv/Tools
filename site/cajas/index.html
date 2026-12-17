@@ -152,12 +152,12 @@ body .mast :is(a, button, input, select, textarea, summary, [tabindex]):focus-vi
 <a class="man-btn" href="manual/" title="Cómo usar esta app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M8 7.5h8M8 11h6"/></svg>Manual</a></div></header>
 
 <main class="pad"><div class="inner">
-  <p class="muted">Qué usuarios y empleados se usan en las cajas de cada tienda, y cómo se están dando los descuentos manuales. Sirve para preparar el límite de descuento por cajero: <b>más del 25 % solo con la clave de un supervisor</b>. Solo lee Odoo y se actualiza cada noche. <a href="guia.html" style="color:var(--blue);font-weight:700">Guía para configurar cajeros, PIN y bazar</a></p>
+  <p class="muted">Qué usuarios y empleados se usan en las cajas de cada tienda, y cómo se están dando los descuentos manuales. Sirve para preparar el límite de descuento por cajero: <b>más del 25 % solo con la clave de un supervisor</b>. Solo lee el sistema y se actualiza cada noche. <a href="guia.html" style="color:var(--blue);font-weight:700">Guía para configurar cajeros, PIN y bazar</a></p>
 
   <section class="card step" id="s1">
     <span class="num">1</span>
     <div class="step-b">
-      <h3>Cajas en Odoo</h3>
+      <h3>Cajas en el sistema</h3>
       <p class="status" id="stStatus">Cargando…</p>
       <form class="row" id="claveForm" hidden autocomplete="off">
         <input type="password" id="clave" placeholder="Clave de existencias" autocomplete="current-password" style="flex:1;max-width:320px">
@@ -214,7 +214,7 @@ $("claveForm").addEventListener("submit", e => { e.preventDefault(); const c = $
     $("stStatus").textContent = "Escribe la clave de existencias.";
     let c = null; try { c = localStorage.getItem("surtido-clave"); } catch (e) {}
     if (c) await abrir(c, true); else $("claveForm").hidden = false;
-  } catch (e) { $("stStatus").textContent = "Todavía no se han publicado los datos. Se generan en la próxima sincronización con Odoo."; }
+  } catch (e) { $("stStatus").textContent = "Todavía no se han publicado los datos. Se generan en la próxima sincronización con el sistema."; }
 })();
 
 // Una caja "comparte usuario" si todas sus ventas salen con un solo usuario y sin empleados: ahí no se sabe quién cobró
@@ -222,7 +222,7 @@ const comparte = c => c.tickets > 0 && c.empleados.length === 0 && c.usuarios.le
 const siNo = (v, si, no) => v === null || v === undefined ? '<span class="chip c-sin">no se pudo leer</span>' : v ? `<span class="chip c-new">${si}</span>` : `<span class="chip c-amb">${no}</span>`;
 
 function listo() {
-  $("stStatus").textContent = `Listos: ${D.cajas.length} cajas, ventas de los últimos ${D.dias} días (datos de Odoo al ${fechaLocal(D.v)}).`;
+  $("stStatus").textContent = `Listos: ${D.cajas.length} cajas, ventas de los últimos ${D.dias} días (datos del sistema al ${fechaLocal(D.v)}).`;
   $("stStatus").className = "status ok"; $("s1").classList.add("done"); $("claveForm").hidden = true; $("out").hidden = false;
   pintar();
 }

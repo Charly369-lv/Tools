@@ -2,7 +2,7 @@
 
 Solo LEE Odoo. Junta, por libro (plantilla de producto), las unidades vendidas en punto de venta en los
 últimos 3, 12 y 24 meses (sin bazar ni devoluciones), la existencia actual, el autor, la editorial y el tema
-(subcategoría de Odoo). También incluye los libros con existencia aunque no se hayan vendido, para reconocer
+(subcategoría del sistema). También incluye los libros con existencia aunque no se hayan vendido, para reconocer
 por ISBN lo que ya tenemos.
 
 Publica cifrado (clave CLAVE_EXISTENCIAS) en site/preventa/ventas.enc para el app Preventas (Gerencia).

@@ -181,8 +181,8 @@ details > summary { cursor: pointer; font-weight: 700; padding: var(--space-2xs)
     <label class="field">Sucursal
       <span class="row"><select id="suc"></select><button type="button" class="ghost small" id="sucNueva">Agregar sucursal</button></span></label>
     <div class="datos">
-      <p class="muted">Saca los libros primero de la Bodega Central (BOD), luego de la bodega de supermercados (WALLM) y, si falta, de las tiendas con más existencia. Los datos vienen de Odoo cada noche.</p>
-      <p class="status" id="stStatus">Cargando los libros de Odoo…</p>
+      <p class="muted">Saca los libros primero de la Bodega Central (BOD), luego de la bodega de supermercados (WALLM) y, si falta, de las tiendas con más existencia. Los datos vienen del sistema cada noche.</p>
+      <p class="status" id="stStatus">Cargando los libros del sistema…</p>
       <form class="row" id="claveForm" hidden autocomplete="off">
         <input type="password" id="clave" placeholder="Clave de existencias" aria-label="Clave de existencias" autocomplete="current-password" style="flex:1;max-width:320px">
         <button type="submit">Abrir</button>
@@ -285,18 +285,18 @@ const SIN_MARGEN = "Falta la ganancia del cliente. Escríbela en Ajustes antes d
 let SUCS = lsGet("fit-sucursales", SUC0), SUC = lsGet("fit-suc", SUCS[0]);
 let SEL = lsGet("fit-sel", {});        // { sucursal: { barra: { u, tema } } }
 let ENV = lsGet("fit-enviados", {});    // { sucursal: [{ fecha, items:[[barra, u]] }] }
-let D = null;   // datos de Odoo
+let D = null;   // datos del sistema
 let ITEMS = []; // [{ barra, ref, titulo, autor, editorial, pvp, cat, tema, genero, st:Map, v30, v90, portada, tid }]
 
 const color = id => `var(--t-${["inf", "dep", "rel", "emp", "aut"].includes(id) ? id : "otro"})`;
 function guardarCF() { lsSet("fit-ajustes", CF); }
 function pintarAjustes() {
   $("cfEsp").value = CF.esp; $("cfMargen").value = CF.margen; $("cfMinRes").value = CF.minRes; $("cfDejar").value = CF.dejar; $("cfTope").value = CF.tope;
-  $("cfTemas").innerHTML = `<div class="tema-row h"><span>Tema y palabras que lo identifican en Odoo</span><span>Títulos × 2</span><span>Títulos × 1</span><span>Espacios</span></div>` +
+  $("cfTemas").innerHTML = `<div class="tema-row h"><span>Tema y palabras que lo identifican en el sistema</span><span>Títulos × 2</span><span>Títulos × 1</span><span>Espacios</span></div>` +
     CF.temas.map((t, i) => `<div style="display:grid;gap:4px"><div class="tema-row"><b><i style="background:${color(t.id)}"></i>${esc(t.nombre)}</b>
       <input type="number" min="0" max="100" data-i="${i}" data-k="dos" value="${t.dos}"><input type="number" min="0" max="100" data-i="${i}" data-k="uno" value="${t.uno}">
       <span class="mono">${t.dos * 2 + t.uno}</span></div>
-      <textarea data-i="${i}" data-k="claves" aria-label="Palabras para ${esc(t.nombre)}">${esc(t.claves)}</textarea>${t.soloCat ? `<span class="solo-cat">Solo se busca en la categoría de Odoo.</span>` : ""}</div>`).join("");
+      <textarea data-i="${i}" data-k="claves" aria-label="Palabras para ${esc(t.nombre)}">${esc(t.claves)}</textarea>${t.soloCat ? `<span class="solo-cat">Solo se busca en la categoría del sistema.</span>` : ""}</div>`).join("");
   $("buscaTema").innerHTML = CF.temas.map(t => `<option value="${t.id}">${esc(t.nombre)}</option>`).join("");
 }
 $("cfTemas").addEventListener("change", e => {
@@ -355,7 +355,7 @@ $("claveForm").addEventListener("submit", e => { e.preventDefault(); const c = $
     $("stStatus").textContent = "Escribe la clave de existencias (la misma de Mayoreo · Supermercados).";
     let c = null; try { c = localStorage.getItem("surtido-clave"); } catch (e) {}
     if (c) await abrir(c, true); else $("claveForm").hidden = false;
-  } catch (e) { $("stStatus").textContent = "Todavía no se han publicado los datos. Se generan en la próxima sincronización con Odoo."; }
+  } catch (e) { $("stStatus").textContent = "Todavía no se han publicado los datos. Se generan en la próxima sincronización con el sistema."; }
 })();
 
 const esTienda = l => l !== CF.prin && !esWalm(l);
@@ -366,14 +366,14 @@ function pintarLocs() {
   $("cfPrin").innerHTML = D.L.map(l => `<option ${l === CF.prin ? "selected" : ""}>${esc(l)}</option>`).join("");
 }
 function listo() {
-  $("stStatus").textContent = `Listos: ${Object.keys(D.p).length.toLocaleString("es-GT")} libros con existencia (datos de Odoo al ${fechaLocal(D.v)}).`;
+  $("stStatus").textContent = `Listos: ${Object.keys(D.p).length.toLocaleString("es-GT")} libros con existencia (datos del sistema al ${fechaLocal(D.v)}).`;
   $("stStatus").className = "status ok"; $("s1").classList.add("done"); $("claveForm").hidden = true;
   pintarLocs(); prepararItems();
   if (!SEL[SUC]) sugerir(true); else pintar();
 }
 
 // ---------------------------------------------------------------- clasificación
-// Infantil solo cuenta por la categoría de Odoo (30056 INFANTIL), nunca por Tema ni Metadatos
+// Infantil solo cuenta por la categoría del sistema (30056 INFANTIL), nunca por Tema ni Metadatos
 function temaDe(txt, esCat) {
   for (const t of CF.temas) {
     if (t.soloCat && !esCat) continue;
@@ -387,7 +387,7 @@ function prepararItems() {
   ITEMS = Object.entries(D.p).map(([barra, r]) => {
     const st = new Map(); for (let i = 0; i < r[8].length; i += 2) st.set(D.L[r[8][i]], r[8][i + 1]);
     const it = { barra, ref: r[0], titulo: r[1], autor: r[2], editorial: r[3], pvp: r[4], cat: r[5], tema: r[6], genero: r[7], st, v30: r[9], v90: r[10], portada: r[12] || "", sinopsis: r[13] || "", paginas: r[14] || "" };
-    // Manda la categoría de Odoo; luego el campo Tema. El género de Metadatos solo si los otros dos no dicen nada.
+    // Manda la categoría del sistema; luego el campo Tema. El género de Metadatos solo si los otros dos no dicen nada.
     const tc = temaDe(norm(it.cat), true), tt = temaDe(norm(it.tema)), tg = temaDe(norm(it.genero));
     it.tid = tc || tt || tg;
     it.choque = !!(tg && (tc || tt) && tg !== (tc || tt)) || !!(tc && tt && tc !== tt);
@@ -479,7 +479,7 @@ function pintar() {
       ${ft.map(x => { const s = sacarDe(x.it, x.u); return `<tr>
         <td class="hide-sm">${x.it.portada ? `<img class="cover" loading="lazy" src="${esc(x.it.portada)}" alt="">` : `<span class="cover"></span>`}</td>
         <td><div class="tit">${esc(x.it.titulo)}</div><div class="sub"><span>${esc(x.it.autor)}</span>${x.it.editorial ? `<span>${esc(x.it.editorial)}</span>` : ""}<span class="mono">${esc(x.barra)}</span></div>
-          <div class="sub"><span>${esc(x.it.cat)}</span>${x.it.choque ? `<span class="tag" title="La categoría, el tema y el género de Metadatos no coinciden en Odoo">Metadatos: ${esc(x.it.genero)}</span>` : ""}</div></td>
+          <div class="sub"><span>${esc(x.it.cat)}</span>${x.it.choque ? `<span class="tag" title="La categoría, el tema y el género de Metadatos no coinciden en el sistema">Metadatos: ${esc(x.it.genero)}</span>` : ""}</div></td>
         <td class="n">${Q(x.it.pvp)}</td><td class="n">${x.it.v90}</td><td class="n">${x.it.st.get(CF.prin) || 0}</td>
         <td><div class="from">${s.r.map(([l, n]) => `<span class="loc"><b>${esc(l)}</b> ${n}</span>`).join("")}${s.falta ? `<span class="tag">faltan ${s.falta}</span>` : ""}</div></td>
         <td class="n"><input type="number" min="0" max="20" value="${x.u}" data-u="${esc(x.barra)}" aria-label="Unidades de ${esc(x.it.titulo)}"></td>
@@ -518,11 +518,11 @@ $("buscaRes").addEventListener("click", e => {
 });
 
 // ---------------------------------------------------------------- Excel y envío
-// Libros con clasificación contradictoria en Odoo (categoría, tema y género de Metadatos)
+// Libros con clasificación contradictoria en el sistema (categoría, tema y género de Metadatos)
 function pintarChoques() {
   const n = ITEMS.filter(i => i.choque).length;
   $("choques").hidden = !n;
-  if (n) $("choques").innerHTML = `${n.toLocaleString("es-GT")} libros tienen la clasificación cruzada en Odoo: la categoría, el tema o el género de Metadatos dicen cosas distintas. La app usa la categoría.<button type="button" class="ghost small" id="xlsChoques">Descargar lista para corregir</button>`;
+  if (n) $("choques").innerHTML = `${n.toLocaleString("es-GT")} libros tienen la clasificación cruzada en el sistema: la categoría, el tema o el género de Metadatos dicen cosas distintas. La app usa la categoría.<button type="button" class="ghost small" id="xlsChoques">Descargar lista para corregir</button>`;
 }
 $("choques").addEventListener("click", e => {
   if (e.target.id !== "xlsChoques") return;
@@ -547,7 +547,7 @@ $("xls").addEventListener("click", () => {
   add("Para facturar", fs.map(x => ({ "Código de barras": x.barra, "Cantidad": x.u, "Precio unitario": +(x.it.pvp * f).toFixed(2) })), [15, 9, 13]);
   XLSX.writeFile(wb, `${CLI().nombre} - ${SUC} - ${new Date().toISOString().slice(0, 10)}.xlsx`);
 });
-// Para el cliente: hoja lista para importar en su Odoo + ficha con la metadata
+// Para el cliente: hoja lista para importar en su el sistema + ficha con la metadata
 $("xlsFit").addEventListener("click", () => {
   const fs = filas().filter(x => x.u > 0); if (!fs.length) return;
   const nom = id => (CF.temas.find(t => t.id === id) || { nombre: "Otros" }).nombre;
@@ -555,8 +555,8 @@ $("xlsFit").addEventListener("click", () => {
   if (CF.margen == null) { alert(SIN_MARGEN); return; }
   const f = 1 - CF.margen / 100, wb = XLSX.utils.book_new();
   const add = (n, rows, w) => { const ws = Array.isArray(rows[0]) ? XLSX.utils.aoa_to_sheet(rows) : XLSX.utils.json_to_sheet(rows); ws["!cols"] = w.map(x => ({ wch: x })); XLSX.utils.book_append_sheet(wb, ws, n); };
-  // Encabezados con el nombre técnico de Odoo: el importador los reconoce solo, en cualquier idioma
-  add("Importar en Odoo", fs.map(x => ({ "name": x.it.titulo, "barcode": /^\d+$/.test(x.barra) ? x.barra : "", "list_price": x.it.pvp,
+  // Encabezados con el nombre técnico del sistema: el importador los reconoce solo, en cualquier idioma
+  add("Importar en el sistema", fs.map(x => ({ "name": x.it.titulo, "barcode": /^\d+$/.test(x.barra) ? x.barra : "", "list_price": x.it.pvp,
     "standard_price": +(x.it.pvp * f).toFixed(2), "categ_id": cat(x.tema), "image_1920": x.it.portada,
     "seller_ids/partner_id": "De Museo", "seller_ids/price": +(x.it.pvp * f).toFixed(2) })), [44, 15, 11, 13, 34, 50, 18, 13]);
   add("Ficha de los libros", fs.map(x => ({ "Código de barras (ISBN)": x.barra.replace(/^r:/, ""), "Título": x.it.titulo, "Autor": x.it.autor, "Editorial": x.it.editorial,
@@ -564,20 +564,20 @@ $("xlsFit").addEventListener("click", () => {
     "PVP (con IVA)": x.it.pvp, ["Costo cliente (PVP − " + CF.margen + "%)"]: +(x.it.pvp * f).toFixed(2), "Unidades enviadas": x.u, "Portada": x.it.portada })), [16, 40, 24, 18, 30, 18, 8, 80, 11, 14, 10, 50]);
   const cats = [...new Set(fs.map(x => cat(x.tema)))];
   add("Instrucciones", [
-    ["Cómo cargar estos libros en Odoo"], [""],
-    ["1. Antes de importar, crear en Odoo:"],
+    ["Cómo cargar estos libros en el sistema"], [""],
+    ["1. Antes de importar, crear en el sistema:"],
     ["   • El proveedor (contacto) llamado exactamente: De Museo"],
     ["   • Estas categorías de producto (Inventario → Configuración → Categorías de producto):"],
     ...cats.map(c => ["       " + c]),
-    ["2. Ir a Inventario → Productos → Productos → ⚙ → Importar registros y subir este archivo (hoja \"Importar en Odoo\")."],
+    ["2. Ir a Inventario → Productos → Productos → ⚙ → Importar registros y subir este archivo (hoja \"Importar en el sistema\")."],
     ["3. Revisar que cada columna quede ligada a su campo: Nombre, Código de barras, Precio de venta, Costo, Categoría del producto, Imagen, Proveedores."],
-    ["4. Después de importar, marcar los productos como almacenables (con seguimiento de inventario) si su versión de Odoo no lo hace por defecto."],
+    ["4. Después de importar, marcar los productos como almacenables (con seguimiento de inventario) si su versión del sistema no lo hace por defecto."],
     [""],
-    ["Precios: el precio de venta (list_price) YA INCLUYE IVA. Si en su Odoo el impuesto de venta no está configurado como \"incluido en el precio\", ajústenlo para no cobrar el IVA dos veces."],
+    ["Precios: el precio de venta (list_price) YA INCLUYE IVA. Si en su el sistema el impuesto de venta no está configurado como \"incluido en el precio\", ajústenlo para no cobrar el IVA dos veces."],
     ["Costo: PVP menos " + CF.margen + "% de descuento."],
-    ["Imágenes: la columna image_1920 trae el enlace a la portada en el servidor de De Museo; Odoo la descarga al importar. Los libros sin enlace quedan sin imagen."],
+    ["Imágenes: la columna image_1920 trae el enlace a la portada en el servidor de De Museo; el sistema la descarga al importar. Los libros sin enlace quedan sin imagen."],
   ], [110]);
-  XLSX.writeFile(wb, `${CLI().nombre} - productos para Odoo - ${new Date().toISOString().slice(0, 10)}.xlsx`);
+  XLSX.writeFile(wb, `${CLI().nombre} - productos para el sistema - ${new Date().toISOString().slice(0, 10)}.xlsx`);
 });
 // PDF del sugerido para compartir con el cliente. La librería se descarga solo al pedir el PDF.
 let pdfListo = null;

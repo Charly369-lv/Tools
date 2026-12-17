@@ -43,6 +43,6 @@ filas.sort(key=lambda r: (r[2], -r[6], r[1]))
 os.makedirs("salida", exist_ok=True)
 with open("salida/formatos.csv", "w", newline="", encoding="utf-8") as fh:
     w = csv.writer(fh)
-    w.writerow(["Nombre actual en Odoo", "Nombre del libro (Metadatos)", "Formato propuesto", "Título limpio propuesto", "Revisar", "Autor", "Existencia", "ID Odoo"])
+    w.writerow(["Nombre actual en el sistema", "Nombre del libro (Metadatos)", "Formato propuesto", "Título limpio propuesto", "Revisar", "Autor", "Existencia", "ID Odoo"])
     w.writerows(filas)
 print(len(filas), "libros con formato en el título")

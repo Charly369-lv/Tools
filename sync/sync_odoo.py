@@ -2,7 +2,7 @@
 """
 Sincroniza los datos de las herramientas.
 
-Lee de Odoo los productos (variantes), sus precios, autor, editorial, tema y
+Lee del sistema los productos (variantes), sus precios, autor, editorial, tema y
 precio de bazar, y las ubicaciones internas de inventario. Con eso genera los
 archivos de datos que usan las dos apps en la carpeta del sitio.
 
@@ -11,8 +11,8 @@ No necesita librerías externas (solo Python 3.9+).
 Variables de entorno (en GitHub van como "secretos"):
   ODOO_URL      dirección del servidor
   ODOO_DB       nombre de la base de datos
-  ODOO_USER     correo del usuario de Odoo dueño de la clave
-  ODOO_API_KEY  clave API generada en Odoo (Preferencias > Seguridad de la cuenta)
+  ODOO_USER     correo del usuario del sistema dueño de la clave
+  ODOO_API_KEY  clave API generada en el sistema (Preferencias > Seguridad de la cuenta)
 
 Uso:
   python sync/sync_odoo.py --out site            # sincroniza y escribe los datos
@@ -103,7 +103,7 @@ class Odoo:
         if isinstance(res, dict) and res.get("result") is False:
             raise SystemExit(
                 "Odoo rechazó el usuario o la clave. Revisa:\n"
-                "  - ODOO_USER: el correo exacto con el que ese usuario entra a Odoo\n"
+                "  - ODOO_USER: el correo exacto con el que ese usuario entra al sistema\n"
                 "  - ODOO_API_KEY: la clave API completa (genera una nueva si dudas)\n"
                 f"  - ODOO_DB: el nombre de la base de datos (ahora: '{self.db}')")
         err = res.get("error", {}) if isinstance(res, dict) else {}
@@ -112,14 +112,14 @@ class Odoo:
             raise SystemExit(f"Odoo no encontró la base de datos '{self.db}'. Revisa ODOO_DB.\nDetalle: {msg}")
         raise SystemExit(
             "Odoo rechazó la conexión. Revisa ODOO_URL, ODOO_DB, ODOO_USER y ODOO_API_KEY, "
-            f"y que el plan de Odoo permita la API externa.\nDetalle (estado {st}): {msg}")
+            f"y que el plan del sistema permita la API externa.\nDetalle (estado {st}): {msg}")
 
     def _j2h(self):
         return {"Authorization": "bearer " + self.key, "X-Odoo-Database": self.db}
 
     @staticmethod
     def _motivo(res):
-        """Resume un error de Odoo: tipo, mensaje y el final del traceback (donde está la causa)."""
+        """Resume un error del sistema: tipo, mensaje y el final del traceback (donde está la causa)."""
         try:
             e = res["error"]; d = e.get("data") or {}
             debug = str(d.get("debug") or "").strip().splitlines()
@@ -137,7 +137,7 @@ class Odoo:
                 body["ids"] = args[0]
             st, res = self._post(f"/json/2/{model}/{method}", body, self._j2h())
             if st != 200:
-                raise SystemExit(f"Error de Odoo en {model}.{method}: {self._motivo({'error': res.get('error', res)} if isinstance(res, dict) else res)}")
+                raise SystemExit(f"Error del sistema en {model}.{method}: {self._motivo({'error': res.get('error', res)} if isinstance(res, dict) else res)}")
             return res
         # En la conexión clásica, los datos de write/create van por posición: algunos módulos
         # redefinen esas funciones con otro nombre de parámetro y fallan con "vals=" por nombre.
@@ -149,7 +149,7 @@ class Odoo:
             "service": "object", "method": "execute_kw",
             "args": [self.db, self.uid, self.key, model, method, args, kw]}})
         if st != 200 or not isinstance(res, dict) or "error" in res or res.get("_html"):
-            raise SystemExit(f"Error de Odoo en {model}.{method}: {self._motivo(res)}")
+            raise SystemExit(f"Error del sistema en {model}.{method}: {self._motivo(res)}")
         return res["result"]
 
     def search_read_all(self, model, domain, fields, order="id"):
@@ -174,7 +174,7 @@ def clean(s):
 
 
 def as_text(v):
-    """Convierte cualquier valor de Odoo (char, many2one, many2many, selección) en texto."""
+    """Convierte cualquier valor del sistema (char, many2one, many2many, selección) en texto."""
     if v in (None, False):
         return ""
     if isinstance(v, (list, tuple)):
@@ -366,7 +366,7 @@ def main():
             titulo = titulo[len(editorial) + 1:]
         if clean(p.get("x_titulo") or ""):         # título limpio: sin sello, género ni autor
             titulo = clean(p["x_titulo"]) + (f" ({FORMATO_CORTO.get(p.get('x_formato'), p.get('x_formato'))})" if p.get("x_formato") else "")
-        # Sección: la subcategoría de Odoo dice en qué estante va (el bazar no es una sección)
+        # Sección: la subcategoría del sistema dice en qué estante va (el bazar no es una sección)
         hoja = re.sub(r"^\d+\s*", "", as_text(p.get("categ_id")).split("/")[-1].strip())
         if hoja and not re.search(r"BAZAR|REVISAR|^ND$|OTROS", hoja, re.I):
             tema = hoja
@@ -568,7 +568,7 @@ def write_checador(out, rows, version, alternos=None):
 
 def write_categorias(o, out, cats, version):
     """Categoría de cada producto del catálogo (misma posición que catalogo.json) y la lista completa
-    de categorías de Odoo. Recepción de facturas aprende de aquí para proponer la categoría de lo nuevo."""
+    de categorías del sistema. Recepción de facturas aprende de aquí para proponer la categoría de lo nuevo."""
     nombres = []
     try:
         nombres = [clean(c["complete_name"]) for c in o.search_read_all("product.category", [], ["complete_name"], order="complete_name") if c.get("complete_name")]

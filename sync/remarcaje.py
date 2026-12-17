@@ -286,7 +286,7 @@ def pagina_indice(fecha, indice, primera):
         f'<td><a href="Remarcaje_{fn}.xlsx">Excel</a></td></tr>' for t, fn, n, c in indice)
     return f'''<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vista previa · Remarcaje</title>
 <style>body{{font:15px Arial,sans-serif;color:#111a3d;max-width:960px;margin:24px auto;padding:0 16px}}h1{{font-family:Georgia,serif}}table{{border-collapse:collapse;width:100%}}td,th{{padding:8px;border-bottom:1px solid #d9dcea;text-align:left}}th{{background:#112369;color:#fff}}a{{color:#112369}}</style></head>
-<body><h1>Vista previa · Lista de remarcaje</h1><p>{fecha}. <b>Datos reales de Odoo.</b> No se envió ningún correo.
+<body><h1>Vista previa · Lista de remarcaje</h1><p>{fecha}. <b>Datos reales del sistema.</b> No se envió ningún correo.
 {"Primera lista: todo el bazar con existencia en cada tienda." if primera else "Cambios desde la semana anterior."}</p>
 <table><tr><th>Tienda</th><th>Asunto del correo (clic para verlo)</th><th>Poner oferta</th><th>Cambiar %</th><th>Quitar oferta</th><th>Nuevo precio</th><th>Excel</th></tr>{filas}</table></body></html>'''
 

@@ -2,7 +2,7 @@
 """
 Ranking mensual de ventas del Bazar de Descuentos por tienda.
 
-Fuente: líneas de venta del punto de venta de Odoo (lo que realmente se cobró).
+Fuente: líneas de venta del punto de venta del sistema (lo que realmente se cobró).
   - Tienda: la ubicación de la caja (configuración del punto de venta → tipo de operación →
     ubicación de origen, ej. MIRAF/Stock → MIRAF).
   - Solo las tiendas físicas de config.json ("ranking_tiendas", o si no existe, la lista de "resurtido.tiendas").
@@ -403,7 +403,7 @@ def indice(mes, activas, sin, km):
     filas += "".join(f'<tr><td>—</td><td><a href="tienda_{re.sub(r"[^A-Za-z0-9]", "_", f["tienda"])}.html">{escape(nombre(f["tienda"]))}</a></td><td colspan="3">Aún sin ventas de bazar</td></tr>' for f in sin)
     return f'''<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vista previa · Ranking del Bazar</title>
 <style>body{{font:15px Arial,sans-serif;color:#111a3d;max-width:900px;margin:24px auto;padding:0 16px}}h1{{font-family:Georgia,serif}}table{{border-collapse:collapse;width:100%}}td,th{{padding:8px;border-bottom:1px solid #d9dcea;text-align:left}}th{{background:#112369;color:#fff}}a{{color:#112369}}</style></head>
-<body><h1>Vista previa · Ranking del Bazar · {escape(mes)}</h1><p><b>Datos reales de Odoo.</b> No se envió ningún correo.</p>
+<body><h1>Vista previa · Ranking del Bazar · {escape(mes)}</h1><p><b>Datos reales del sistema.</b> No se envió ningún correo.</p>
 <p><a href="gerencia.html">Correo de gerencia</a>, <a href="Ranking_bazar_{km}.xlsx">Excel</a></p>
 <table><tr><th>#</th><th>Tienda (clic para ver su correo)</th><th>Unidades</th><th>% liquidación</th><th>Ingreso</th></tr>{filas}</table></body></html>'''
 

@@ -51,11 +51,11 @@
   <div class="man">
     <section>
       <h2><span class="n">01</span>Qué queremos lograr</h2>
-      <p>Hoy los cajeros marcan el descuento del bazar a mano, y a veces lo marcan dos veces. Además, cada tienda entra a la caja con un usuario compartido, así que Odoo no sabe quién cobró ni quién dio un descuento.</p>
+      <p>Hoy los cajeros marcan el descuento del bazar a mano, y a veces lo marcan dos veces. Además, cada tienda entra a la caja con un usuario compartido, así que el sistema no sabe quién cobró ni quién dio un descuento.</p>
       <p>Con este cambio cada caja queda así:</p>
       <ol class="pasos">
         <li><div><b>El bazar se cobra solo</b><p>La lista de precios «Bazar De Museo» ya tiene el precio de etiqueta de los 11,508 libros de bazar (el mismo del Checador). El cajero escanea y la caja cobra ese precio, sin marcar nada.</p></div></li>
-        <li><div><b>Cada cajero entra con su PIN</b><p>Dentro del mismo usuario de la tienda. Los empleados no son usuarios de Odoo y no pagan licencia: seguimos con dos usuarios por tienda.</p></div></li>
+        <li><div><b>Cada cajero entra con su PIN</b><p>Dentro del mismo usuario de la tienda. Los empleados no son usuarios del sistema y no pagan licencia: seguimos con dos usuarios por tienda.</p></div></li>
         <li><div><b>Los descuentos los autoriza un supervisor</b><p>El cajero ya no puede cambiar precios ni poner descuentos por su cuenta. Si un cliente necesita un descuento, lo aplica un supervisor con su PIN.</p></div></li>
       </ol>
       <p class="nota">No cambie ninguna tienda hasta terminar la prueba de la Caja Móvil y hasta que el supervisor apruebe pasar a las tiendas.</p>
@@ -66,7 +66,7 @@
       <p>La Caja Móvil (FILGUA) ya está lista: usa la lista «Bazar De Museo», pide empleado al entrar, tiene dos cajeros de prueba y un supervisor, y solo los gerentes pueden cambiar precios. Los tres ya tienen su PIN.</p>
       <p>En la prueba no se cobra nada: se arma un ticket, se revisa y se borra, para no mover inventario ni contabilidad.</p>
       <ol class="pasos">
-        <li><div><b>Abra la caja</b><p>En Odoo, entre a Punto de venta y en la tarjeta «Caja Móvil(FILGUA)» toque Abrir caja. Si pide el efectivo de apertura, ponga 0.</p></div></li>
+        <li><div><b>Abra la caja</b><p>En el sistema, entre a Punto de venta y en la tarjeta «Caja Móvil(FILGUA)» toque Abrir caja. Si pide el efectivo de apertura, ponga 0.</p></div></li>
         <li><div><b>Entre como cajero</b><p>Debe salir una pantalla para elegir quién entra. Elija el cajero de prueba y escriba su PIN.</p><p><span class="ok">Correcto:</span> entra a la caja y arriba se ve su nombre. Si entra directo sin preguntar, el inicio por empleado no quedó activo: anótelo y avise.</p></div></li>
         <li><div><b>Escanee un libro de bazar</b><p>Por ejemplo <i>Love Letters to the Dead</i>, código 9781250062963. Su precio normal es Q115.</p><p><span class="ok">Correcto:</span> la caja cobra Q29, igual que el Checador.</p></div></li>
         <li><div><b>Escanee un libro que no esté en bazar</b><p><span class="ok">Correcto:</span> cobra su precio normal.</p></div></li>

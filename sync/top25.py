@@ -2,7 +2,7 @@
 """
 Top 25 libros más vendidos de la cadena, con la existencia de cada sucursal.
 
-Lee de Odoo (con los mismos secretos que la sincronización):
+Lee del sistema (con los mismos secretos que la sincronización):
   - Ventas: movimientos de inventario terminados hacia clientes (punto de venta y ventas),
     menos las devoluciones de clientes. Sirve para todas las sucursales por igual.
   - Existencias: cantidades actuales por ubicación interna.
@@ -231,7 +231,7 @@ def pagina_indice(periodo, indice, top, total, info):
 <title>Vista previa · Top 25</title>
 <style>body{{font:15px Arial,sans-serif;color:#111a3d;max-width:900px;margin:24px auto;padding:0 16px}}h1{{font-family:Georgia,serif}}
 table{{border-collapse:collapse;width:100%}}td,th{{padding:8px;border-bottom:1px solid #d9dcea;text-align:left}}th{{background:#112369;color:#fff}}a{{color:#112369}}</style></head>
-<body><h1>Vista previa del correo · Top 25</h1><p>{escape(periodo)}. <b>Datos reales de Odoo.</b> No se envió ningún correo: aquí ves lo que recibiría cada sucursal.</p>
+<body><h1>Vista previa del correo · Top 25</h1><p>{escape(periodo)}. <b>Datos reales del sistema.</b> No se envió ningún correo: aquí ves lo que recibiría cada sucursal.</p>
 <p>Adjunto: <a href="Top25.xlsx">Top25.xlsx</a>, con el ranking de la semana y del mes con existencias y ventas de todas las ubicaciones.</p>
 <table><tr><th>Sucursal</th><th>Asunto del correo (clic para verlo)</th><th>Agotados</th><th>Por agotarse</th></tr>{filas}</table>
 </body></html>'''

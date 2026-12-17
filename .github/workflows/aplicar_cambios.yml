@@ -1,6 +1,6 @@
-name: Aplicar cambios en Odoo
+name: Aplicar cambios en el sistema
 
-# Escribe en Odoo: los cambios aprobados en el app Revisión de clasificación (sync/cambios/pendiente.json),
+# Escribe en el sistema: los cambios aprobados en el app Revisión de clasificación (sync/cambios/pendiente.json),
 # o prepara el bazar nuevo (etiquetas "Bazar NN%" y lista de precios "Bazar De Museo", sin tocar categorías).
 # Solo se corre a mano. Por defecto SIMULA: primero revisa lo que haría y después córrelo en modo "aplicar".
 on:
@@ -12,7 +12,7 @@ on:
         options: ["cambios aprobados", "preparar bazar (etiquetas y lista de precios)"]
         default: "cambios aprobados"
       modo:
-        description: "simular (no cambia nada) o aplicar (escribe en Odoo)"
+        description: "simular (no cambia nada) o aplicar (escribe en el sistema)"
         type: choice
         options: [simular, aplicar]
         default: simular
@@ -54,7 +54,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -q cryptography
-      - name: Cambios en Odoo
+      - name: Cambios en el sistema
         run: |
           ARGS=""
           [ "${{ inputs.modo }}" = "aplicar" ] && ARGS="$ARGS --aplicar"
@@ -80,11 +80,11 @@ jobs:
       - name: Guardar registro
         if: inputs.modo == 'aplicar'
         run: |
-          git config user.name "Cambios Odoo De Museo"
+          git config user.name "Cambios el sistema De Museo"
           git config user.email "actions@users.noreply.github.com"
           git add -A sync/cambios
           git diff --cached --quiet && exit 0
-          git commit -m "Cambios aplicados en Odoo $(date +%d/%m/%Y)"
+          git commit -m "Cambios aplicados en el sistema $(date +%d/%m/%Y)"
           for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done
       - name: Actualizar los datos de las apps
         if: inputs.modo == 'aplicar' && inputs.tarea == 'cambios aprobados'

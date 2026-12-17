@@ -1,11 +1,11 @@
-"""Prepara en Odoo 18 la nueva forma de marcar el bazar: etiqueta de producto + lista de precios.
+"""Prepara en el sistema la nueva forma de marcar el bazar: etiqueta de producto + lista de precios.
 
 Hoy el bazar se marca moviendo el libro a una categoría "BAZAR 40%", "BAZAR 60%"… y así pierde su tema. La nueva forma:
   1. Etiqueta de producto "Bazar 40%", "Bazar 60%"… (una por porcentaje).
   2. Lista de precios "Bazar De Museo" con una regla por libro a PRECIO FIJO: el mismo precio de la etiqueta del
      checador (precio normal menos el %, redondeado al quetzal). Así la caja cobra lo mismo que dice la etiqueta.
   3. El punto de venta de cada tienda usa esa lista de precios y los descuentos manuales quedan solo para gerentes
-     (eso se configura a mano en Odoo, tienda por tienda, empezando por una de prueba).
+     (eso se configura a mano en el sistema, tienda por tienda, empezando por una de prueba).
 
 Este script NO cambia categorías ni el punto de venta. Solo agrega o ajusta etiquetas y reglas de la lista de precios.
 Mientras existan las categorías de bazar, el porcentaje sale de ellas; cuando se devuelvan las categorías originales,
@@ -46,7 +46,7 @@ def main():
         raise SystemExit("Faltan los secretos ODOO_URL, ODOO_DB, ODOO_WRITE_USER u ODOO_WRITE_API_KEY.")
     o = Odoo(env["ODOO_URL"], env["ODOO_DB"], env["ODOO_WRITE_USER"], env["ODOO_WRITE_API_KEY"])
     o.connect()
-    print(("ESCRIBIENDO EN ODOO" if a.aplicar else "SIMULACIÓN: no se cambia nada en Odoo") + "\n")
+    print(("ESCRIBIENDO EN ODOO" if a.aplicar else "SIMULACIÓN: no se cambia nada en el sistema") + "\n")
     registro = []
 
     # 1. Libros en bazar: por categoría (hoy) o por etiqueta (cuando ya se hayan devuelto las categorías)

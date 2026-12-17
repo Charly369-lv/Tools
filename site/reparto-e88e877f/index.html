@@ -370,7 +370,7 @@ async function leer(f) {
     $("subirErr").textContent = e.message || "No se pudo leer el archivo."; $("subirErr").hidden = false;
   }
 }
-// Localidad del producto en Odoo (campo Localidad). Si los datos aún no la traen (antes de la sincronización), no se muestra nada.
+// Localidad del producto en el sistema (campo Localidad). Si los datos aún no la traen (antes de la sincronización), no se muestra nada.
 const locDe = plu => { const pid = pidDe(plu); return (pid && D.p[pid][9]) || LOCN.get(norm(plu)) || ""; };
 const locHTML = plu => { if (!D || !D.loc) return ""; const l = locDe(plu); return l ? ` · <span class="loc">Loc. <b>${esc(l)}</b></span>` : ` · <span class="loc sin">Sin localidad</span>`; };
 const pidDe = plu => PORREF.get(norm(plu)) || PORCOD.get(String(plu).replace(/\D/g, "")) || null;

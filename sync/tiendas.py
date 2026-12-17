@@ -1,6 +1,6 @@
 """Nombre de cada tienda para mostrar en correos y reportes.
 
-En Odoo cada tienda se identifica por el código de su bodega (MIRAF/Stock → MIRAF). Ese código se sigue usando
+En el sistema cada tienda se identifica por el código de su bodega (MIRAF/Stock → MIRAF). Ese código se sigue usando
 por dentro (archivos, destinatarios del secreto CORREOS), pero lo que ven las personas es el nombre de la tienda.
 Se pueden corregir o agregar nombres en config.json → "nombres_tiendas", sin tocar este archivo.
 """

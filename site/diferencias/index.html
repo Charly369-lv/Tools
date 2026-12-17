@@ -193,7 +193,7 @@ function pintar() {
   app.innerHTML = `
   <section class="card">
     <div class="row between"><h1>Diferencias de traslados</h1><div class="row"><a class="ghost sm" href="manual/" style="display:inline-flex;align-items:center;min-height:34px;padding:4px 10px;border:2px solid var(--line);border-radius:10px;font:700 13px var(--f-body);color:var(--ink);text-decoration:none">Manual</a><button type="button" class="ghost sm" id="bRec">Actualizar</button><button type="button" class="ghost sm" id="bXls">Descargar Excel</button></div></div>
-    <p class="muted">Nada se ajusta en Odoo hasta que lo resuelvas aquí. Plazo: ${PLAZO} días hábiles.</p>
+    <p class="muted">Nada se ajusta en el sistema hasta que lo resuelvas aquí. Plazo: ${PLAZO} días hábiles.</p>
     <div class="kpis">
       <div class="kpi"><span>Casos por resolver</span><b>${p.length}</b></div>
       <div class="kpi ${tarde.length ? "alerta" : ""}"><span>Fuera de plazo</span><b>${tarde.length}</b></div>
@@ -249,7 +249,7 @@ const OPCIONES = {
   ],
   SOBRANTE: [
     ["queda", "Se queda en la tienda", "Sale de la Bodega Central y entra a la tienda."],
-    ["catalogo", "No existe en el sistema", "Sin ajuste; hay que darlo de alta o corregir su código en Odoo."],
+    ["catalogo", "No existe en el sistema", "Sin ajuste; hay que darlo de alta o corregir su código en el sistema."],
     ["error", "No era sobrante", "Error de conteo de la tienda; sin ajuste."],
   ],
 };
@@ -273,10 +273,10 @@ function abrir(id) {
       ${d.piloto ? `<dt>Piloto</dt><dd>${esc(d.pilotoNombre || d.piloto)}</dd>` : ""}
       ${d.nota ? `<dt>Nota</dt><dd>${esc(d.nota)}</dd>` : ""}
       ${d.foto ? `<dt>Foto del sello</dt><dd><a href="${esc(d.foto)}" target="_blank" rel="noopener">Ver foto</a></dd>` : ""}
-      <dt>Odoo</dt><dd class="small">${esc(d.sistema || d.llegada || "—")}</dd>
+      <dt>el sistema</dt><dd class="small">${esc(d.sistema || d.llegada || "—")}</dd>
     </dl>
     ${pend ? `
-    ${d.tipo === "FALTANTE" && !/^OK/.test(d.llegada) ? `<p class="notice bad">La llegada de este envío todavía no está registrada en Odoo (${esc(d.llegada || "sin registrar")}). Los ajustes del faltante esperan a que se registre.</p>` : ""}
+    ${d.tipo === "FALTANTE" && !/^OK/.test(d.llegada) ? `<p class="notice bad">La llegada de este envío todavía no está registrada en el sistema (${esc(d.llegada || "sin registrar")}). Los ajustes del faltante esperan a que se registre.</p>` : ""}
     <div class="opc">${OPCIONES[d.tipo].map(([k, t, s], i) => `<label><input type="radio" name="dec" value="${k}" ${i === 0 ? "checked" : ""}><span>${t}<small>${s}</small></span></label>`).join("")}</div>
     <label class="f" id="wResp">¿A quién se le carga?<select id="dResp">${resp.map(([c, t], i) => `<option value="${esc(c)}" ${(d.selloOk ? i === 0 : c === d.piloto) ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>
       <span class="small">${d.selloOk ? "Sello intacto: lo normal es quien armó la caja." : "Sello roto o distinto: decide según lo que encuentres (armó, piloto o tienda)."}</span></label>
@@ -298,7 +298,7 @@ function abrir(id) {
     e.preventDefault();
     const dec = dlg.querySelector("[name=dec]:checked").value, pin = $("dPin").value.trim();
     if (!pin) { $("dPin").focus(); return; }
-    const b = $("dSi"); b.disabled = true; b.textContent = "Aplicando en Odoo…";
+    const b = $("dSi"); b.disabled = true; b.textContent = "Aplicando en el sistema…";
     try {
       const r = await api("resolver", { id: d.id, decision: dec, responsable: dec === "perdida" ? $("dResp").value : "", nota: $("dNota").value.trim(), pin });
       Object.assign(d, { estado: "resuelto", resolucion: r.resolucion, sistema: r.sistema, resolvio: OP.codigo, fechaResol: new Date().toISOString(), responsable: dec === "perdida" ? $("dResp").value : "" });
@@ -377,7 +377,7 @@ async function pintarNegativos() {
     <td class="mono small">${esc(x.traslado)}<br>${dia(x.fecha)}</td><td>${esc(x.on)}</td><td class="n">${x.cant}</td><td class="small">${esc(x.pidio)}</td></tr>`;
   const cab = '<thead><tr><th>Tienda destino</th><th>Producto</th><th class="n">Negativo</th><th>Traslado</th><th>Sale de</th><th class="n">Cant.</th><th>Lo creó</th></tr></thead>';
   v.innerHTML = `
-    <p class="small">Datos de Odoo al ${esc(NEG.generado)}. Un negativo significa que la tienda vendió algo que el sistema no tenía. Se corrige con conteo físico y ajuste de inventario, nunca con un traslado.</p>
+    <p class="small">Datos del sistema al ${esc(NEG.generado)}. Un negativo significa que la tienda vendió algo que el sistema no tenía. Se corrige con conteo físico y ajuste de inventario, nunca con un traslado.</p>
     <div class="kpis">
       <div class="kpi ${pend.length ? "alerta" : ""}"><span>Traslados por detener</span><b>${pend.length}</b></div>
       <div class="kpi ${rec.length ? "alerta" : ""}"><span>Recibidos que taparon un negativo (30 días)</span><b>${rec.length}</b></div>

@@ -162,11 +162,11 @@ tr.click:hover td, tr.sel td { background: var(--soft); }
   <span class="mast-t">Descuentos</span>
 <a class="man-btn" href="manual/" title="Cómo usar esta app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M8 7.5h8M8 11h6"/></svg>Manual</a></div></header>
 <main class="pad"><div class="inner">
-  <p class="muted">Cuánto se descuenta en caja, en qué tienda, quién lo da y con qué motivo. Todo a <b>PVP</b>: precio de venta × unidades × % de descuento. El motivo lo escribe el cajero a mano; aquí se agrupa (las distintas formas de escribir un mismo banco salen juntas). Solo lee Odoo y se actualiza cada noche.</p>
+  <p class="muted">Cuánto se descuenta en caja, en qué tienda, quién lo da y con qué motivo. Todo a <b>PVP</b>: precio de venta × unidades × % de descuento. El motivo lo escribe el cajero a mano; aquí se agrupa (las distintas formas de escribir un mismo banco salen juntas). Solo lee el sistema y se actualiza cada noche.</p>
   <section class="card step" id="s1">
     <span class="num">1</span>
     <div class="step-b">
-      <h3>Datos de Odoo</h3>
+      <h3>Datos del sistema</h3>
       <p class="status" id="stStatus">Cargando…</p>
       <form class="row" id="claveForm" hidden autocomplete="off">
         <input type="password" id="clave" placeholder="Clave de existencias" autocomplete="current-password" style="flex:1;max-width:320px">
@@ -190,7 +190,7 @@ tr.click:hover td, tr.sel td { background: var(--soft); }
       <section class="card"><h3>Por tamaño del descuento</h3><div class="tbl" style="max-height:none"><table id="tPct"></table></div></section>
     </div>
     <section class="card"><h3>Descontado por semana</h3><div class="sem" id="sem"></div></section>
-    <section class="card"><h3>Por cajero</h3><p class="small-t">Quién cobró la venta: el empleado de la caja si entra con PIN; si no, el usuario de Odoo de la caja.</p><div class="tbl"><table id="tQui"></table></div></section>
+    <section class="card"><h3>Por cajero</h3><p class="small-t">Quién cobró la venta: el empleado de la caja si entra con PIN; si no, el usuario del sistema de la caja.</p><div class="tbl"><table id="tQui"></table></div></section>
     <section class="card"><h3>Productos regalados (100 % de descuento)</h3><div class="tbl"><table id="tReg"></table></div></section>
     <details class="card"><summary>Motivos que no se pudieron agrupar ("Otro")</summary><div class="tbl" style="margin-top:10px"><table id="tOtr"></table></div></details>
   </section>
@@ -234,7 +234,7 @@ $("claveForm").addEventListener("submit", e => { e.preventDefault(); const c = $
     $("stStatus").textContent = "Escribe la clave de existencias.";
     let c = null; try { c = localStorage.getItem("surtido-clave"); } catch (e) {}
     if (c) await abrir(c, true); else $("claveForm").hidden = false;
-  } catch (e) { $("stStatus").textContent = "Todavía no se han publicado los datos. Se generan en la próxima sincronización con Odoo."; }
+  } catch (e) { $("stStatus").textContent = "Todavía no se han publicado los datos. Se generan en la próxima sincronización con el sistema."; }
 })();
 const nom = t => (D.nombres && D.nombres[t]) || t;
 function rango() {
@@ -244,7 +244,7 @@ function rango() {
   const d = new Date(hoy); d.setDate(d.getDate() - +v + 1); return [iso(d), "9999"];
 }
 function listo() {
-  $("stStatus").textContent = `Listos: descuentos de los últimos ${D.dias} días (datos de Odoo al ${fechaLocal(D.v)}).`;
+  $("stStatus").textContent = `Listos: descuentos de los últimos ${D.dias} días (datos del sistema al ${fechaLocal(D.v)}).`;
   $("stStatus").className = "status ok"; $("s1").classList.add("done"); $("claveForm").hidden = true; $("out").hidden = false;
   const tiendas = [...new Set(D.filas.map(f => f[0]))].sort((a, b) => nom(a).localeCompare(nom(b)));
   $("fTie").innerHTML = '<option value="">Todas</option>' + tiendas.map(t => `<option value="${esc(t)}">${esc(nom(t))}</option>`).join("");

@@ -1,8 +1,8 @@
 name: Actualizar datos
 
 # Qué hace, según lo que lo lanzó:
-#  - Botón "Run workflow", escritura desde la app, o si cambió algo en sync/: lee Odoo completo, en 4 trabajos a la vez (~6 min), y publica.
-#  - Solo cambiaron apps (carpeta site/): NO lee Odoo; reusa los datos ya publicados y publica las apps nuevas (~1 min).
+#  - Botón "Run workflow", escritura desde la app, o si cambió algo en sync/: lee el sistema completo, en 4 trabajos a la vez (~6 min), y publica.
+#  - Solo cambiaron apps (carpeta site/): NO lee el sistema; reusa los datos ya publicados y publica las apps nuevas (~1 min).
 #  - Horario de la noche: dos disparos de respaldo (1:47 y 3:47 a. m. de Guatemala). Si ya hubo una actualización completa
 #    en las últimas 4 horas, el segundo no repite nada. Se evita la hora en punto porque GitHub la atrasa muchas horas.
 on:

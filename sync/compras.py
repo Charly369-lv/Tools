@@ -6,8 +6,8 @@ Genera dos archivos cifrados en site/finanzas-d33eda5e/:
 En esta fase los dos llevan los mismos datos de proveedores; las fases de tiendas y flujo
 de caja se agregarán solo a fin.enc.
 
-Qué lee de Odoo (solo lectura, no cambia nada). Solo fin.enc lleva tiendas, compras pendientes y cuentas por pagar:
-  - Productos: categoría, PVP, costo de Odoo, proveedor principal (product.supplierinfo) y su precio.
+Qué lee del sistema (solo lectura, no cambia nada). Solo fin.enc lleva tiendas, compras pendientes y cuentas por pagar:
+  - Productos: categoría, PVP, costo del sistema, proveedor principal (product.supplierinfo) y su precio.
   - Ventas de los últimos 36 meses: líneas de punto de venta + pedidos de venta (con IVA).
   - Compras de los últimos 36 meses por proveedor: facturas de proveedor menos notas de crédito, en quetzales.
   - Existencias en ubicaciones internas.
@@ -71,7 +71,7 @@ def mes_de(g, campo):
 
 
 def agrupar(o, modelo, dominio, sumas, por, fecha, meses):
-    """read_group por producto y mes, en bloques de 3 meses para que Odoo no corte la consulta."""
+    """read_group por producto y mes, en bloques de 3 meses para que el sistema no corte la consulta."""
     campos, out = sumas + [por], []
     for i in range(0, len(meses), 3):
         ini = meses[i] + "-01 00:00:00"
@@ -140,9 +140,9 @@ def main():
         for g in o.call("stock.quant", "read_group", [[["location_id.usage", "=", "internal"]], ["quantity:sum", "product_id"], ["product_id"]], {"lazy": False}):
             if g.get("product_id"):
                 EX[g["product_id"][0]] += float(g.get("quantity") or 0)
-        print(f"  Existencias sumadas en Odoo: {len(EX):,} productos", flush=True)
+        print(f"  Existencias sumadas en el sistema: {len(EX):,} productos", flush=True)
     except SystemExit as e:
-        print("  Aviso: suma en Odoo no disponible, se lee renglón por renglón:", str(e)[:200])
+        print("  Aviso: suma en el sistema no disponible, se lee renglón por renglón:", str(e)[:200])
         EX.clear()
         for q in o.search_read_all("stock.quant", [["location_id.usage", "=", "internal"]], ["product_id", "quantity"]):
             if q.get("product_id"):
@@ -185,7 +185,7 @@ def main():
     print("Último precio de factura de cada producto…")
     ULT = {}   # product_id -> (precio unitario neto en la moneda de la factura, moneda, mes)
     # compras por proveedor: solo líneas de mercadería (sin servicios como flete), sin IVA, en la moneda de la factura.
-    # Los gastos se agregan después con el % de cada proveedor, porque no todos se registran en Odoo.
+    # Los gastos se agregan después con el % de cada proveedor, porque no todos se registran en el sistema.
     CM = collections.defaultdict(lambda: collections.defaultdict(lambda: [0.0] * MESES))
     COMPRADO_A = collections.defaultdict(set)   # producto -> proveedores a los que se les ha comprado (facturas)
     try:
@@ -226,7 +226,7 @@ def main():
     CAMINO = collections.defaultdict(float)   # product_id -> unidades por recibir
     OC = []                                   # (partner_id, fecha prevista, quetzales pendientes)
     try:
-        # Se descartan los pedidos que Odoo ya da por recibidos completos: lo que "falta" en ellos son restos cancelados,
+        # Se descartan los pedidos que el sistema ya da por recibidos completos: lo que "falta" en ellos son restos cancelados,
         # pedidos no cargados o cargos de flete/servicio, no mercancía en camino (decisión del 14/12/2026).
         campos_oc = ["product_id", "partner_id", "product_qty", "qty_received", "price_unit", "currency_id", "date_planned"]
         dom_oc = [["state", "=", "purchase"], ["display_type", "=", False]]

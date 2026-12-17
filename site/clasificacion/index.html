@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Compara la categoría de Odoo con el género de Metadatos en los libros con existencia.">
+<meta name="description" content="Compara la categoría del sistema con el género de Metadatos en los libros con existencia.">
 <link rel="icon" href="../favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="../icono-180.png">
 <meta name="robots" content="noindex,nofollow">
@@ -168,12 +168,12 @@ textarea { font: 12px var(--f-mono); width: 100%; min-height: 40px; padding: 6px
 <a class="man-btn" href="manual/" title="Cómo usar esta app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M8 7.5h8M8 11h6"/></svg>Manual</a></div></header>
 
 <main class="pad"><div class="inner">
-  <p class="muted">Revisa en los libros con existencia que Odoo esté bien: categoría, autores y editoriales. En <b>Categorías</b> compara la <b>subcategoría de Odoo</b> (2006 LIBROS / …) contra la que sugiere el <b>género de la pestaña Metadatos</b> (Metabooks y Google Books). Marca los que no coinciden para que elijas la subcategoría correcta. Solo revisa: no cambia nada en Odoo. La lista se actualiza cada noche con la sincronización.</p>
+  <p class="muted">Revisa en los libros con existencia que el sistema esté bien: categoría, autores y editoriales. En <b>Categorías</b> compara la <b>subcategoría del sistema</b> (2006 LIBROS / …) contra la que sugiere el <b>género de la pestaña Metadatos</b> (Metabooks y Google Books). Marca los que no coinciden para que elijas la subcategoría correcta. Solo revisa: no cambia nada en el sistema. La lista se actualiza cada noche con la sincronización.</p>
 
   <section class="card step" id="s1">
     <span class="num">1</span>
     <div class="step-b">
-      <h3>Libros con existencia en Odoo</h3>
+      <h3>Libros con existencia en el sistema</h3>
       <p class="status" id="stStatus">Cargando…</p>
       <form class="row" id="claveForm" hidden autocomplete="off">
         <input type="password" id="clave" placeholder="Clave de existencias" autocomplete="current-password" style="flex:1;max-width:320px">
@@ -185,10 +185,10 @@ textarea { font: 12px var(--f-mono); width: 100%; min-height: 40px; padding: 6px
 
   <section class="card" id="prep" hidden>
     <div class="row" style="justify-content:space-between;align-items:center">
-      <div style="display:grid;gap:4px;max-width:720px"><h3>Escribir lo aprobado en Odoo</h3>
-        <p class="small-t">Junta todo lo que decidiste en las cuatro pestañas y lo escribe en Odoo. Antes te muestra qué va a cambiar y te pide confirmar. Si alguien ya cambió un producto en Odoo, ese no se toca. Queda un registro para deshacer.</p>
+      <div style="display:grid;gap:4px;max-width:720px"><h3>Escribir lo aprobado en el sistema</h3>
+        <p class="small-t">Junta todo lo que decidiste en las cuatro pestañas y lo escribe en el sistema. Antes te muestra qué va a cambiar y te pide confirmar. Si alguien ya cambió un producto en el sistema, ese no se toca. Queda un registro para deshacer.</p>
         <p class="small-t" id="prepRes"></p></div>
-      <div class="row"><button type="button" id="escBtn">Escribir en Odoo…</button>
+      <div class="row"><button type="button" id="escBtn">Escribir en el sistema…</button>
         <button type="button" id="prepBtn" class="ghost">Descargar archivo</button></div>
     </div>
     <details id="llaveBox" style="margin-top:10px"><summary class="small-t">Llave para escribir (se pide una sola vez en cada equipo)</summary>
@@ -201,12 +201,12 @@ textarea { font: 12px var(--f-mono); width: 100%; min-height: 40px; padding: 6px
   </section>
 
   <dialog id="confDlg" style="max-width:720px;width:92vw;border:0;border-radius:12px;padding:20px">
-    <h3 style="margin-top:0">¿Escribir estos cambios en Odoo?</h3>
+    <h3 style="margin-top:0">¿Escribir estos cambios en el sistema?</h3>
     <div id="confRes"></div>
     <label id="confBazarL" class="small-t" style="display:flex;gap:8px;margin:12px 0" hidden><input type="checkbox" id="confBazar">
       <span>También cambiar la categoría de los <b id="confBazarN"></b> libros de bazar. Hazlo solo si las tiendas ya reconocen el bazar por su etiqueta: si no, dejarán de ver qué libros están en oferta.</span></label>
     <div class="row" style="justify-content:flex-end;margin-top:14px">
-      <button type="button" id="confNo" class="ghost">Cancelar</button><button type="button" id="confSi">Sí, escribir en Odoo</button></div>
+      <button type="button" id="confNo" class="ghost">Cancelar</button><button type="button" id="confSi">Sí, escribir en el sistema</button></div>
   </dialog>
 
   <nav class="tabs" id="tabs" hidden aria-label="Qué revisar">
@@ -228,13 +228,13 @@ textarea { font: 12px var(--f-mono); width: 100%; min-height: 40px; padding: 6px
       <p class="small-t" id="nCuenta"></p>
       <div id="nLista" style="display:grid;gap:10px"></div>
       <div class="row"><button type="button" class="ghost" id="nMas" hidden>Ver más</button></div>
-      <div class="row"><button type="button" id="nXls">Descargar Excel para corregir en Odoo</button></div>
+      <div class="row"><button type="button" id="nXls">Descargar Excel para corregir en el sistema</button></div>
     </section>
   </section>
 
   <section id="outBaz" hidden style="display:grid;gap:14px">
-    <p class="muted">Libros en <b>Bazar 1, 2 o 3</b> con la subcategoría que tenían antes, sugerida desde el campo <b>Tema</b> de Odoo y el <b>género de Metadatos</b>. Confirma o corrige cada una. El Excel trae el ID de cada producto para que Odoo los actualice al importar, sin crear duplicados.</p>
-    <p class="notice">Todavía no lo importes en Odoo: primero hay que tener lista la nueva forma de marcar el bazar (lista de precios y etiqueta). Si se devuelven las categorías antes, las tiendas dejan de ver qué libros están en oferta.</p>
+    <p class="muted">Libros en <b>Bazar 1, 2 o 3</b> con la subcategoría que tenían antes, sugerida desde el campo <b>Tema</b> del sistema y el <b>género de Metadatos</b>. Confirma o corrige cada una. El Excel trae el ID de cada producto para que el sistema los actualice al importar, sin crear duplicados.</p>
+    <p class="notice">Todavía no lo importes en el sistema: primero hay que tener lista la nueva forma de marcar el bazar (lista de precios y etiqueta). Si se devuelven las categorías antes, las tiendas dejan de ver qué libros están en oferta.</p>
     <div class="tot" id="bazTot"></div>
     <section class="card">
       <div class="filtros">
@@ -243,9 +243,9 @@ textarea { font: 12px var(--f-mono); width: 100%; min-height: 40px; padding: 6px
         <button type="button" class="ghost small" id="bTodas">Aceptar todas las sugerencias de confianza alta</button>
       </div>
       <p class="small-t" id="bCuenta"></p>
-      <div class="tbl"><table><thead><tr><th>Libro</th><th>Bazar</th><th>Tema (Odoo)</th><th>Género en Metadatos</th><th>Categoría a recuperar</th></tr></thead><tbody id="bLista"></tbody></table></div>
+      <div class="tbl"><table><thead><tr><th>Libro</th><th>Bazar</th><th>Tema (el sistema)</th><th>Género en Metadatos</th><th>Categoría a recuperar</th></tr></thead><tbody id="bLista"></tbody></table></div>
       <div class="row"><button type="button" class="ghost" id="bMas" hidden>Ver más</button></div>
-      <div class="row"><button type="button" id="bXls">Descargar archivo para importar en Odoo</button></div>
+      <div class="row"><button type="button" id="bXls">Descargar archivo para importar en el sistema</button></div>
     </section>
   </section>
 
@@ -267,14 +267,14 @@ textarea { font: 12px var(--f-mono); width: 100%; min-height: 40px; padding: 6px
         <button type="button" class="ghost small" id="fLimpiar">Quitar filtros</button>
       </div>
       <p class="small-t" id="cuenta"></p>
-      <div class="tbl"><table><thead><tr><th>Libro</th><th>Categoría actual</th><th>Género en Metadatos → sugiere</th><th>Tema (Odoo)</th><th class="n">Vend. 90 d</th><th class="n">Exist.</th><th>Categoría correcta</th></tr></thead><tbody id="lista"></tbody></table></div>
+      <div class="tbl"><table><thead><tr><th>Libro</th><th>Categoría actual</th><th>Género en Metadatos → sugiere</th><th>Tema (el sistema)</th><th class="n">Vend. 90 d</th><th class="n">Exist.</th><th>Categoría correcta</th></tr></thead><tbody id="lista"></tbody></table></div>
       <div class="row"><button type="button" class="ghost" id="mas" hidden>Ver más</button></div>
       <div class="row"><button type="button" id="xls">Descargar Excel de lo filtrado</button><button type="button" class="ghost" id="xlsDec">Descargar solo lo decidido</button></div>
     </section>
 
     <details class="card" id="ajustes">
       <summary>Subcategorías y palabras para reconocer el género</summary>
-      <p class="small-t">Metadatos usa sus propios nombres ("Negocios y economía", "Business &amp; Economics"…). Cada género se traduce a la primera subcategoría de Odoo cuyas palabras contiene. Si un género sale "sin equivalencia" o cae en la subcategoría equivocada, corrige aquí sus palabras. El orden importa: las de arriba se revisan primero.</p>
+      <p class="small-t">Metadatos usa sus propios nombres ("Negocios y economía", "Business &amp; Economics"…). Cada género se traduce a la primera subcategoría del sistema cuyas palabras contiene. Si un género sale "sin equivalencia" o cae en la subcategoría equivocada, corrige aquí sus palabras. El orden importa: las de arriba se revisan primero.</p>
       <div id="famEd" style="display:grid;gap:8px"></div>
       <div class="row"><button type="button" class="ghost small" id="famReset">Volver a las palabras iniciales</button></div>
     </details>
@@ -296,8 +296,8 @@ const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == n
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const sinNum = s => String(s || "").replace(/^\d+(\.\d+)?\s+/, "").trim();   // "30042 EMPRESA Y LIDERAZGO" → "EMPRESA Y LIDERAZGO"
 
-// ---------------------------------------------------------------- subcategorías de Odoo
-// Las subcategorías de 2006 LIBROS en Odoo. Cada una tiene un grupo (para distinguir un error grave de uno parecido)
+// ---------------------------------------------------------------- subcategorías del sistema
+// Las subcategorías de 2006 LIBROS en el sistema. Cada una tiene un grupo (para distinguir un error grave de uno parecido)
 // y las palabras con las que se reconoce el género que viene en Metadatos (Metabooks / Google Books, español o inglés).
 // El orden importa: se revisan de arriba hacia abajo y gana la primera que coincide (las más específicas van primero).
 const SUB0 = [
@@ -420,13 +420,13 @@ $("claveForm").addEventListener("submit", e => { e.preventDefault(); const c = $
     $("stStatus").textContent = "Escribe la clave de existencias.";
     let c = null; try { c = localStorage.getItem("surtido-clave"); } catch (e) {}
     if (c) await abrir(c, true); else $("claveForm").hidden = false;
-  } catch (e) { $("stStatus").textContent = "Todavía no se han publicado los datos. Se generan en la próxima sincronización con Odoo."; }
+  } catch (e) { $("stStatus").textContent = "Todavía no se han publicado los datos. Se generan en la próxima sincronización con el sistema."; }
 })();
 
 function listo() {
   ITEMS = Object.entries(D.p).map(([barra, r]) => ({ barra, ref: r[0], titulo: r[1], autor: r[2], editorial: r[3], cat: r[4] || "", tema: r[5] || "", genero: r[6] || "", ex: r[7], v90: r[8],
     autorOdoo: r[9] ?? r[2] ?? "", autorMeta: r[10] || "", nombre: r[11] || "", tmpl: r[12] || 0, catFull: r[13] || "" }));
-  $("stStatus").textContent = `Listos: ${ITEMS.length.toLocaleString("es-GT")} libros con existencia (datos de Odoo al ${fechaLocal(D.v)}).`;
+  $("stStatus").textContent = `Listos: ${ITEMS.length.toLocaleString("es-GT")} libros con existencia (datos del sistema al ${fechaLocal(D.v)}).`;
   $("stStatus").className = "status ok"; $("s1").classList.add("done"); $("claveForm").hidden = true;
   $("fFam").innerHTML = `<option value="">Todas las subcategorías</option>` + [...SUB].sort((a, b) => a[1].localeCompare(b[1])).map(f => `<option value="${f[0]}">${esc(f[1])}</option>`).join("");
   prepararNombres(); prepararBazar(); $("tabs").hidden = false; $("prep").hidden = false; reanudarEnvio();
@@ -434,7 +434,7 @@ function listo() {
 }
 function recalcular() {
   ITEMS.forEach(clasificar);
-  // Una decisión deja de valer si en Odoo cambió la categoría o el género (ya lo corrigieron)
+  // Una decisión deja de valer si en el sistema cambió la categoría o el género (ya lo corrigieron)
   for (const it of ITEMS) { const d = DEC[it.barra]; if (d && d.firma !== it.firma) delete DEC[it.barra]; }
   lsSet("clasif-decisiones", DEC);
   $("out").hidden = TAB !== "cat"; pintarTotales(); pintarCombos(); filtrar();
@@ -509,7 +509,7 @@ $("famEd").addEventListener("change", e => { const i = e.target.dataset.i; if (i
 $("famReset").addEventListener("click", () => { SUB = structuredClone(SUB0); lsSet("clasif-subcats", SUB); pintarFamilias(); if (D) recalcular(); });
 
 // ---------------------------------------------------------------- Excel
-// Todo se corrige en Odoo (de ahí se actualiza la web): la categoría, el género de la pestaña Metadatos, o los dos
+// Todo se corrige en el sistema (de ahí se actualiza la web): la categoría, el género de la pestaña Metadatos, o los dos
 function queCorregir(it, d) {
   if (!d) return "";
   const cat = d.cod !== it.cod, gen = it.sug && d.cod !== it.sug;
@@ -522,9 +522,9 @@ function filasXls(lista) {
   return lista.map(it => {
     const d = DEC[it.barra];
     return { "Código de barras": it.barra.replace(/^r:/, ""), "Referencia": it.ref, "Título": it.titulo, "Autor": it.autor, "Editorial": it.editorial,
-      "Categoría actual": it.cat, "Género (Metadatos)": it.genero, "Sugerida por Metadatos": NOMCAT(it.sug || ""), "Tema (Odoo)": it.tema,
+      "Categoría actual": it.cat, "Género (Metadatos)": it.genero, "Sugerida por Metadatos": NOMCAT(it.sug || ""), "Tema (el sistema)": it.tema,
       "Situación": (TIPOS.find(t => t[0] === it.tipo) || [])[1], "Categoría correcta": d ? NOMCAT(d.cod) : "",
-      "Qué corregir en Odoo": queCorregir(it, d), "Ventas 90 días": it.v90, "Existencia": it.ex };
+      "Qué corregir en el sistema": queCorregir(it, d), "Ventas 90 días": it.v90, "Existencia": it.ex };
   });
 }
 async function bajar(lista, nombreArch) {
@@ -617,7 +617,7 @@ function armarGrupos(modo) {
       firma: vars.map(v => v.raw).sort().join("|") });
   }
   out.sort((a, b) => b.v90 - a.v90 || b.libros - a.libros);
-  // Las decisiones viejas dejan de valer si el grupo cambió (ya corrigieron en Odoo)
+  // Las decisiones viejas dejan de valer si el grupo cambió (ya corrigieron en el sistema)
   for (const g of out) { const d = DECN[modo][g.k]; if (d && d.firma !== g.firma) delete DECN[modo][g.k]; }
   lsSet("clasif-nombres", DECN);
   return out;
@@ -640,8 +640,8 @@ $("tabs").addEventListener("click", e => {
 function pintarNombres() {
   const modo = TAB, G = GRUPOS[modo], dec = DECN[modo], que = modo === "aut" ? "autor" : "editorial";
   $("nomIntro").innerHTML = modo === "aut"
-    ? "Autores escritos de varias formas en Odoo (con punto final, sin tildes, en otro orden…) o que no siguen la regla: <b>MAYÚSCULAS, con tildes, sin punto final, APELLIDO, NOMBRE</b>. Elige la forma correcta de cada grupo; el Excel dice qué libros cambiar en Odoo."
-    : "Editoriales (sello) escritas de varias formas en Odoo o que no siguen la regla: <b>MAYÚSCULAS, con tildes, sin punto final</b>. Elige la forma correcta de cada grupo; el Excel dice qué libros cambiar en Odoo.";
+    ? "Autores escritos de varias formas en el sistema (con punto final, sin tildes, en otro orden…) o que no siguen la regla: <b>MAYÚSCULAS, con tildes, sin punto final, APELLIDO, NOMBRE</b>. Elige la forma correcta de cada grupo; el Excel dice qué libros cambiar en el sistema."
+    : "Editoriales (sello) escritas de varias formas en el sistema o que no siguen la regla: <b>MAYÚSCULAS, con tildes, sin punto final</b>. Elige la forma correcta de cada grupo; el Excel dice qué libros cambiar en el sistema.";
   const n = t => G.filter(g => g.tipo === t).length, nd = G.filter(g => dec[g.k]).length;
   const tiles = [["var", "Escrito de varias formas", n("var")], ["regla", "Una forma, pero mal escrita", n("regla")]];
   if (modo === "aut") tiles.push(["meta", "Distinto al de Metadatos", METAMAL.length]);
@@ -657,7 +657,7 @@ function pintarNombres() {
     const opciones = [...new Set([g.sug, ...g.vars.map(v => v.raw).filter(r => limpia(r) === r)])];   // solo formas ya bien escritas
     return `<div class="grupo ${d ? "listo" : ""}" data-g="${esc(g.k)}">
       <div class="row" style="justify-content:space-between"><b>${esc(g.sug)}</b><span class="small-t">${g.libros} libro${g.libros !== 1 ? "s" : ""}, ${g.v90} vendidos en 90 días</span></div>
-      <div class="small-t">Así está en Odoo:</div>
+      <div class="small-t">Así está en el sistema:</div>
       ${g.vars.map(v => { const m = motivos(v.raw); return `<div class="var"><span class="mono" style="white-space:pre">“${esc(v.raw)}”</span><span class="motivo">${v.libros.length} libro${v.libros.length !== 1 ? "s" : ""}${m.length ? ": " + esc(m.join(", ")) : ""}${g.vars.length > 1 && !tieneTilde(v.raw) && g.vars.some(x => tieneTilde(x.raw)) ? (m.length ? ", sin tildes" : ": sin tildes") : ""}</span></div>`; }).join("")}
       <div class="small-t">Forma correcta:</div>
       ${opciones.map(o => `<div class="var"><label><input type="radio" name="g-${esc(g.k)}" value="${esc(o)}" ${elegido === o ? "checked" : ""}> ${esc(o)}</label>${o === g.sug ? '<span class="chip c-new">sugerida</span>' : ""}</div>`).join("")}
@@ -669,8 +669,8 @@ function pintarNombres() {
   $("nMas").hidden = V.length <= NOMF.lim;
 }
 function pintarMetaMal() {
-  $("nCuenta").textContent = `${METAMAL.length.toLocaleString("es-GT")} libros donde el autor de Odoo no comparte ningún nombre con el de Metadatos. Puede estar mal cualquiera de los dos: revisa el libro.`;
-  $("nLista").innerHTML = `<div class="tbl"><table><thead><tr><th>Libro</th><th>Autor en Odoo</th><th>Autor en Metadatos</th><th class="n">Vend. 90 d</th></tr></thead><tbody>` +
+  $("nCuenta").textContent = `${METAMAL.length.toLocaleString("es-GT")} libros donde el autor del sistema no comparte ningún nombre con el de Metadatos. Puede estar mal cualquiera de los dos: revisa el libro.`;
+  $("nLista").innerHTML = `<div class="tbl"><table><thead><tr><th>Libro</th><th>Autor en el sistema</th><th>Autor en Metadatos</th><th class="n">Vend. 90 d</th></tr></thead><tbody>` +
     METAMAL.slice(0, NOMF.lim * 3).map(it => `<tr><td><b>${esc(it.titulo)}</b><div class="small-t mono">${esc(it.barra.replace(/^r:/, "Ref. "))}</div></td><td>${esc(it.autorOdoo)}</td><td>${esc(it.autorMeta)}</td><td class="n">${it.v90}</td></tr>`).join("") + `</tbody></table></div>`;
   $("nMas").hidden = METAMAL.length <= NOMF.lim * 3;
 }
@@ -697,15 +697,15 @@ $("nXls").addEventListener("click", async () => {
   for (const modo of ["aut", "edi"]) for (const g of GRUPOS[modo]) {
     const d = DECN[modo][g.k]; if (!d) continue;
     for (const v of g.vars) if (v.raw !== d.forma) for (const it of v.libros) filas.push({
-      "Código de barras": it.barra.replace(/^r:/, ""), "Referencia": it.ref, "Título": it.titulo, "Campo en Odoo": modo === "aut" ? "Autor" : "Editorial",
+      "Código de barras": it.barra.replace(/^r:/, ""), "Referencia": it.ref, "Título": it.titulo, "Campo en el sistema": modo === "aut" ? "Autor" : "Editorial",
       "Así está": v.raw, "Debe quedar": d.forma, "¿Corregir también el nombre del producto?": base(it.nombre).includes(base(v.raw)) && v.raw.trim() !== d.forma ? "Sí, el nombre lo repite" : "",
       "Ventas 90 días": it.v90, "Existencia": it.ex });
   }
   const wb = XLSX.utils.book_new();
   const ws = XLSX.utils.json_to_sheet(filas.length ? filas : [{ "": "Todavía no hay decisiones: elige la forma correcta de algún grupo." }]);
-  ws["!cols"] = [15, 11, 44, 12, 34, 34, 22, 10, 10].map(w => ({ wch: w })); XLSX.utils.book_append_sheet(wb, ws, "Corregir en Odoo");
+  ws["!cols"] = [15, 11, 44, 12, 34, 34, 22, 10, 10].map(w => ({ wch: w })); XLSX.utils.book_append_sheet(wb, ws, "Corregir en el sistema");
   if (METAMAL.length) {
-    const w2 = XLSX.utils.json_to_sheet(METAMAL.map(it => ({ "Código de barras": it.barra.replace(/^r:/, ""), "Referencia": it.ref, "Título": it.titulo, "Autor en Odoo": it.autorOdoo, "Autor en Metadatos": it.autorMeta, "Ventas 90 días": it.v90 })));
+    const w2 = XLSX.utils.json_to_sheet(METAMAL.map(it => ({ "Código de barras": it.barra.replace(/^r:/, ""), "Referencia": it.ref, "Título": it.titulo, "Autor en el sistema": it.autorOdoo, "Autor en Metadatos": it.autorMeta, "Ventas 90 días": it.v90 })));
     w2["!cols"] = [15, 11, 44, 30, 30, 10].map(w => ({ wch: w })); XLSX.utils.book_append_sheet(wb, w2, "Autor distinto en Metadatos");
   }
   XLSX.writeFile(wb, `Autores y editoriales para corregir - ${new Date().toISOString().slice(0, 10)}.xlsx`);
@@ -780,22 +780,22 @@ $("bXls").addEventListener("click", async () => {
   // Hoja para importar: "id" con el ID de la base de datos actualiza el producto existente (no crea uno nuevo)
   const imp = ok.filter(b => b.it.tmpl).map(b => ({ ".id": b.it.tmpl, "categ_id": NOMCAT(DECB[b.it.barra]) }));
   const ws = XLSX.utils.json_to_sheet(imp.length ? imp : [{ ".id": "", "categ_id": "" }]); ws["!cols"] = [{ wch: 10 }, { wch: 48 }];
-  XLSX.utils.book_append_sheet(wb, ws, "Importar en Odoo");
+  XLSX.utils.book_append_sheet(wb, ws, "Importar en el sistema");
   const det = ok.map(b => ({ "ID producto": b.it.tmpl || "", "Código de barras": b.it.barra.replace(/^r:/, ""), "Referencia": b.it.ref, "Título": b.it.titulo,
     "Estaba en": b.it.catFull || b.it.cat, "Bazar (para la nueva etiqueta)": b.bazar, "Categoría recuperada": NOMCAT(DECB[b.it.barra]), "De dónde salió": b.origen, "Existencia": b.it.ex }));
   const w2 = XLSX.utils.json_to_sheet(det.length ? det : [{ "": "Todavía no hay libros confirmados." }]); w2["!cols"] = [10, 15, 11, 44, 26, 14, 44, 26, 10].map(w => ({ wch: w }));
   XLSX.utils.book_append_sheet(wb, w2, "Detalle");
   const w3 = XLSX.utils.aoa_to_sheet([["Cómo importar (cuando la nueva marca de bazar esté lista)"], [""],
-    ["1. En Odoo: Inventario → Productos → Productos, vista de lista → ⚙ → Importar registros."],
-    ["2. Sube este archivo y elige la hoja \"Importar en Odoo\"."],
+    ["1. En el sistema: Inventario → Productos → Productos, vista de lista → ⚙ → Importar registros."],
+    ["2. Sube este archivo y elige la hoja \"Importar en el sistema\"."],
     ["3. Revisa que la columna .id quede como \"ID de la base de datos\" y categ_id como \"Categoría de producto\"."],
-    ["4. Presiona \"Probar\" primero; si no hay errores, \"Importar\". Odoo actualiza la categoría de esos productos, no crea productos nuevos."],
+    ["4. Presiona \"Probar\" primero; si no hay errores, \"Importar\". El sistema actualiza la categoría de esos productos, no crea productos nuevos."],
     [""], ["La hoja Detalle dice en qué bazar estaba cada libro: con eso se le pone su etiqueta de bazar y su regla en la lista de precios."]]);
   w3["!cols"] = [{ wch: 110 }]; XLSX.utils.book_append_sheet(wb, w3, "Instrucciones");
   XLSX.writeFile(wb, `Recuperar categorías de bazar - ${new Date().toISOString().slice(0, 10)}.xlsx`);
 });
 
-// ================================================================ Llevar lo aprobado a Odoo
+// ================================================================ Llevar lo aprobado al sistema
 function cambiosAprobados() {
   const P = new Map(ITEMS.map(i => [i.barra, i])), categorias = [], bazar = [], autores = [], editoriales = [];
   for (const [barra, d] of Object.entries(DEC)) {
@@ -816,7 +816,7 @@ $("prepBtn").addEventListener("click", () => {
   $("prepRes").textContent = `Archivo listo: ${c.categorias.length} categorías, ${c.bazar.length} libros de bazar, ${c.autores.length} formas de autor y ${c.editoriales.length} editoriales.`;
 });
 
-// ---- Escribir en Odoo: sube pendiente.json al repo y arranca "Aplicar cambios en Odoo" en modo aplicar
+// ---- Escribir en el sistema: sube pendiente.json al repo y arranca "Aplicar cambios en el sistema" en modo aplicar
 const REPO = "charly369-lv/Tools", FLUJO = "aplicar_cambios.yml", RUTA = "sync/cambios/pendiente.json";
 function llaveGH() { try { return localStorage.getItem("clasif-github") || ""; } catch (e) { return ""; } }
 $("llaveForm").addEventListener("submit", e => { e.preventDefault(); const v = $("llave").value.trim(); if (!v) return;
@@ -857,7 +857,7 @@ $("confSi").addEventListener("click", async () => {
   $("escBtn").disabled = true; $("prepRes").textContent = "Enviando los cambios…";
   try {
     const actual = await gh("/contents/" + RUTA + "?ref=main");
-    if (!actual._no) throw new Error("Todavía hay cambios esperando en Odoo de un envío anterior. Espera a que termine (unos minutos) y vuelve a intentar.");
+    if (!actual._no) throw new Error("Todavía hay cambios esperando en el sistema de un envío anterior. Espera a que termine (unos minutos) y vuelve a intentar.");
     await gh("/contents/" + RUTA, { method: "PUT", body: JSON.stringify({ message: "Cambios aprobados en Revisión de clasificación", content: b64utf8(JSON.stringify(await cifrarCambios(PEND))), branch: "main" }) });
     const desde = new Date(Date.now() - 60000).toISOString();
     await gh("/actions/workflows/" + FLUJO + "/dispatches", { method: "POST", body: JSON.stringify({ ref: "main", inputs: { tarea: "cambios aprobados", modo: "aplicar", incluir_bazar: bazar, deshacer: "" } }) });
@@ -867,7 +867,7 @@ $("confSi").addEventListener("click", async () => {
 });
 function guardarEnvio(v) { try { v ? localStorage.setItem("clasif-envio", JSON.stringify(v)) : localStorage.removeItem("clasif-envio"); } catch (e) {} }
 function pasos(e) { // e: 0 enviado · 1 en cola · 2 escribiendo · 3 terminado
-  return ["Enviado", "En cola en GitHub", "Escribiendo en Odoo", "Resultado"].map((t, i) => i < e ? "✓ " + t : i === e ? "<b>" + t + "…</b>" : t).join(" · ");
+  return ["Enviado", "En cola en GitHub", "Escribiendo en el sistema", "Resultado"].map((t, i) => i < e ? "✓ " + t : i === e ? "<b>" + t + "…</b>" : t).join(" · ");
 }
 function segs(ms) { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? s + " s" : Math.floor(s / 60) + " min " + (s % 60) + " s"; }
 async function vigilar(desde, n) {
@@ -878,14 +878,14 @@ async function vigilar(desde, n) {
     if (run) {
       const j = await gh("/actions/runs/" + run.id + "/jobs");
       job = (j.jobs || [])[0] || null;
-      if (job) { const paso = (job.steps || []).find(x => x.status === "in_progress"); etapa = job.status === "queued" ? 1 : (paso && paso.name === "Cambios en Odoo" ? 2 : 1); if (job.status === "completed") etapa = 3; }
+      if (job) { const paso = (job.steps || []).find(x => x.status === "in_progress"); etapa = job.status === "queued" ? 1 : (paso && paso.name === "Cambios en el sistema" ? 2 : 1); if (job.status === "completed") etapa = 3; }
       else etapa = 1;
     }
   } catch (e) { $("prepRes").textContent = e.message; }
   const seg = run && run.run_started_at ? " · " + segs(Date.now() - new Date(run.run_started_at).getTime()) : "";
   if (etapa < 3) $("prepRes").innerHTML = pasos(etapa) + `<span class="small-t">${seg}</span>`;
   if (job && job.status === "completed") { guardarEnvio(null); return mostrarFin(run, job); }
-  if (n > 220) { $("escBtn").disabled = false; $("prepRes").textContent = "Sigue trabajando en GitHub. Revisa más tarde en Actions → Aplicar cambios en Odoo."; return; }
+  if (n > 220) { $("escBtn").disabled = false; $("prepRes").textContent = "Sigue trabajando en GitHub. Revisa más tarde en Actions → Aplicar cambios en el sistema."; return; }
   setTimeout(() => vigilar(desde, n + 1), 4000);
 }
 async function mostrarFin(run, job) {
@@ -896,7 +896,7 @@ async function mostrarFin(run, job) {
   const ver = ` <a href="${esc(run.html_url)}" target="_blank" rel="noopener">Ver el detalle en GitHub</a>.`;
   const lineas = t => esc(t).split("\n").map(l => "<div>" + l + "</div>").join("");
   if (job.conclusion === "success") {
-    $("prepRes").innerHTML = `<b>Listo.</b> ` + (res ? lineas(res.message) : "Los cambios ya están en Odoo.") +
+    $("prepRes").innerHTML = `<b>Listo.</b> ` + (res ? lineas(res.message) : "Los cambios ya están en el sistema.") +
       `<div class="small-t">Esta página mostrará los datos nuevos después de la próxima actualización (unos minutos).${ver}</div>`;
   } else {
     $("prepRes").innerHTML = `<b>No se pudo terminar.</b> ` + (err ? lineas(err.message.length > 400 ? err.message.slice(0, 400) + "…" : err.message) : "GitHub no dejó el motivo.") +

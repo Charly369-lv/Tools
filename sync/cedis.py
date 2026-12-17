@@ -4,10 +4,10 @@ Tablero del CEDIS (site/cedis-576d9d95/): datos que salen de la sincronización 
 Lee el resurtido ya calculado (site/resurtido/resurtido.enc, clave CLAVE_EXISTENCIAS) y saca:
   - "Por dónde empezar hoy": proveedores que más conviene surtir (misma regla que la app de Resurtido,
     sin el ajuste de costos), con su categoría (Libros, Aromas e inciensos, Mercadería general).
-  - Productos que hay que mandar y no tienen localidad en Odoo.
+  - Productos que hay que mandar y no tienen localidad en el sistema.
 Lo guarda cifrado con la clave propia del tablero (secreto CLAVE_CEDIS) en site/cedis-576d9d95/datos.enc.
 Lo que pasa durante el día (pedidos, cajas, personas) lo lee la página en vivo de Despachos, con PIN de supervisor.
-No escribe en Odoo. No imprime nombres de personas (el repo es público).
+No escribe en el sistema. No imprime nombres de personas (el repo es público).
 """
 import argparse, base64, gzip, hashlib, json, math, os, sys, time
 

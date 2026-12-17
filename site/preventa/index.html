@@ -9,7 +9,7 @@
 <title>Preventas De Museo</title>
 <link rel="stylesheet" href="../fuentes/fuentes.css">
 <style>
-/* Layout: banda azul; 1 datos de Odoo (clave), 2 subir preventa + columnas, 3 ajustes, resumen, filtros, tabla con cantidades editables, descargas */
+/* Layout: banda azul; 1 datos del sistema (clave), 2 subir preventa + columnas, 3 ajustes, resumen, filtros, tabla con cantidades editables, descargas */
 :root {
   --navy: #112369; --navy-deep: #0b1748; --on-navy: #fff;
   --bg: #f3f4f9; --surface: #fff; --ink: #111a3d; --muted: #5b6386; --line: #d9dcea; --soft: #e9ecf6;
@@ -109,7 +109,7 @@ details summary { cursor: pointer; font-weight: 700; }
       <h2>¿Qué pedimos de esta preventa?</h2>
       <p class="muted">Sube el Excel de preventa o novedades de cualquier editorial. Cada título se compara con lo que De Museo ha vendido en las tiendas: el mismo libro en otra edición, el autor, la serie y el tema. Te dice qué pedir y cuánto. El archivo no sale de este equipo.</p>
     </div>
-    <div class="status" id="stStatus">Cargando las ventas de Odoo…</div>
+    <div class="status" id="stStatus">Cargando las ventas del sistema…</div>
     <form class="row" id="claveForm" hidden autocomplete="off">
       <input type="password" id="clave" placeholder="Clave de existencias" autocomplete="current-password" style="flex:1;max-width:320px" aria-label="Clave de existencias">
       <button type="submit">Abrir</button>
@@ -215,7 +215,7 @@ const tokens = s => [...new Set(nrm(s).split(" ").filter(t => t.length > 1 && !S
 const tituloObra = s => tokens(String(s ?? "").replace(/\([^)]*\)/g, " ")).filter(t => !FORMATO.has(t) && !/^\d+$/.test(t));
 const AUT_GENERICO = new Set(["", "VARIOS", "VARIOS AUTORES", "AA VV", "AAVV", "ANONIMO", "DK", "DISNEY", "NAN", "VV AA"]);
 
-// ---------- datos de Odoo (cifrados) ----------
+// ---------- datos del sistema (cifrados) ----------
 let D = null, SOBRE = null;
 let AUT_TOK = new Map(), NOM_TOK = new Map(), BY_ISBN = new Map(), BOOK_TOK = [], AUT_BOOKS = new Map(), TEMA12 = [];
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -240,7 +240,7 @@ $("claveForm").addEventListener("submit", e => { e.preventDefault(); const c = $
     if (!r.ok) throw new Error();
     SOBRE = await r.json();
   } catch (e) {
-    $("stStatus").textContent = "Todavía no están las ventas de Odoo. Se generan con la sincronización de cada noche (o con «Run workflow» en GitHub).";
+    $("stStatus").textContent = "Todavía no están las ventas del sistema. Se generan con la sincronización de cada noche (o con «Run workflow» en GitHub).";
     $("stStatus").className = "status bad"; return;
   }
   let c = null; try { c = localStorage.getItem("surtido-clave"); } catch (e) {}
@@ -264,13 +264,13 @@ function indexar() {
   TEMA12 = Object.entries(tema).map(([t, v]) => [D.t[t], v]).filter(x => x[0]).sort((a, b) => b[1] - a[1]);
   const fecha = new Date(String(D.v).replace(" ", "T") + ":00Z");
   const hora = isNaN(fecha) ? D.v : new Intl.DateTimeFormat("es-GT", { timeZone: "America/Guatemala", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" }).format(fecha);
-  $("stStatus").textContent = `Ventas de Odoo listas: ${n0(D.p.length)} libros y ${n0(D.a.length)} autores, actualizadas el ${hora}.`;
+  $("stStatus").textContent = `Ventas del sistema listas: ${n0(D.p.length)} libros y ${n0(D.a.length)} autores, actualizadas el ${hora}.`;
   $("stStatus").className = "status ok"; $("claveForm").hidden = true;
   if (FILAS.length) correr();
 }
 
 // ---------- búsquedas ----------
-// Autores de Odoo que coinciden con el autor de la preventa ("APELLIDO, NOMBRE" o "Nombre Apellido")
+// Autores del sistema que coinciden con el autor de la preventa ("APELLIDO, NOMBRE" o "Nombre Apellido")
 function autoresDe(raw) {
   const s = String(raw ?? "").split(/[\/;]| Y | & /i)[0];
   const full = nrm(s);
@@ -289,7 +289,7 @@ function autoresDe(raw) {
   return lists[0].filter(i => lists.every(l => l.includes(i)));
 }
 function suma(ids) { let v24 = 0, v12 = 0, v3 = 0, ex = 0; for (const i of ids) { const p = D.p[i]; v24 += p[5]; v12 += p[6]; v3 += p[7]; ex += p[8]; } return { v24, v12, v3, ex }; }
-// Libros de Odoo cuyo nombre contiene todas las palabras dadas
+// Libros del sistema cuyo nombre contiene todas las palabras dadas
 function conPalabras(ts, dentro) {
   if (!ts.length) return [];
   if (dentro) return dentro.filter(i => ts.every(t => BOOK_TOK[i].has(t)));
@@ -351,7 +351,7 @@ const GB_MAP = [
   [/SCIENCE|NATURE|TECHNOLOGY|ESSAYS|TRUE CRIME/, "ENSAYO Y NO FICCION"]
 ];
 const sinCod = t => nrm(t).replace(/^\d+\s+/, "");
-// Nombre de tema (o principio) → tema de Odoo tal como viene en los datos
+// Nombre de tema (o principio) → tema del sistema tal como viene en los datos
 function temaOdoo(nombre) { if (!nombre) return ""; const w = nrm(nombre); const t = D.t.find(x => sinCod(x) === w) || D.t.find(x => sinCod(x).startsWith(w)); return t ? sinCod(t) : ""; }
 // Lo que vende un título típico de cada tema (últimos 12 meses, libros con al menos una venta)
 let BENCH = new Map(), RANK_AUT = new Map();
@@ -360,12 +360,12 @@ function benchmarks() {
   for (const p of D.p) { if (p[6] <= 0) continue; const t = sinCod(D.t[p[4]] || ""); if (!t || /BAZAR|PAQUETES/.test(t)) continue; let a = por.get(t); if (!a) por.set(t, a = []); a.push(p[6]); }
   BENCH = new Map([...por].map(([t, a]) => { a.sort((x, y) => x - y); const q = f => a[Math.min(a.length - 1, Math.floor(a.length * f))]; return [t, { n: a.length, med: q(0.5), p75: q(0.75), tot: a.reduce((s, x) => s + x, 0) }]; }));
 }
-// Tema de una novedad: libros del autor en Odoo → Google Books → colección/título → sello
+// Tema de una novedad: libros del autor en el sistema → Google Books → colección/título → sello
 function temaDe(f, delAutor) {
   if (delAutor.length) {
     const c = {}; for (const i of delAutor) { const t = sinCod(D.t[D.p[i][4]] || ""); if (t && !/BAZAR|PAQUETES|AUDIOLIBROS|INGLES/.test(t)) c[t] = (c[t] || 0) + 1 + D.p[i][5]; }
     const best = Object.entries(c).sort((a, b) => b[1] - a[1])[0];
-    if (best) return { t: best[0], de: "los libros del autor en Odoo" };
+    if (best) return { t: best[0], de: "los libros del autor en el sistema" };
   }
   const g = f.isbn && GB.get(f.isbn);
   if (g && g.c) for (const cat of g.c) { const u = nrm(cat); const hit = GB_MAP.find(([re]) => re.test(u)); if (hit) { const t = temaOdoo(hit[1]); if (t) return { t, de: "Google Books" }; } }
@@ -743,7 +743,7 @@ function avisos() {
     const nombre = key.toLowerCase();
     const sinEx = se.ids.filter(i => D.p[i][6] > 0 && D.p[i][8] === 0).length;
     let txt = `Serie «${nombre}»: ${mismos.length > 1 ? `vienen ${mismos.length} títulos` : n ? `llega el tomo ${n}` : "llega un título nuevo"}; de esta serie vendimos ${n0(s.v12)} en 12 meses.`;
-    if (sinEx) txt += ` Ojo: ${sinEx} ${sinEx === 1 ? "título anterior está agotado" : "títulos anteriores están agotados"} en Odoo; pídelos para que la serie se venda completa.`;
+    if (sinEx) txt += ` Ojo: ${sinEx} ${sinEx === 1 ? "título anterior está agotado" : "títulos anteriores están agotados"} en el sistema; pídelos para que la serie se venda completa.`;
     add(sinEx ? "alto" : "", "Serie", txt, nombre, s.v12 + (sinEx ? 500 : 0), mismos);
   }
   // 2) Serie completa o varios tomos de golpe sin historial

@@ -333,7 +333,7 @@ function listo() {
 function fechaLocal(v) { const d = new Date(String(v).replace(" ", "T") + ":00Z"); return isNaN(d) ? v : d.toLocaleString("es-GT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); }
 const tiendasSel = () => STOCK.L.filter(l => !CF.noTiendas.includes(l));
 
-// La sinopsis llega de Odoo con restos de la web y de Excel: etiquetas HTML (<p>, <strong>, <br>),
+// La sinopsis llega del sistema con restos de la web y de Excel: etiquetas HTML (<p>, <strong>, <br>),
 // entidades (&nbsp;, &aacute;) y saltos de línea de Excel (_x000D_). Aquí se deja solo el texto.
 const _dec = document.createElement("textarea");
 function limpiarSinopsis(s) {
