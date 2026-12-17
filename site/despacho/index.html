@@ -425,10 +425,11 @@ function quitarUno(pid) {
   guardarBox(); sonar("ok");
   FLASH = { t: "info", h: `Quitado: 1 ${esc(it.nombre)}`, s: "Sácalo de la caja." }; pintarEmpaque();
 }
+const pintarCaja = () => (T.sinPedido ? pintarSP : pintarEmpaque)();
 // Reabrir una caja cerrada mientras el pedido se empaca: pide el PIN de un supervisor y después un sello nuevo
 function reabrir(n) {
   const c = T.cajas.find(x => x.caja === n); if (!c) return;
-  if (Object.keys(BOX.items).length) { sonar("err"); FLASH = { t: "err", h: "Primero cierra la caja abierta", s: `No puedes reabrir la caja ${n} con otra caja a medias.` }; return pintarEmpaque(); }
+  if (Object.keys(BOX.items).length) { sonar("err"); FLASH = { t: "err", h: "Primero cierra la caja abierta", s: `No puedes reabrir la caja ${n} con otra caja a medias.` }; return pintarCaja(); }
   const d = dialogo(`<h2>Reabrir caja ${n}</h2><p class="small">Un supervisor tiene que autorizarlo. El sello <b class="mono">${esc(c.sello)}</b> queda anulado: al volver a cerrar la caja vas a necesitar un sello nuevo y una etiqueta nueva.</p>
     <label class="f">Motivo<select id="raM"><option>No cabe en la caja</option><option>Hay que quitar un artículo</option><option>Hay que agregar un artículo</option><option>Artículo dañado</option><option>Error al empacar</option><option>Otro</option></select></label>
     <label class="f">Código del supervisor<input id="raS" autocomplete="off" required></label>
@@ -440,17 +441,19 @@ function reabrir(n) {
     e.preventDefault();
     const bt = $("dlgForm").querySelector("[type=submit]"); bt.disabled = true; bt.textContent = "Reabriendo…";
     try {
-      const r = await api("reabrirCaja", { traslado: T.nombre, trasladoId: T.id, caja: n, motivo: $("raM").value, autoriza: limpio($("raS").value), pinAutoriza: $("raP").value.trim() });
+      const autoriza = limpio($("raS").value);
+      const r = await api("reabrirCaja", { traslado: T.nombre, trasladoId: T.id, caja: n, motivo: $("raM").value, autoriza, pinAutoriza: $("raP").value.trim() });
       T.cajas = T.cajas.filter(x => x.caja !== n);
-      BOX = { items: {}, inicio: new Date().toISOString(), hist: [], caja: r.caja, selloAnterior: r.selloAnterior };
+      BOX = { items: {}, inicio: new Date().toISOString(), hist: [], caja: r.caja, selloAnterior: r.selloAnterior, autorizo: autoriza };
       for (const i of r.items || []) {
-        const l = T.lineas.find(x => x.pid === i.pid) || {};
-        BOX.items[i.pid] = { pid: i.pid, codigo: i.codigo, ref: i.ref || l.ref, nombre: i.nombre, alternos: i.alternos || l.alternos || [], cajas: i.cajas || l.cajas || [], qty: Number(i.qty), manual: !!i.manual, motivo: i.motivo };
-        BOX.hist.push({ pid: i.pid, qty: Number(i.qty) });
+        const l = (T.lineas || []).find(x => x.pid === i.pid) || {}, k = T.sinPedido ? claveSP(i) : i.pid;
+        BOX.items[k] = { pid: i.pid, codigo: i.codigo, ref: i.ref || l.ref, nombre: i.nombre, alternos: i.alternos || l.alternos || [], cajas: i.cajas || l.cajas || [], qty: Number(i.qty), manual: !!i.manual, motivo: i.motivo };
+        BOX.hist.push({ pid: k, qty: Number(i.qty) });
       }
+      if (T.sinPedido) lsSet("despacho-sp-actual", T);
       guardarBox(); d.close(); sonar("bien");
       FLASH = { t: "info", h: `Caja ${n} reabierta`, s: "Rompe el sello viejo y quita la etiqueta. Agrega o quita lo que haga falta y ciérrala con un sello nuevo." };
-      pintarEmpaque();
+      pintarCaja();
     } catch (er) { sonar("err"); $("raErr").textContent = er.message; $("raErr").hidden = false; bt.disabled = false; bt.textContent = "Reabrir"; }
   };
 }
@@ -501,7 +504,7 @@ function manual() {
   $("dlgForm").onsubmit = e => { e.preventDefault(); const l = T.lineas.find(x => x.pid === +$("mP").value); const q = Math.max(1, Math.round(+$("mQ").value || 1)); d.close(); agregar(l, q, true, $("mM").value); };
 }
 function cerrarCaja() {
-  const n = T.sinPedido ? T.cajas.length + 1 : numCaja(), u = Object.values(BOX.items).reduce((s, i) => s + i.qty, 0);
+  const n = numCaja(), u = Object.values(BOX.items).reduce((s, i) => s + i.qty, 0);
   const REC = recolectorDe("t" + (T.id || "sp"));
   const d = dialogo(`<h2>Cerrar caja ${n} (${u} uds.)</h2><p class="small">Cierra la caja, ponle el sello de seguridad y escanea el número del sello.</p>
     <label class="f">Número de sello<input id="sS" autocomplete="off" required style="font:600 22px var(--f-mono)"></label>
@@ -1591,28 +1594,80 @@ function iniciarSP() {
     lsSet("despacho-sp-actual", T); pintarSP();
   };
 }
+// Cada producto del envío sin pedido se guarda por su código (o por su PLU si no tiene código)
+const claveSP = p => p.codigo || "r:" + p.ref;
+// PLU, precio y código de una línea. El precio sale del catálogo del Checador y se pone al llegar, sin redibujar la pantalla.
+const lineaSP = i => `<div class="small">${i.ref ? pluTxt(i.ref) + " · " : ""}<span data-pvp="${esc(claveSP(i))}">PVP…</span></div>${i.codigo && i.codigo !== i.ref ? `<div class="small mono">${esc(i.codigo)}</div>` : ""}`;
+function ponerPrecios() {
+  const m = new Map(); for (const i of [...T.cajas.flatMap(c => c.contenido || []), ...Object.values(BOX.items)]) m.set(claveSP(i), i);
+  app.querySelectorAll("[data-pvp]").forEach(el => { const i = m.get(el.dataset.pvp); if (!i) return;
+    buscarPrecio(codsDe(i)).then(q => { const bz = q && q.length > 7 && q[7] != null;
+      el.innerHTML = q && q[5] > 0 ? `PVP <b>Q${Math.round(q[5]).toLocaleString("es-GT")}</b>${bz ? ` · Bazar Q${Math.round(q[7]).toLocaleString("es-GT")}` : ""}` : "PVP no encontrado"; }).catch(() => { el.textContent = "PVP no encontrado"; }); });
+}
+// Agregar o quitar unidades de la caja abierta: lo confirma un supervisor con su PIN.
+// Si la caja se reabrió, el supervisor ya lo autorizó en ese momento y no se vuelve a pedir.
+function cambiarSP(k, nueva, motivo) {
+  const it = BOX.items[k]; if (!it) return;
+  const dif = nueva - it.qty; if (!dif) return pintarSP();
+  if (dif > 0) { BOX.hist.push({ pid: k, qty: dif }); it.manual = true; it.motivo = motivo; }
+  else for (let f = -dif, j = BOX.hist.length - 1; j >= 0 && f > 0; j--) if (BOX.hist[j].pid === k) { const q = Math.min(f, BOX.hist[j].qty); BOX.hist[j].qty -= q; f -= q; if (!BOX.hist[j].qty) BOX.hist.splice(j, 1); }
+  it.qty = nueva; if (nueva <= 0) delete BOX.items[k];
+  guardarBox(); sonar("ok");
+  FLASH = { t: "info", h: `${dif > 0 ? "Agregado" : "Quitado"}: ${Math.abs(dif)} ${esc(it.nombre)}`, s: (it.ref ? pluTxt(it.ref) + " · " : "") + (dif > 0 ? `Ponlo en la caja. Ahora llevas ${nueva}.` : `Sácalo de la caja. ${nueva ? `Quedan ${nueva}.` : "Ya no queda ninguno."}`) };
+  pintarSP();
+}
+function ajustarSP(k, d0) {
+  const it = BOX.items[k]; if (!it) return;
+  if (BOX.autorizo) return cambiarSP(k, it.qty + d0, "Ajuste autorizado por " + BOX.autorizo);
+  const d = dialogo(`<h2>Agregar o quitar unidades</h2><p><b>${esc(it.nombre)}</b>${it.ref ? `<br><span class="small">${pluTxt(it.ref)}</span>` : ""}</p>
+    <label class="f">¿Cuántas deben quedar en la caja? <span class="small">ahora hay ${it.qty}; pon 0 para quitar el producto</span><input id="ajQ" type="number" min="0" step="1" required value="${it.qty + d0}" style="font:600 22px var(--f-mono)"></label>
+    <label class="f">Código del supervisor<input id="ajS" autocomplete="off" autocapitalize="characters" required></label>
+    <label class="f">PIN del supervisor<input id="ajP" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required style="font:600 20px var(--f-mono);letter-spacing:.3em"></label>
+    <p class="notice bad" id="ajErr" hidden></p>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="ajNo">Cancelar</button><button type="submit">Confirmar</button></div>`, () => $("ajS").focus());
+  $("ajS").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("ajP").focus(); } };   // el lector del gafete termina con Enter
+  $("ajNo").onclick = () => d.close();
+  $("dlgForm").onsubmit = async e => {
+    e.preventDefault();
+    const bt = $("dlgForm").querySelector("[type=submit]"), q = Math.max(0, Math.round(+$("ajQ").value || 0));
+    bt.disabled = true; bt.textContent = "Confirmando…";
+    try {
+      const sup = await api("login", { codigo: limpio($("ajS").value), pin: $("ajP").value.trim() });
+      if (sup.rol !== "SUPERVISOR") throw new Error(`${sup.nombre || sup.codigo} no es supervisor: no puede autorizar este cambio.`);
+      if (OP && sup.codigo === OP.codigo) { OP = sup; lsSet("despacho-op", OP); }
+      d.close(); cambiarSP(k, q, "Ajuste autorizado por " + sup.codigo);
+    } catch (er) { sonar("err"); const x = $("ajErr"); if (x) { x.textContent = er.message; x.hidden = false; bt.disabled = false; bt.textContent = "Confirmar"; $("ajP").value = ""; } }
+  };
+}
 function pintarSP() {
-  const uBox = Object.values(BOX.items).reduce((s, i) => s + i.qty, 0), n = T.cajas.length + 1;
+  const uBox = Object.values(BOX.items).reduce((s, i) => s + i.qty, 0), n = numCaja();
   const tot = T.cajas.reduce((s, c) => s + c.unidades, 0) + uBox;
   app.innerHTML = `<section class="card">
     <div class="row between"><div><h3>Sin pedido · ${esc(T.motivo)} · de ${esc(T.origen)} para ${esc(T.tienda)}</h3><h1 class="mono">${esc(T.nombre || "Envío nuevo")}</h1></div>
       <button type="button" class="ghost sm" id="bMenu">Menú</button></div>
     <div class="kpis"><div class="kpi"><span>Total enviado</span><b>${tot}</b></div><div class="kpi"><span>Caja ${n} (abierta)</span><b>${uBox}</b></div><div class="kpi"><span>Cajas cerradas</span><b>${T.cajas.length}</b></div></div>
     <form class="scan" id="fScan" autocomplete="off"><input id="sc" placeholder="Escanea cada unidad" inputmode="none"><button type="submit">+1</button></form>
-    ${FLASH ? `<div class="flash ${FLASH.t}">${FLASH.h}${FLASH.s ? `<small>${FLASH.s}</small>` : ""}</div>` : '<div class="flash info">Escanea cada unidad que va en la caja. Solo se aceptan productos del catálogo.</div>'}
+    ${FLASH ? `<div class="flash ${FLASH.t}" id="eFlash">${FLASH.h}${FLASH.s ? `<small>${FLASH.s}</small>` : ""}${FLASH.precio || ""}</div>` : '<div class="flash info">Escanea cada unidad que va en la caja. Solo se aceptan productos del catálogo.</div>'}
     <div class="row">
       <button type="button" class="ok" id="bCerrar" ${uBox ? "" : "disabled"}>Cerrar caja ${n} y sellar</button>
       <button type="button" class="ghost" id="bDeshacer" ${BOX.hist.length ? "" : "disabled"}>Quitar el último</button>
       <button type="button" class="ghost" id="bManual">Ingresar a mano</button>
       <button type="button" class="ghost" id="bTerminar">Terminar y enviar a aprobación</button>
-      ${!T.cajas.length ? '<button type="button" class="ghost" id="bCancelar">Cancelar envío</button>' : ""}
+      ${!T.cajas.length && !T.nombre ? '<button type="button" class="ghost" id="bCancelar">Cancelar envío</button>' : ""}
     </div></section>
-  <section class="card"><h2>Caja ${n}</h2>${uBox ? `<div class="tbl"><table><tbody>${Object.values(BOX.items).map(i => `<tr><td>${esc(i.nombre)}<div class="small mono">${esc(i.codigo || i.ref)}</div>${i.manual ? ' <span class="chip a">a mano</span>' : ""}</td><td class="n big">${i.qty}</td></tr>`).join("")}</tbody></table></div>` : '<p class="muted">Vacía.</p>'}
-    ${T.cajas.length ? `<h3>Cajas cerradas</h3><div class="list">${T.cajas.map(c => `<div class="row between"><span>Caja ${c.caja} · ${c.unidades} uds. · sello <b class="mono">${esc(c.sello)}</b></span><button type="button" class="ghost sm" data-re="${c.caja}">Etiqueta</button></div>`).join("")}</div>` : ""}</section>`;
+  <section class="card"><h2>Caja ${n}${BOX.caja ? ' <span class="chip a">reabierta</span>' : ""}</h2>${uBox ? `<div class="tbl"><table><tbody>${Object.entries(BOX.items).map(([k, i]) => `<tr><td>${esc(i.nombre)}${i.manual ? ' <span class="chip a">a mano</span>' : ""}${lineaSP(i)}</td><td class="n big">${i.qty}</td>
+      <td class="n"><span class="row" style="flex-wrap:nowrap;justify-content:flex-end"><button type="button" class="ghost sm" data-aj="${esc(k)}" data-d="-1" aria-label="Quitar unidades de ${esc(i.nombre)}">−</button><button type="button" class="ghost sm" data-aj="${esc(k)}" data-d="1" aria-label="Agregar unidades de ${esc(i.nombre)}">+</button></span></td></tr>`).join("")}</tbody></table></div>
+      <p class="small">${BOX.autorizo ? `Cambios autorizados por <b class="mono">${esc(BOX.autorizo)}</b> al reabrir la caja.` : "Para cambiar cantidades con − o +, un supervisor confirma con su PIN."}</p>` : '<p class="muted">Vacía.</p>'}
+    ${T.cajas.length ? `<h3>Cajas cerradas</h3><div class="list">${T.cajas.map(c => `<details class="cjc"><summary><span>Caja ${c.caja} · ${c.unidades} uds. · sello <b class="mono">${esc(c.sello)}</b></span></summary>
+      <div class="tbl" style="margin-top:8px"><table><tbody>${(c.contenido || []).map(i => `<tr><td>${esc(i.nombre)}${lineaSP(i)}</td><td class="n big">${i.qty}</td></tr>`).join("")}</tbody></table></div>
+      <div class="row" style="margin-top:8px"><button type="button" class="ghost sm" data-re="${c.caja}">Etiqueta</button><button type="button" class="ghost sm" data-reabrir="${c.caja}">Agregar o quitar unidades</button></div></details>`).join("")}</div>` : ""}</section>`;
   const sc = $("sc"); sc.focus();
   $("fScan").onsubmit = async e => { e.preventDefault(); const v = limpio(sc.value); sc.value = ""; if (v) agregarSP(v, 1, false); };
   $("bMenu").onclick = menu;
-  $("bDeshacer").onclick = () => { const h = BOX.hist.pop(); if (!h) return; const it = BOX.items[h.pid]; it.qty -= h.qty; if (it.qty <= 0) delete BOX.items[h.pid]; guardarBox(); FLASH = { t: "info", h: "Quitado: " + it.nombre, s: "Sácalo de la caja." }; pintarSP(); };
+  $("bDeshacer").onclick = () => { const h = BOX.hist.pop(); if (!h) return; const it = BOX.items[h.pid]; it.qty -= h.qty; if (it.qty <= 0) delete BOX.items[h.pid]; guardarBox(); FLASH = { t: "info", h: "Quitado: " + esc(it.nombre), s: "Sácalo de la caja." }; pintarSP(); };
+  app.querySelectorAll("[data-aj]").forEach(b => b.onclick = () => ajustarSP(b.dataset.aj, +b.dataset.d));
+  app.querySelectorAll("[data-reabrir]").forEach(b => b.onclick = () => reabrir(+b.dataset.reabrir));
+  ponerPrecios();
   $("bManual").onclick = () => {
     const d = dialogo(`<h2>Ingresar a mano</h2><label class="f">Código, ISBN o PLU<input id="mC" autocomplete="off"></label>
       <label class="f">Cantidad<input id="mQ" type="number" min="1" value="1"></label>
@@ -1630,12 +1685,13 @@ async function agregarSP(c, qty, manual, motivo) {
   const p = await buscarProducto(c);
   if (!p) { sonar("err"); FLASH = { t: "err", h: "Este código no existe en el catálogo", s: `Código ${esc(c)}. Apártalo y avisa a tu supervisor.` }; return pintarSP(); }
   if (!BOX.inicio) BOX.inicio = new Date().toISOString();
-  const k = p.codigo || "r:" + p.ref;
+  const k = claveSP(p);
   const it = BOX.items[k] || (BOX.items[k] = { pid: null, codigo: p.codigo, ref: p.ref, nombre: p.nombre, alternos: [], qty: 0, manual: false });
   if (p.alterno && !it.alternos.includes(p.alterno)) it.alternos.push(p.alterno);
   it.qty += qty; if (manual) { it.manual = true; it.motivo = motivo; }
   BOX.hist.push({ pid: k, qty }); guardarBox();
-  sonar("ok"); FLASH = { t: "ok", h: `+${qty} ${p.nombre}`, s: `Llevas ${it.qty} en esta caja` }; pintarSP();
+  sonar("ok"); FLASH = { t: "ok", h: `+${qty} ${esc(p.nombre)}`, s: (p.ref ? pluTxt(p.ref) + " · " : "") + `Llevas ${it.qty} en esta caja` };
+  mostrarPrecio(FLASH, codsDe(it), "eFlash", "PVP"); pintarSP();
 }
 function terminarSP() {
   if (Object.keys(BOX.items).length) { sonar("err"); FLASH = { t: "err", h: "Primero cierra la caja abierta", s: "" }; return pintarSP(); }
