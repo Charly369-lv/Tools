@@ -1575,11 +1575,20 @@ async function buscarProducto(c) {
   const y = r[c] || r[c.toUpperCase()]; if (y) return { codigo: y[0] || "", ref: c, nombre: y[1] || c, alterno: null };
   return null;
 }
+// Destinos válidos: son los códigos de bodega del sistema. Con un código que no existe, la salida no se puede registrar.
+const DESTINOS = [["Tiendas", { AMERI: "Parque Las Américas", ANTIG: "La Antigua Guatemala", COBAN: "Plaza Magdalena Cobán", CONCE: "Pradera Concepción", INTER: "Interplaza Xela", MAJAD: "Majadas ONCE", MIRAF: "Miraflores",
+    PORTA: "Portales", PRADE: "Galerías La Pradera", SANC: "SanKris Mall", VIDER: "Vidēre", ZONA1: "Centro Histórico", TEL: "Tienda en línea" }],
+  ["Bodegas", { BOD: "Bodega Central (CEDIS)", CDV: "Ventas CEDIS", MOVIL: "Caja Móvil", OLYD: "Distribución", REVIS: "Revisión de productos", "BDAÑA": "Productos dañados" }]];
+const NOMDEST = Object.assign({}, ...DESTINOS.map(g => g[1]));
+const OTRAS_BODEGAS = ["WALLM", "SG", "DPROV", "BDCS", "CAFVD", "CAFMJ", "NARAN"];   // existen, pero no se ofrecen en la lista
+const destinoOk = c => !!NOMDEST[limpio(c)] || OTRAS_BODEGAS.includes(limpio(c));
+const opcionesDest = sel => `<option value="">Elige…</option>` + DESTINOS.map(([g, m]) => `<optgroup label="${g}">${Object.entries(m).map(([c, n]) => `<option value="${c}" ${c === sel ? "selected" : ""}>${esc(n)} · ${c}</option>`).join("")}</optgroup>`).join("");
 function iniciarSP() {
   const enCedis = OP.rol !== "TIENDA";
   const d = dialogo(`<h2>Enviar sin pedido</h2><p class="small">Para devoluciones, traslados entre tiendas o envíos urgentes. Un supervisor tiene que aprobarlo antes de que se pueda recibir.</p>
-    <label class="f">Sale de<input id="spO" value="${esc(OP.rol === "TIENDA" ? OP.tienda : OP.origen || "BOD")}" ${OP.rol === "TIENDA" ? "readonly" : ""}></label>
-    <label class="f">Va para (código de la tienda o ${esc(OP.origen || "BOD")} para el CEDIS)<input id="spD" value="${enCedis ? "" : esc(OP.origen || "BOD")}" required></label>
+    <label class="f">Sale de${OP.rol === "TIENDA" ? `<input id="spO" value="${esc(OP.tienda)}" readonly>` : `<select id="spO" required>${opcionesDest(limpio(OP.origen || "BOD"))}</select>`}</label>
+    <label class="f">Va para<select id="spD" required>${opcionesDest(enCedis ? "" : limpio(OP.origen || "BOD"))}</select></label>
+    <p class="notice bad" id="spErr" hidden></p>
     <label class="f">Motivo<select id="spM"><option>Devolución al CEDIS</option><option>Traslado entre tiendas</option><option>Envío urgente</option><option>Otro</option></select></label>
     <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="spNo">Cancelar</button><button type="submit">Empezar</button></div>`, () => $("spD").focus());
   if (!enCedis) $("spM").value = "Devolución al CEDIS";
@@ -1587,7 +1596,7 @@ function iniciarSP() {
   $("dlgForm").onsubmit = e => {
     e.preventDefault();
     const destino = limpio($("spD").value), origen = limpio($("spO").value);
-    if (!destino || destino === origen) { $("spD").select(); return; }
+    if (!destino || destino === origen) { $("spErr").textContent = destino ? "El destino tiene que ser distinto de donde sale." : "Elige a dónde va."; $("spErr").hidden = false; $("spD").focus(); return; }
     d.close();
     T = { sinPedido: true, id: null, nombre: null, tienda: destino, origen, motivo: $("spM").value, cajas: [] };
     BOX = { items: {}, inicio: null, hist: [] }; FLASH = null;
@@ -1646,10 +1655,11 @@ function pintarSP() {
     <div class="row between"><div><h3>Sin pedido · ${esc(T.motivo)} · de ${esc(T.origen)} para ${esc(T.tienda)}</h3><h1 class="mono">${esc(T.nombre || "Envío nuevo")}</h1></div>
       <button type="button" class="ghost sm" id="bMenu">Menú</button></div>
     <div class="kpis"><div class="kpi"><span>Total enviado</span><b>${tot}</b></div><div class="kpi"><span>Caja ${n} (abierta)</span><b>${uBox}</b></div><div class="kpi"><span>Cajas cerradas</span><b>${T.cajas.length}</b></div></div>
+    ${destinoOk(T.tienda) ? "" : `<p class="notice bad"><b>El destino «${esc(T.tienda)}» no existe en el sistema.</b> ${T.nombre ? "Avisa a tu supervisor antes de seguir: la salida no se va a poder registrar." : `Elige el correcto para seguir: <select id="spFix">${opcionesDest("")}</select>`}</p>`}
     <form class="scan" id="fScan" autocomplete="off"><input id="sc" placeholder="Escanea cada unidad" inputmode="none"><button type="submit">+1</button></form>
     ${FLASH ? `<div class="flash ${FLASH.t}" id="eFlash">${FLASH.h}${FLASH.s ? `<small>${FLASH.s}</small>` : ""}${FLASH.precio || ""}</div>` : '<div class="flash info">Escanea cada unidad que va en la caja. Solo se aceptan productos del catálogo.</div>'}
     <div class="row">
-      <button type="button" class="ok" id="bCerrar" ${uBox ? "" : "disabled"}>Cerrar caja ${n} y sellar</button>
+      <button type="button" class="ok" id="bCerrar" ${uBox && destinoOk(T.tienda) ? "" : "disabled"}>Cerrar caja ${n} y sellar</button>
       <button type="button" class="ghost" id="bDeshacer" ${BOX.hist.length ? "" : "disabled"}>Quitar el último</button>
       <button type="button" class="ghost" id="bManual">Ingresar a mano</button>
       <button type="button" class="ghost" id="bTerminar">Terminar y enviar a aprobación</button>
@@ -1664,6 +1674,7 @@ function pintarSP() {
   const sc = $("sc"); sc.focus();
   $("fScan").onsubmit = async e => { e.preventDefault(); const v = limpio(sc.value); sc.value = ""; if (v) agregarSP(v, 1, false); };
   $("bMenu").onclick = menu;
+  if ($("spFix")) $("spFix").onchange = e => { const v = e.target.value; if (!v || v === T.origen) return; T.tienda = v; lsSet("despacho-sp-actual", T); pintarSP(); };
   $("bDeshacer").onclick = () => { const h = BOX.hist.pop(); if (!h) return; const it = BOX.items[h.pid]; it.qty -= h.qty; if (it.qty <= 0) delete BOX.items[h.pid]; guardarBox(); FLASH = { t: "info", h: "Quitado: " + esc(it.nombre), s: "Sácalo de la caja." }; pintarSP(); };
   app.querySelectorAll("[data-aj]").forEach(b => b.onclick = () => ajustarSP(b.dataset.aj, +b.dataset.d));
   app.querySelectorAll("[data-reabrir]").forEach(b => b.onclick = () => reabrir(+b.dataset.reabrir));
@@ -1704,19 +1715,33 @@ function terminarSP() {
     try { await api("terminarTraslado", { traslado: T.nombre, faltantes: [] }); d.close(); lsDel("despacho-sp-actual"); lsDel("despacho-sp-caja"); sonar("bien"); menu(); }
     catch (er) { sonar("err"); alert(er.message); } };
 }
+// Después de aprobar: dice si la salida quedó en el sistema. Si la respuesta no lo trae, lo consulta en el documento.
+async function resultadoAprobacion(t, r) {
+  let sal = r && typeof r.sistema === "string" ? r.sistema : "", lle = r && typeof r.llegada === "string" ? r.llegada : "", pude = true;
+  if (!sal || /^OK/.test(sal)) try { const d = await api("consulta", { buscar: t.traslado }); sal = sal || d.salida || ""; lle = lle || d.llegada || ""; } catch (e) { pude = !!sal; }
+  const bien = /^OK/.test(sal), doc = (sal.match(/[A-ZÑ0-9]+\/[A-Z]+\/\d+/) || [])[0];
+  sonar(bien ? "bien" : "err");
+  const d = dialogo(`<h2>${esc(t.traslado)} aprobado</h2>
+    ${bien ? `<p class="notice good">La salida quedó registrada en el sistema${doc ? `: <b class="mono">${esc(doc)}</b>` : ""}. ✓</p>`
+      : `<p class="notice bad"><b>${pude ? "La salida NO quedó registrada en el sistema." : "No se pudo comprobar si la salida quedó registrada."}</b> No repitas el envío ni hagas el traslado a mano: avisa a sistemas con este número.</p>${sal ? `<p class="small">${esc(sal)}</p>` : ""}`}
+    ${/^ERROR/.test(lle) ? `<p class="notice">Falta preparar la entrega a la tienda. Avisa a sistemas.</p><p class="small">${esc(lle)}</p>` : ""}
+    <div class="row" style="justify-content:flex-end"><button type="submit">Entendido</button></div>`);
+  $("dlgForm").onsubmit = e => { e.preventDefault(); d.close(); };
+}
 async function listaAprobar() {
   cargando("Buscando envíos por aprobar…");
   try {
     const ls = await api("porAprobar", {});
     app.innerHTML = `<section class="card"><h1>Envíos sin pedido por aprobar</h1>
       ${ls.map((t, i) => `<div class="card" style="padding:12px 14px"><div class="row between"><span><b class="mono">${esc(t.traslado)}</b> · ${esc(t.motivo)}<br><span class="small">De ${esc(t.origen)} para <b>${esc(t.destino)}</b> · ${t.cajas} ${t.cajas === 1 ? "caja" : "cajas"}, ${t.unidades} uds. · armó ${esc(t.operador)}${t.fecha ? " · " + esc(hora(t.fecha)) : ""}</span></span>
-        <span class="row"><button type="button" class="warn sm" data-no="${i}">Rechazar</button><button type="button" class="ok sm" data-si="${i}">Aprobar</button></span></div>
+        <span class="row"><button type="button" class="warn sm" data-no="${i}">Rechazar</button><button type="button" class="ok sm" data-si="${i}" ${destinoOk(t.destino) ? "" : "disabled"}>Aprobar</button></span></div>
+        ${destinoOk(t.destino) ? "" : `<p class="notice bad">El destino «${esc(t.destino)}» no existe en el sistema. No se puede aprobar: recházalo y pide que lo hagan de nuevo con la tienda correcta.</p>`}
         <details><summary>Ver productos (${t.productos.length})</summary><div class="tbl" style="margin-top:8px"><table><tbody>${t.productos.map(p => `<tr><td>${esc(p.nombre)}<div class="small mono">${esc(p.codigo || p.ref)}</div></td><td class="n big">${p.qty}</td></tr>`).join("")}</tbody></table></div></details></div>`).join("") || '<p class="muted">No hay envíos pendientes de aprobación.</p>'}</section>`;
     const accion = async (i, aprobado) => {
       const nota = aprobado ? "" : prompt("¿Por qué se rechaza?") || "";
       if (!aprobado && !nota) return;
       const pin = await pedirPin(); if (!pin) return;
-      try { await api("aprobar", { traslado: ls[i].traslado, aprobado, nota, pin }); sonar("bien"); listaAprobar(); } catch (e) { sonar("err"); alert(e.message); }
+      try { const r = await api("aprobar", { traslado: ls[i].traslado, aprobado, nota, pin }); if (aprobado) await resultadoAprobacion(ls[i], r); else sonar("bien"); listaAprobar(); } catch (e) { sonar("err"); alert(e.message); }
     };
     app.querySelectorAll("[data-si]").forEach(b => b.onclick = () => accion(+b.dataset.si, true));
     app.querySelectorAll("[data-no]").forEach(b => b.onclick = () => accion(+b.dataset.no, false));
