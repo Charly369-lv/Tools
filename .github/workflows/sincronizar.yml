@@ -125,7 +125,7 @@ jobs:
       ODOO_USER: ${{ secrets.ODOO_USER }}
       ODOO_API_KEY: ${{ secrets.ODOO_API_KEY }}
       CLAVE_EXISTENCIAS: ${{ secrets.CLAVE_EXISTENCIAS }}
-      CLAVE_CEDIS: ${{ secrets.CLAVE_CEDIS }}
+      CLAVE_CEDIS: ${{ secrets.CLAVE_CEDIS_OVIDIO }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
