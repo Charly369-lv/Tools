@@ -192,7 +192,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 2
 
-  fitness:
+  gimnasios:
     name: Gimnasios, clasificación, descuentos y preventas
     needs: modo
     if: ${{ needs.modo.outputs.omitir != 'true' && needs.modo.outputs.completo == 'true' }}
@@ -211,8 +211,10 @@ jobs:
       - run: pip install --quiet cryptography
       - name: Marca de inicio
         run: touch /tmp/inicio && sleep 1
-      - name: Mayoreo Gimnasios y clasificación
+      - name: Mayoreo gimnasios y clasificación
         continue-on-error: true
+        env:
+          CLIENTE_GIMNASIOS: ${{ secrets.CLIENTE_GIMNASIOS }}
         run: python sync/gimnasios.py --out site
       - name: Descuentos
         continue-on-error: true
@@ -222,24 +224,26 @@ jobs:
         run: python sync/preventa.py --out site
       - name: Ventas de mayoreo en porcentaje
         continue-on-error: true
+        env:
+          EQUIPO_MAYOREO: ${{ secrets.EQUIPO_MAYOREO }}
         run: python sync/ventas_mayoreo.py --out site
       - name: Guardar lo generado
         if: always()
         run: |
           find site -type f -newer /tmp/inicio > /tmp/lista.txt
           cat /tmp/lista.txt
-          [ -s /tmp/lista.txt ] && tar -czf /tmp/datos-fitness.tgz -T /tmp/lista.txt || echo "Sin archivos nuevos"
+          [ -s /tmp/lista.txt ] && tar -czf /tmp/datos-gimnasios.tgz -T /tmp/lista.txt || echo "Sin archivos nuevos"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: datos-fitness
-          path: /tmp/datos-fitness.tgz
+          name: datos-gimnasios
+          path: /tmp/datos-gimnasios.tgz
           if-no-files-found: warn
           retention-days: 2
 
   juntar:
     name: Juntar y preparar el sitio
-    needs: [modo, base, resurtido, compras, fitness]
+    needs: [modo, base, resurtido, compras, gimnasios]
     # Si falla la descarga base no se publica nada; los demás pueden fallar sin frenar (como siempre)
     if: ${{ !cancelled() && needs.modo.outputs.omitir != 'true' && (needs.modo.outputs.completo == 'false' || needs.base.result == 'success') }}
     runs-on: ubuntu-latest
@@ -279,7 +283,7 @@ jobs:
       - name: Comprobar que no falte nada importante
         run: |
           faltan=0
-          for f in site/ultima-sincronizacion.json site/datos/existencias.enc site/resurtido/resurtido.enc site/clasificacion/datos.enc site/preventa/ventas.enc site/descuentos/datos.enc site/cajas/datos.enc site/diferencias/negativos.enc site/finanzas-d33eda5e/fin.enc site/cedis-576d9d95/datos.enc site/fitness/datos.enc; do
+          for f in site/ultima-sincronizacion.json site/datos/existencias.enc site/resurtido/resurtido.enc site/clasificacion/datos.enc site/preventa/ventas.enc site/descuentos/datos.enc site/cajas/datos.enc site/diferencias/negativos.enc site/finanzas-d33eda5e/fin.enc site/cedis-576d9d95/datos.enc site/gimnasios/datos.enc; do
             [ -s "$f" ] || { echo "::warning::Falta $f"; faltan=$((faltan+1)); }
           done
           echo "Archivos que faltan: $faltan"

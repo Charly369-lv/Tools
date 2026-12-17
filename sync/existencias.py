@@ -160,7 +160,7 @@ def main():
     datos = json.dumps({"v": version, "L": L, "p": P, "r": R}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     sobre = cifrar(gzip.compress(datos, 9), clave)
     sobre["v"] = version
-    out = os.path.join(a.out, "datos")   # lo usan Mayoreo Supermercados, checador y boletín
+    out = os.path.join(a.out, "datos")   # lo usan Mayoreo · Supermercados, checador y boletín
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, "existencias.enc"), "w", encoding="utf-8") as f:
         json.dump(sobre, f, separators=(",", ":"))

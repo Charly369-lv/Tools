@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Sube las existencias de las tiendas Supermercados y ve qué mandar a cada una y desde qué bodega.">
+<meta name="description" content="Sube las existencias de las tiendas del cliente y ve qué mandar a cada una y desde qué bodega.">
 <link rel="icon" href="../favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="../icono-180.png">
 <meta name="robots" content="noindex,nofollow">
-<title>Mayoreo Supermercados</title>
+<title>Mayoreo · Supermercados</title>
 <link rel="stylesheet" href="../fuentes/fuentes.css">
 <style>
 /* Surtido: 1 existencias propias (con clave), 2 aprobados, 3 reportes de tiendas, 4 por confirmar, 5 sugerido por tienda */
@@ -146,7 +146,7 @@ body .mast :is(a, button, input, select, textarea, summary, [tabindex]):focus-vi
 <body>
 <header class="mast pad"><div class="inner">
   <a class="logo-link" href="../area-mayoreo/" aria-label="Volver a las herramientas de Mayoreo" title="Volver a Mayoreo"><img src="../checador/logo.png" alt="De Museo" width="800" height="144"></a>
-  <span class="mast-t">Mayoreo Supermercados</span>
+  <span class="mast-t">Mayoreo · Supermercados</span>
 <a class="man-btn" href="manual/" title="Cómo usar esta app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M8 7.5h8M8 11h6"/></svg>Manual</a></div></header>
 
 <main class="pad"><div class="inner">
@@ -556,7 +556,7 @@ function identificar(r) {
   if (EQ[k]) return EQ[k] === "NO" ? { a: null, como: "No aprobado (confirmado)" } : { a: APX.find(x => x.barra === EQ[k]) || null, como: "Confirmado" };
   if (CACHE_ID.has(k)) return CACHE_ID.get(k);
   let out;
-  // El UPC de Supermercados viene sin dígito verificador y a veces con un 0 adelante ("0978607317377")
+  // El UPC del cliente viene sin dígito verificador y a veces con un 0 adelante ("0978607317377")
   let d = digitos(r.upc); if (d.length === 13 && d[0] === "0") d = d.slice(1);
   const full = d.length === 12 && /^97[89]/.test(d) ? isbnCompleto(d) : d;
   const exacto = full && APX.find(x => x.barra === full || x.barra === d);

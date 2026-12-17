@@ -95,7 +95,7 @@ def main():
         pass
     equipo = os.environ.get("EQUIPO_MAYOREO", "").strip() or cfg.get("equipo") or ""
     if not equipo:
-        raise SystemExit("Falta el nombre del equipo de ventas (config.json → ventas_mayoreo.equipo).")
+        raise SystemExit("Falta el secreto EQUIPO_MAYOREO.")
 
     o = Odoo(env["ODOO_URL"], env["ODOO_DB"], env["ODOO_USER"], env["ODOO_API_KEY"])
     o.connect()

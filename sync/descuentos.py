@@ -2,7 +2,7 @@
 
 Solo LEE Odoo. Toma las líneas de venta de los últimos días con descuento (campo "discount" del punto de venta) y el
 motivo que escribe el cajero (campo "Motivo del descuento" del módulo de descuentos). El motivo es texto libre, así
-que aquí se agrupa ("Gyt", "G&t" → Banco GTC). El valor se mide a PVP: precio unitario de la línea × cantidad.
+que aquí se agrupa (distintas formas de escribir un mismo banco). El valor se mide a PVP: precio unitario de la línea × cantidad.
 
 Publica cifrado (clave CLAVE_EXISTENCIAS) en site/descuentos/datos.enc para el app Descuentos (Gerencia).
 En el registro de GitHub solo salen conteos (el repo es público).

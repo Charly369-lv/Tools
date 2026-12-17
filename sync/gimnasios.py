@@ -1,15 +1,15 @@
-"""Candidatos para el surtido de Gimnasios (app Mayoreo – Gimnasios), cifrados con clave.
+"""Candidatos para el surtido del cliente de gimnasios (app Mayoreo · Gimnasios), cifrados con clave.
 
 También publica site/clasificacion/datos.enc (todos los libros con existencia, con categoría,
 tema y género de Metadatos) para el app Revisión de clasificación.
 
-Publica en site/fitness/datos.enc los libros a precio normal (sin bazar) que tienen existencia,
+Publica en site/gimnasios/datos.enc los libros a precio normal (sin bazar) que tienen existencia,
 con lo necesario para elegir qué mandar:
   - título, autor, editorial, precio de venta (PVP), categoría, tema, género literario,
-    portada, sinopsis y número de páginas (para la ficha que se manda a Gimnasios)
+    portada, sinopsis y número de páginas (para la ficha que se manda a el cliente de gimnasios)
   - existencia disponible por bodega (cantidad menos lo reservado)
   - ventas de la cadena: últimos 30 y 90 días (salidas a clientes menos devoluciones),
-    y las ventas de 90 días por ubicación (para medir después lo que vende Gimnasios)
+    y las ventas de 90 días por ubicación (para medir después lo que vendel cliente de gimnasios)
 
 Se cifra igual que las existencias (AES-256-GCM, clave del secreto CLAVE_EXISTENCIAS).
 
@@ -43,6 +43,15 @@ def ubic(loc):
 
 def odoo_fecha(d):
     return d.astimezone(UTC).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def cliente():
+    """Secreto CLIENTE_GIMNASIOS, tres líneas: nombre, ganancia en % y condiciones. Viaja solo dentro de los datos cifrados."""
+    x = [s.strip() for s in os.environ.get("CLIENTE_GIMNASIOS", "").strip().split("\n")]
+    if len(x) < 2 or not x[0]:
+        return {}
+    m = re.sub(r"[^0-9.]", "", x[1])
+    return {"nombre": x[0], "margen": float(m) if m else None, "condiciones": " ".join(x[2:])}
 
 
 def main():
@@ -117,7 +126,7 @@ def main():
 
     L = sorted({u for c in ex.values() for u in c} | {u for c in vloc.values() for u in c})
     li = {u: i for i, u in enumerate(L)}
-    P, R = {}, {}   # P: candidatos de Gimnasios · R: todos los libros con existencia, para revisar la clasificación
+    P, R = {}, {}   # P: candidatos del cliente de gimnasios · R: todos los libros con existencia, para revisar la clasificación
     for i in range(0, len(ids), 2000):
         for p in o.call("product.product", "read", [ids[i:i + 2000]], {"fields": campos}):
             cat = as_text(p.get("categ_id"))
@@ -153,10 +162,10 @@ def main():
 
     version = time.strftime("%Y-%m-%d %H:%M", time.gmtime())
     cols = ["ref", "titulo", "autor", "editorial", "pvp", "categoria", "tema", "genero", "existencia", "v30", "v90", "v90_por_ubic", "portada", "sinopsis", "paginas"]
-    datos = json.dumps({"v": version, "L": L, "c": cols, "p": P}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    datos = json.dumps({"v": version, "cli": cliente(), "L": L, "c": cols, "p": P}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     sobre = cifrar(gzip.compress(datos, 9), env["CLAVE_EXISTENCIAS"])
     sobre["v"] = version
-    out = os.path.join(a.out, "fitness")
+    out = os.path.join(a.out, "gimnasios")
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, "datos.enc"), "w", encoding="utf-8") as f:
         json.dump(sobre, f, separators=(",", ":"))
@@ -169,7 +178,7 @@ def main():
     with open(os.path.join(a.out, "clasificacion", "datos.enc"), "w", encoding="utf-8") as f:
         json.dump(sobre2, f, separators=(",", ":"))
     print(f"Clasificación: {len(R):,} libros con existencia.")
-    print(f"Gimnasios: {len(P):,} libros candidatos en {len(L)} ubicaciones ({len(sobre['d']) // 1024:,} KB cifrados).")
+    print(f"el cliente de gimnasios: {len(P):,} libros candidatos en {len(L)} ubicaciones ({len(sobre['d']) // 1024:,} KB cifrados).")
 
 
 if __name__ == "__main__":

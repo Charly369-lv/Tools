@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Arma el sugerido de envío de libros para Gimnasios desde la Bodega Central y las tiendas.">
+<meta name="description" content="Arma el sugerido de envío de libros para el cliente desde la Bodega Central y las tiendas.">
 <link rel="icon" href="../favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="../icono-180.png">
 <meta name="robots" content="noindex,nofollow">
@@ -181,7 +181,7 @@ details > summary { cursor: pointer; font-weight: 700; padding: var(--space-2xs)
     <label class="field">Sucursal
       <span class="row"><select id="suc"></select><button type="button" class="ghost small" id="sucNueva">Agregar sucursal</button></span></label>
     <div class="datos">
-      <p class="muted">Saca los libros primero de la Bodega Central (BOD), luego de la bodega Supermercados (WALLM) y, si falta, de las tiendas con más existencia. Los datos vienen de Odoo cada noche.</p>
+      <p class="muted">Saca los libros primero de la Bodega Central (BOD), luego de la bodega de supermercados (WALLM) y, si falta, de las tiendas con más existencia. Los datos vienen de Odoo cada noche.</p>
       <p class="status" id="stStatus">Cargando los libros de Odoo…</p>
       <form class="row" id="claveForm" hidden autocomplete="off">
         <input type="password" id="clave" placeholder="Clave de existencias" aria-label="Clave de existencias" autocomplete="current-password" style="flex:1;max-width:320px">
@@ -205,7 +205,7 @@ details > summary { cursor: pointer; font-weight: 700; padding: var(--space-2xs)
       <div class="row">
         <button type="button" id="pdf">Descargar PDF</button>
         <button type="button" class="ghost" id="xls">Descargar Excel</button>
-        <button type="button" class="ghost" id="xlsFit">Exportar para Gimnasios</button>
+        <button type="button" class="ghost" id="xlsFit">Exportar para el cliente</button>
       </div>
       <div class="row">
         <button type="button" class="ghost" id="guardar">Guardar como enviado</button>
@@ -230,7 +230,7 @@ details > summary { cursor: pointer; font-weight: 700; padding: var(--space-2xs)
       <div style="display:grid;gap:var(--space-md);margin-top:var(--space-sm)">
         <div class="sets">
           <label>Espacios en el stand<input type="number" id="cfEsp" min="1" max="500"></label>
-          <label>Ganancia de Gimnasios (% del PVP)<input type="number" id="cfMargen" min="0" max="90"></label>
+          <label>Ganancia del cliente (% del PVP)<input type="number" id="cfMargen" min="0" max="90"></label>
           <label>Existencia mínima para poder resurtir<input type="number" id="cfMinRes" min="1" max="100"></label>
           <label>Dejar en cada tienda al menos<input type="number" id="cfDejar" min="0" max="20"></label>
           <label>Precio máximo (Q, 0 = sin tope)<input type="number" id="cfTope" min="0" max="5000"></label>
@@ -276,9 +276,12 @@ let CF = Object.assign(structuredClone(CF0), lsGet("fit-ajustes", {}));
 // Infantil se agregó en noviembre de 2026: se suma una sola vez a los ajustes guardados
 if (!CF.temas.some(t => t.id === "inf")) { CF.temas.unshift(structuredClone(TEMAS0[0])); lsSet("fit-ajustes", CF); }
 CF.temas.forEach(t => { if (t.id === "inf") t.soloCat = true; });
-// Antes la bodega Supermercados venía excluida: se habilita una sola vez en los ajustes guardados
+// Antes la bodega de supermercados venía excluida: se habilita una sola vez en los ajustes guardados
 if (!lsGet("fit-ajustes", {}).walmV2) { if (CF.sinLocs) CF.sinLocs = CF.sinLocs.filter(l => !/^WALLM/i.test(l)); CF.walmV2 = true; lsSet("fit-ajustes", CF); }
 const SUC0 = ["Sucursal 1"];
+// Nombre, ganancia y condiciones del cliente vienen dentro de los datos cifrados (el repositorio es público)
+const CLI = () => Object.assign({ nombre: "el cliente", margen: null, condiciones: "" }, (D && D.cli) || {});
+const SIN_MARGEN = "Falta la ganancia del cliente. Escríbela en Ajustes antes de continuar.";
 let SUCS = lsGet("fit-sucursales", SUC0), SUC = lsGet("fit-suc", SUCS[0]);
 let SEL = lsGet("fit-sel", {});        // { sucursal: { barra: { u, tema } } }
 let ENV = lsGet("fit-enviados", {});    // { sucursal: [{ fecha, items:[[barra, u]] }] }
@@ -317,7 +320,7 @@ function pintarSucs() {
 }
 $("suc").addEventListener("change", e => { SUC = e.target.value; lsSet("fit-suc", SUC); if (!SEL[SUC]) sugerir(true); else pintar(); });
 $("sucNueva").addEventListener("click", () => {
-  const n = (prompt("Nombre de la nueva sucursal de Gimnasios") || "").trim();
+  const n = (prompt("Nombre de la nueva sucursal") || "").trim();
   if (!n || SUCS.includes(n)) return;
   SUCS.push(n); lsSet("fit-sucursales", SUCS); SUC = n; lsSet("fit-suc", SUC); pintarSucs(); sugerir(true);
 });
@@ -333,6 +336,8 @@ async function abrir(clave, silencioso) {
     let plano;
     try { plano = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(SOBRE.iv) }, key, b64(SOBRE.d)); } catch (e) { throw new Error("clave"); }
     D = JSON.parse(await new Response(new Blob([plano]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+    if (CF.margen == null && D.cli && D.cli.margen != null) { CF.margen = Number(D.cli.margen); guardarCF(); }
+    pintarAjustes();
     try { localStorage.setItem("surtido-clave", clave); } catch (e) {}
     listo();
   } catch (e) {
@@ -347,7 +352,7 @@ $("claveForm").addEventListener("submit", e => { e.preventDefault(); const c = $
   try {
     const r = await fetch("datos.enc?t=" + Date.now(), { cache: "no-store" }); if (!r.ok) throw 0;
     SOBRE = await r.json();
-    $("stStatus").textContent = "Escribe la clave de existencias (la misma de Mayoreo Supermercados).";
+    $("stStatus").textContent = "Escribe la clave de existencias (la misma de Mayoreo · Supermercados).";
     let c = null; try { c = localStorage.getItem("surtido-clave"); } catch (e) {}
     if (c) await abrir(c, true); else $("claveForm").hidden = false;
   } catch (e) { $("stStatus").textContent = "Todavía no se han publicado los datos. Se generan en la próxima sincronización con Odoo."; }
@@ -392,7 +397,7 @@ function prepararItems() {
 const POR = () => new Map(ITEMS.map(i => [i.barra, i]));
 
 // De dónde sacar: primero la bodega principal, luego las tiendas con más existencia (dejando un mínimo en cada una)
-// Bodega Supermercados (WALLM/Stock): bodega secundaria, se usa completa después de la principal y antes de las tiendas
+// Bodega de supermercados (WALLM/Stock): bodega secundaria, se usa completa después de la principal y antes de las tiendas
 const esWalm = l => /^WALLM/i.test(l);
 const rango = l => l === CF.prin ? 2 : esWalm(l) ? 1 : 0;
 function fuentes(it) {
@@ -455,8 +460,8 @@ function pintar() {
   $("tot").innerHTML = `<div class="fig"><span>Títulos</span><b>${fs.filter(x => x.u > 0).length}</b></div>
     <div class="fig"><span>Unidades</span><b>${unidades}</b></div>
     <div class="fig wide"><span>Valor a precio de venta</span><b>${Q(pvp)}</b></div>
-    <div class="fig"><span>A facturar (PVP menos ${CF.margen} %)</span><b>${Q(fact)}</b></div>
-    <div class="fig"><span>Ganancia de Gimnasios</span><b>${Q(pvp - fact)}</b></div>` + (faltan ? `<div class="fig wide"><span>Unidades sin existencia para surtir</span><b class="mal">${faltan}</b></div>` : "");
+    <div class="fig"><span>A facturar (PVP menos ${CF.margen ?? "?"} %)</span><b>${Q(fact)}</b></div>
+    <div class="fig"><span>Ganancia del cliente</span><b>${Q(pvp - fact)}</b></div>` + (faltan ? `<div class="fig wide"><span>Unidades sin existencia para surtir</span><b class="mal">${faltan}</b></div>` : "");
   const env = (ENV[SUC] || []).slice(-1)[0];
   if (env) {
     const f = new Date(env.fecha), cambio = new Date(f.getTime() + 90 * 864e5);
@@ -530,22 +535,24 @@ $("choques").addEventListener("click", e => {
 });
 $("xls").addEventListener("click", () => {
   const fs = filas().filter(x => x.u > 0), nom = id => (CF.temas.find(t => t.id === id) || { nombre: "Sin tema" }).nombre;
+  if (CF.margen == null) { alert(SIN_MARGEN); return; }
   const f = 1 - CF.margen / 100, wb = XLSX.utils.book_new();
   const add = (n, rows, w) => { const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{ "": "Sin datos" }]); ws["!cols"] = w.map(x => ({ wch: x })); XLSX.utils.book_append_sheet(wb, ws, n); };
   add("Envío", fs.map(x => ({ "Tema": nom(x.tema), "Código de barras": x.barra, "Referencia": x.it.ref, "Título": x.it.titulo, "Autor": x.it.autor, "Editorial": x.it.editorial,
-    "Unidades": x.u, "PVP": x.it.pvp, "Precio Gimnasios": +(x.it.pvp * f).toFixed(2), "Subtotal a facturar": +(x.u * x.it.pvp * f).toFixed(2), "Ventas 90 días (cadena)": x.it.v90,
+    "Unidades": x.u, "PVP": x.it.pvp, "Precio cliente": +(x.it.pvp * f).toFixed(2), "Subtotal a facturar": +(x.u * x.it.pvp * f).toFixed(2), "Ventas 90 días (cadena)": x.it.v90,
     "Sacar de": sacarDe(x.it, x.u).r.map(([l, n]) => `${l} ${n}`).join(" · ") })), [22, 15, 12, 44, 24, 18, 9, 9, 12, 12, 12, 26]);
   const pb = []; for (const x of fs) for (const [l, n] of sacarDe(x.it, x.u).r) pb.push({ "Bodega": l, "Código de barras": x.barra, "Referencia": x.it.ref, "Título": x.it.titulo, "Unidades": n });
   pb.sort((a, b) => (b.Bodega === CF.prin) - (a.Bodega === CF.prin) || a.Bodega.localeCompare(b.Bodega) || a.Título.localeCompare(b.Título, "es"));
   add("Por bodega", pb, [10, 15, 12, 44, 9]);
   add("Para facturar", fs.map(x => ({ "Código de barras": x.barra, "Cantidad": x.u, "Precio unitario": +(x.it.pvp * f).toFixed(2) })), [15, 9, 13]);
-  XLSX.writeFile(wb, `Gimnasios - ${SUC} - ${new Date().toISOString().slice(0, 10)}.xlsx`);
+  XLSX.writeFile(wb, `${CLI().nombre} - ${SUC} - ${new Date().toISOString().slice(0, 10)}.xlsx`);
 });
-// Para Gimnasios: hoja lista para importar en su Odoo + ficha con la metadata
+// Para el cliente: hoja lista para importar en su Odoo + ficha con la metadata
 $("xlsFit").addEventListener("click", () => {
   const fs = filas().filter(x => x.u > 0); if (!fs.length) return;
   const nom = id => (CF.temas.find(t => t.id === id) || { nombre: "Otros" }).nombre;
   const cat = id => "Libros / De Museo / " + nom(id).split(" / ")[0];
+  if (CF.margen == null) { alert(SIN_MARGEN); return; }
   const f = 1 - CF.margen / 100, wb = XLSX.utils.book_new();
   const add = (n, rows, w) => { const ws = Array.isArray(rows[0]) ? XLSX.utils.aoa_to_sheet(rows) : XLSX.utils.json_to_sheet(rows); ws["!cols"] = w.map(x => ({ wch: x })); XLSX.utils.book_append_sheet(wb, ws, n); };
   // Encabezados con el nombre técnico de Odoo: el importador los reconoce solo, en cualquier idioma
@@ -554,7 +561,7 @@ $("xlsFit").addEventListener("click", () => {
     "seller_ids/partner_id": "De Museo", "seller_ids/price": +(x.it.pvp * f).toFixed(2) })), [44, 15, 11, 13, 34, 50, 18, 13]);
   add("Ficha de los libros", fs.map(x => ({ "Código de barras (ISBN)": x.barra.replace(/^r:/, ""), "Título": x.it.titulo, "Autor": x.it.autor, "Editorial": x.it.editorial,
     "Categoría": cat(x.tema), "Género": x.it.genero || x.it.tema, "Páginas": x.it.paginas, "Sinopsis": x.it.sinopsis,
-    "PVP (con IVA)": x.it.pvp, ["Costo Gimnasios (PVP − " + CF.margen + "%)"]: +(x.it.pvp * f).toFixed(2), "Unidades enviadas": x.u, "Portada": x.it.portada })), [16, 40, 24, 18, 30, 18, 8, 80, 11, 14, 10, 50]);
+    "PVP (con IVA)": x.it.pvp, ["Costo cliente (PVP − " + CF.margen + "%)"]: +(x.it.pvp * f).toFixed(2), "Unidades enviadas": x.u, "Portada": x.it.portada })), [16, 40, 24, 18, 30, 18, 8, 80, 11, 14, 10, 50]);
   const cats = [...new Set(fs.map(x => cat(x.tema)))];
   add("Instrucciones", [
     ["Cómo cargar estos libros en Odoo"], [""],
@@ -570,9 +577,9 @@ $("xlsFit").addEventListener("click", () => {
     ["Costo: PVP menos " + CF.margen + "% de descuento."],
     ["Imágenes: la columna image_1920 trae el enlace a la portada en el servidor de De Museo; Odoo la descarga al importar. Los libros sin enlace quedan sin imagen."],
   ], [110]);
-  XLSX.writeFile(wb, `Gimnasios - productos para Odoo - ${new Date().toISOString().slice(0, 10)}.xlsx`);
+  XLSX.writeFile(wb, `${CLI().nombre} - productos para Odoo - ${new Date().toISOString().slice(0, 10)}.xlsx`);
 });
-// PDF del sugerido para compartir con Gimnasios. La librería se descarga solo al pedir el PDF.
+// PDF del sugerido para compartir con el cliente. La librería se descarga solo al pedir el PDF.
 let pdfListo = null;
 function cargarPdf() {
   if (pdfListo) return pdfListo;
@@ -590,16 +597,17 @@ $("pdf").addEventListener("click", async () => {
   try { await cargarPdf(); } catch (e) { btn.disabled = false; btn.textContent = txt; alert("No se pudo descargar la herramienta del PDF. Revisa la conexión e intenta de nuevo."); return; }
   const { jsPDF } = window.jspdf, doc = new jsPDF({ unit: "pt", format: "letter" });
   const W = doc.internal.pageSize.getWidth(), M = 40, NAVY = [11, 23, 72], GRIS = [91, 99, 134];
+  if (CF.margen == null) { alert(SIN_MARGEN); return; }
   const f = 1 - CF.margen / 100, hoy = new Date();
   const unidades = fs.reduce((s, x) => s + x.u, 0), pvp = fs.reduce((s, x) => s + x.u * x.it.pvp, 0), fact = pvp * f;
   doc.setFillColor(...NAVY); doc.rect(0, 0, W, 64, "F");
   const logo = await logoDataUrl(); if (logo) doc.addImage(logo, "PNG", M, 18, 156, 28);
   doc.setTextColor(255, 255, 255); doc.setFont("helvetica", "bold"); doc.setFontSize(13);
-  doc.text("Sugerido de libros para Gimnasios", W - M, 30, { align: "right" });
+  doc.text("Sugerido de libros para " + CLI().nombre, W - M, 30, { align: "right" });
   doc.setFont("helvetica", "normal"); doc.setFontSize(10);
   doc.text(SUC + ", " + hoy.toLocaleDateString("es-GT", { day: "numeric", month: "long", year: "numeric" }), W - M, 46, { align: "right" });
   // Resumen
-  const res = [["Títulos", String(fs.length)], ["Unidades", unidades + " de " + CF.esp + " espacios"], ["Valor a precio de venta", Q(pvp)], ["A facturar (PVP menos " + CF.margen + " %)", Q(fact)], ["Ganancia de Gimnasios", Q(pvp - fact)]];
+  const res = [["Títulos", String(fs.length)], ["Unidades", unidades + " de " + CF.esp + " espacios"], ["Valor a precio de venta", Q(pvp)], ["A facturar (PVP menos " + CF.margen + " %)", Q(fact)], ["Ganancia de " + CLI().nombre, Q(pvp - fact)]];
   doc.autoTable({ startY: 84, body: res, theme: "plain", margin: { left: M, right: M }, tableWidth: 300, styles: { fontSize: 10, cellPadding: 3, textColor: [17, 26, 61] }, columnStyles: { 0: { textColor: GRIS }, 1: { fontStyle: "bold", halign: "right" } } });
   let y = doc.lastAutoTable.finalY + 18;
   const temas = [...CF.temas, { id: "", nombre: "Sin tema" }];
@@ -609,7 +617,7 @@ $("pdf").addEventListener("click", async () => {
     if (y > doc.internal.pageSize.getHeight() - 90) { doc.addPage(); y = M; }
     doc.setTextColor(...NAVY); doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.text(t.nombre + " (" + u + " unidades)", M, y);
     doc.autoTable({ startY: y + 6, margin: { left: M, right: M },
-      head: [["Título", "Autor", "ISBN", "PVP", "Unid.", "Precio Gimnasios", "Subtotal"]],
+      head: [["Título", "Autor", "ISBN", "PVP", "Unid.", "Precio cliente", "Subtotal"]],
       body: ft.map(x => [x.it.titulo, x.it.autor, x.barra.replace(/^r:/, ""), Q(x.it.pvp), String(x.u), Q(x.it.pvp * f), Q(x.u * x.it.pvp * f)]),
       styles: { fontSize: 8.5, cellPadding: 4, textColor: [17, 26, 61], lineColor: [217, 220, 234], lineWidth: 0.5 },
       headStyles: { fillColor: [233, 236, 246], textColor: GRIS, fontStyle: "bold" },
@@ -618,10 +626,10 @@ $("pdf").addEventListener("click", async () => {
   }
   if (y > doc.internal.pageSize.getHeight() - 80) { doc.addPage(); y = M; }
   doc.setTextColor(...GRIS); doc.setFont("helvetica", "normal"); doc.setFontSize(9);
-  doc.text(doc.splitTextToSize("Venta en firme. Los libros que no se vendan se pueden cambiar con factura a los 90 días. Gimnasios gana el " + CF.margen + " % del precio de venta y vende al mismo precio que De Museo. Los precios incluyen IVA.", W - 2 * M), M, y);
+  doc.text(doc.splitTextToSize((CLI().condiciones ? CLI().condiciones + " " : "") + CLI().nombre + " gana el " + CF.margen + " % del precio de venta. Los precios incluyen IVA.", W - 2 * M), M, y);
   const pags = doc.internal.getNumberOfPages();
   for (let i = 1; i <= pags; i++) { doc.setPage(i); doc.setFontSize(8); doc.setTextColor(...GRIS); doc.text("De Museo, página " + i + " de " + pags, W - M, doc.internal.pageSize.getHeight() - 20, { align: "right" }); }
-  doc.save(`Gimnasios - ${SUC} - ${hoy.toISOString().slice(0, 10)}.pdf`);
+  doc.save(`${CLI().nombre} - ${SUC} - ${hoy.toISOString().slice(0, 10)}.pdf`);
   btn.disabled = false; btn.textContent = txt;
 });
 $("guardar").addEventListener("click", () => {
