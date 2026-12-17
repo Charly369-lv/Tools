@@ -568,6 +568,41 @@ def titulo_formato(o, w, filas):
     RESUMEN.append(f"Título y formato: {n:,}; {saltados} saltados")
 
 
+def titulos_es(o, w, pares):
+    """Título desde el nombre en español, confirmado por ISBN en catálogo abierto. Solo escribe si el resultado
+    es el mismo que se revisó (huella) y el libro sigue sin Título."""
+    import hashlib, json, time, urllib.request
+    import titulo_es as T
+    TIT = "x_studio_char_field_49b_1jakalh9u"
+    esperado = {int(i): h for i, h in pares}
+    ids = list(esperado)
+    ps = []
+    for i in range(0, len(ids), 2000):
+        ps += o.call("product.template", "read", [ids[i:i + 2000]], {"fields": ["name", "x_titulo", "x_formato", TIT, "x_studio_variedad", "brand_id", "barcode"], "context": {"lang": "es_GT"}})
+    isbn = sorted({p["barcode"] for p in ps if re.fullmatch(r"97[89]\d{10}", p["barcode"] or "")})
+    ol = {}
+    for k in range(0, len(isbn), 50):
+        try:
+            with urllib.request.urlopen(urllib.request.Request("https://openlibrary.org/api/books?format=json&jscmd=data&bibkeys=" + ",".join("ISBN:" + i for i in isbn[k:k + 50]), headers={"User-Agent": "catalogo-interno/1.0"}), timeout=40) as r:
+                for kk, v in json.loads(r.read().decode()).items():
+                    ol[kk[5:]] = (v.get("title") or "") + ((": " + v["subtitle"]) if v.get("subtitle") else "")
+        except Exception:  # noqa: BLE001
+            pass
+        time.sleep(0.7)
+    n = saltados = 0
+    for p in ps:
+        d = {"nombre_es": p["name"], "sello": (p["brand_id"] or [0, ""])[1], "autor": p["x_studio_variedad"] or "", "formato": p["x_formato"] or "", "meta_titulo": p.get(TIT) or ""}
+        g, por, t, fm = T.decidir(d, ol.get(p["barcode"] or "", ""), con_meta=False)
+        if p["x_titulo"] or g != "aplicar" or hashlib.sha1((t + "|" + (fm or "")).encode()).hexdigest()[:12] != esperado[p["id"]]:
+            saltados += 1
+            continue
+        w.write("product.template", [p["id"]], {"x_titulo": t, "x_formato": fm or False},
+                {p["id"]: {"name": p["name"], "x_titulo": False, "x_formato": p["x_formato"] or False}})
+        n += 1
+    print(f"Títulos desde el nombre: {n:,} {'cambiados' if w.aplicar else 'por cambiar'}; {saltados} saltados.")
+    RESUMEN.append(f"Títulos desde el nombre: {n:,}; {saltados} saltados")
+
+
 def metadatos_publico(o, w):
     """Metadatos (lo que leen la web y el chatbot): título, autor y editorial en forma pública, desde los datos internos."""
     import publico
@@ -804,6 +839,8 @@ def main():
         sello_baz(o, w, c["sello_baz"])
     if c.get("sello_vacio"):   # libros sin sello o con sello de relleno
         sello_baz(o, w, c["sello_vacio"], ("", "BAZ", "S/M", "SM", "S/E", "S/ M"))
+    if c.get("titulos_es"):
+        titulos_es(o, w, c["titulos_es"])
     if c.get("metadatos_publico"):
         metadatos_publico(o, w)
     if c.get("tipo_portada"):

@@ -27,7 +27,7 @@ with open("salida/propuesta.csv", "w", newline="", encoding="utf-8") as f:
     w = csv.writer(f); w.writerow(["id", "plu", "barras", "nombre", "titulo", "formato", "autor", "sello", "meta", "ol", "grupo", "por", "h"])
     for p in ps:
         d = {"nombre_es": p["name"], "sello": (p["brand_id"] or [0, ""])[1], "autor": p["x_studio_variedad"] or "", "formato": p["x_formato"] or "", "meta_titulo": p.get(TIT) or ""}
-        g, por, t, fm = T.decidir(d, ol.get(p["barcode"] or "", ""))
+        g, por, t, fm = T.decidir(d, ol.get(p["barcode"] or "", ""), con_meta=False)
         n[por or "revisar"] = n.get(por or "revisar", 0) + 1
         w.writerow([p["id"], p["default_code"] or "", p["barcode"] or "", p["name"], t, fm, d["autor"], d["sello"], d["meta_titulo"], ol.get(p["barcode"] or "", ""), g, por, hashlib.sha1((t + "|" + (fm or "")).encode()).hexdigest()[:12]])
 print("CONTROL", len(ps), "isbn", len(lista), "ol", len(ol), n)

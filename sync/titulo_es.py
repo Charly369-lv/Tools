@@ -54,7 +54,7 @@ def clave(s):
     return re.sub(r"[^A-Z0-9Ñ]", "", s)
 
 
-def decidir(p, ol=""):
+def decidir(p, ol="", con_meta=True):
     """p: nombre_es, sello, autor, formato, meta_titulo. Devuelve (grupo, respaldo, titulo, formato)."""
     t, f, notas = limpiar(p)
     tk = clave(t)
@@ -64,12 +64,15 @@ def decidir(p, ol=""):
             ck = clave(cand)
             if ck and (ck == tk or (len(tk) >= 6 and ck.startswith(tk))):
                 por = "catalogo abierto (ISBN)"
+                m = re.match(r"^(EL|LA|LOS|LAS|UN|UNA|UNOS|UNAS|THE) ", norm(cand))
+                if m and ck == tk and "(" not in t and not re.search(r"(^|, )(EL|LA|LOS|LAS|UN|UNA|UNOS|UNAS|THE)\b", t):
+                    t = t + ", " + m.group(1)
                 break
     if not por:
         a = norm(p["autor"])
         pal = [w for w in re.split(r"[ ,./]+", a) if len(w) >= 4] if a not in SINA else []
         con_autor = any(re.search(r"\b" + re.escape(w) + r"\b", t) for w in pal)
-        if clave(p.get("meta_titulo")) == tk and tk and not con_autor and not notas and len(t) >= 4:
+        if con_meta and clave(p.get("meta_titulo")) == tk and tk and not con_autor and not notas and len(t) >= 4:
             por = "igual en Metadatos"
     s = norm(p["sello"])
     if por and (len(t) < 3 or "PROMO" in s or s in ("LU", "DESCATALOGADO", "2X1")
