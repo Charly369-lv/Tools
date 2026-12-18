@@ -14,7 +14,7 @@ EN=set("THE OF AND WITH FOR YOUR YOU HOW WHAT BOOK BOOKS CARDS ORACLE FROM THIS 
 PREG={"QUE":"Qué","COMO":"Cómo","DONDE":"Dónde","ADONDE":"Adónde","CUANDO":"Cuándo","QUIEN":"Quién","QUIENES":"Quiénes","CUAL":"Cuál","CUALES":"Cuáles","CUANTO":"Cuánto","CUANTA":"Cuánta","CUANTOS":"Cuántos","CUANTAS":"Cuántas"}
 def pal(w,first,ingles=False):
     b=base(w)
-    if ingles: res=b if (re.fullmatch(r'[IVXL]+',b) and len(b)<=5 and not first and b not in('LI','VI','MI','MIL','MIX','XL','I')) else w.capitalize()
+    if ingles: res=b if ((re.fullmatch(r'[IVXL]+',b) and len(b)<=5 and not first and b not in('LI','VI','MI','MIL','MIX','XL','I')) or (1<len(b)<=4 and not re.search(r'[AEIOUY]',b))) else w.capitalize()
     elif b in AC: res=AC[b]
     elif b in TIL: res=TIL[b].capitalize()
     elif re.search(r'(CION|SION)$',b) and len(b)>5: res=b[:-2].capitalize()+'ón'
@@ -39,6 +39,7 @@ def titulo(x):
         s=re.sub(r'([¿]\s*)((?:(?:A|De|En|Con|Para|Por|Hasta|Desde|Sobre|Y|Pero|a|de|en|con|para|por|y)\s+)?)(Que|Como|Donde|Adonde|Cuando|Quien|Quienes|Cual|Cuales|Cuanto|Cuanta|Cuantos|Cuantas|que|como|donde|cuando|quien|quienes|cual|cuales|cuanto|cuanta|cuantos|cuantas)\b',
                  lambda m:m.group(1)+m.group(2)+(PREG[m.group(3).upper()] if not m.group(2) else PREG[m.group(3).upper()].lower()),s)
     s=re.sub(r'([.:!?¡¿(]\s*)([a-záéíóúñ])',lambda m:m.group(1)+m.group(2).upper(),s)
+    s=re.sub(r'(\d)(TH|ST|ND|RD)\b',lambda m:m.group(1)+m.group(2).lower(),s)
     s=re.sub(r'\s+',' ',s).strip(' .')
     if x['formato'] in FMT: s+=' ('+FMT[x['formato']]+')'
     return s
