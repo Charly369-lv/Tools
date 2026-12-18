@@ -30,7 +30,7 @@ jobs:
       - name: Exportar
         run: |
           echo "$SCRIPT" | grep -Eq '^[a-z_]+$' || { echo "Nombre no válido"; exit 1; }
-          python "sync/exportar/$SCRIPT.py" > /tmp/registro.txt 2>&1 || { echo "La exportación falló (el detalle no se muestra: este registro es público)"; exit 1; }
+          python "sync/exportar/$SCRIPT.py" > /tmp/registro.txt 2>&1 || { python sync/sobre_lectura.py; echo "La exportación falló (el detalle no se muestra: este registro es público)"; exit 1; }
           python sync/sobre_lectura.py
           python - <<'PY'
           import base64, glob, os, sys
