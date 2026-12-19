@@ -38,6 +38,7 @@ import re
 import unicodedata
 import shutil
 import sys
+import hashlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -771,6 +772,82 @@ def aplicar_editoriales(o, w, cambios, cfg):
     RESUMEN.append(f"Editoriales: {total:,} productos {'cambiados' if w.aplicar else 'por cambiar'}")
 
 
+def huella_nombres(es, en):
+    return hashlib.sha1(((es or "") + "\x00" + (en or "")).encode("utf-8")).hexdigest()[:10]
+
+
+def nombre_idiomas(o, w, regla):
+    """Deja el mismo nombre en los dos idiomas, tomando el que ve el personal (español).
+    regla: {"pares": [[id, huella]], "espacios": true}. Cada producto de la lista solo se toca si sus dos nombres
+    siguen como estaban cuando se revisó (huella). "espacios": además, donde solo difieren en espacios de más.
+    No toca libros."""
+    def leer(lote, lang):
+        return {p["id"]: p for p in o.call("product.template", "read", [lote], {"fields": ["name", "categ_id"], "context": {"lang": lang}})}
+
+    def escribir(pid, lang, antes, valor):
+        w.registro.append({"modelo": "product.template", "id": pid, "idioma": lang, "antes": {"name": antes}, "despues": {"name": valor}})
+        if w.aplicar:
+            o.call("product.template", "write", [[pid]], {"vals": {"name": valor}, "context": {"lang": lang}})
+
+    def emparejar(lote, huellas):
+        hechos = saltados = fallos = 0
+        es, en = leer(lote, "es_GT"), leer(lote, "en_US")
+        tocados = []
+        for pid in lote:
+            if pid not in es or pid not in en:
+                saltados += 1
+                continue
+            a, b = es[pid]["name"] or "", en[pid]["name"] or ""
+            cat = as_text(es[pid].get("categ_id"))
+            meta = limpio(a)
+            if not meta or "LIBROS" in cat.upper() or (a == meta and b == meta):
+                saltados += 1
+                continue
+            if huellas is not None and huellas.get(pid) != huella_nombres(a, b):
+                saltados += 1
+                continue
+            if huellas is None and limpio(b) != meta:
+                continue
+            if w.productos >= w.maximo:
+                raise SystemExit(f"Se alcanzó el tope de {w.maximo:,} productos por corrida.")
+            try:
+                if a != meta:
+                    escribir(pid, "es_GT", a, meta)
+                if b != meta:
+                    escribir(pid, "en_US", b, meta)
+                w.productos += 1
+                hechos += 1
+                tocados.append((pid, meta))
+            except Exception as e:   # un producto que falla no detiene a los demás
+                fallos += 1
+                print(f"  No se pudo #{pid}: {str(e)[:200]}")
+        if w.aplicar and tocados:   # comprobar que los dos idiomas quedaron iguales
+            ids = [t[0] for t in tocados]
+            es2, en2 = leer(ids, "es_GT"), leer(ids, "en_US")
+            for pid, meta in tocados:
+                if (es2.get(pid) or {}).get("name") != meta or (en2.get(pid) or {}).get("name") != meta:
+                    fallos += 1
+                    print(f"  No quedó igual #{pid}")
+        return hechos, saltados, fallos
+
+    pares = {int(x[0]): x[1] for x in regla.get("pares") or []}
+    ids = sorted(pares)
+    h = s = f = 0
+    for i in range(0, len(ids), 1000):
+        a, b, c = emparejar(ids[i:i + 1000], pares)
+        h, s, f = h + a, s + b, f + c
+    print(f"Nombres en los dos idiomas: {h:,} {'emparejados' if w.aplicar else 'por emparejar'} de {len(ids):,}; {s:,} sin tocar (cambiaron desde la revisión o son libros); {f:,} con falla")
+    RESUMEN.append(f"Nombres emparejados: {h:,} de {len(ids):,} (sin tocar {s:,}, fallas {f:,})")
+    if regla.get("espacios"):
+        todos = [x for x in o.call("product.template", "search", [[]]) if x not in pares]
+        h2 = f2 = 0
+        for i in range(0, len(todos), 4000):
+            a, _b, c = emparejar(todos[i:i + 4000], None)
+            h2, f2 = h2 + a, f2 + c
+        print(f"Espacios de más: {h2:,} {'limpiados' if w.aplicar else 'por limpiar'}; {f2:,} con falla")
+        RESUMEN.append(f"Espacios de más: {h2:,} (fallas {f2:,})")
+
+
 def deshacer(o, w, archivo):
     reg = rs.leer(archivo)
     n = 0
@@ -782,7 +859,10 @@ def deshacer(o, w, archivo):
             continue
         if r["antes"]:
             if w.aplicar:
-                w.o.call(r["modelo"], "write", [[r["id"]]], {"vals": r["antes"]})
+                kw = {"vals": r["antes"]}
+                if r.get("idioma"):   # nombres: se devuelve en el idioma en que se cambió
+                    kw["context"] = {"lang": r["idioma"]}
+                w.o.call(r["modelo"], "write", [[r["id"]]], kw)
             n += 1
     print(f"Deshacer: {n:,} registros {'devueltos' if w.aplicar else 'por devolver'} a como estaban.")
 
@@ -851,6 +931,8 @@ def main():
         probar_regla(o, w)
     if c.get("nombre_es"):
         nombre_es(o, w)
+    if c.get("nombre_idiomas"):
+        nombre_idiomas(o, w, c["nombre_idiomas"])
     if c.get("limpiar_marcas"):
         limpiar_marcas(o, w)
     if c.get("archivar_no_usar"):
