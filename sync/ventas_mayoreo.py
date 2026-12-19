@@ -5,6 +5,10 @@ del total de la cadena. Los montos y las unidades nunca salen de aquí: se calcu
 
 Qué lee del sistema (solo lectura): pedidos de venta confirmados y ventas de caja del equipo de ventas de mayoreo
 (config.json → ventas_mayoreo.equipo, o la variable EQUIPO_MAYOREO). El valor se mide a PVP: unidades × PVP actual.
+
+Además publica site/mayoreo/llegadas.enc (misma clave): la fecha de la primera entrega de cada título al mayoreo,
+por código de barras y por PLU. Solo fechas, sin montos ni unidades. El app la usa para no dar por parado
+un título que llegó hace poco.
 Uso: python sync/ventas_mayoreo.py --out site
 """
 import argparse
@@ -140,11 +144,12 @@ def main():
 
     # PVP actual de cada producto (solo mercadería: sin servicios)
     pids = sorted({p for _, p, _ in lineas})
-    pvp = {}
+    pvp, codigos = {}, {}
     for i in range(0, len(pids), 2000):
-        for p in o.call("product.product", "read", [pids[i:i + 2000]], {"fields": ["lst_price", "type"], "context": {"active_test": False}}):
+        for p in o.call("product.product", "read", [pids[i:i + 2000]], {"fields": ["lst_price", "type", "barcode", "default_code"], "context": {"active_test": False}}):
             if p.get("type") != "service":
                 pvp[p["id"]] = float(p.get("lst_price") or 0)
+                codigos[p["id"]] = (str(p.get("barcode") or "").strip(), str(p.get("default_code") or "").strip())
     dia = collections.defaultdict(float)
     for f, p, q in lineas:
         if p in pvp and f <= corte:
@@ -159,6 +164,23 @@ def main():
     os.makedirs(os.path.join(a.out, "mayoreo"), exist_ok=True)
     with open(os.path.join(a.out, "mayoreo", "ventas.enc"), "w", encoding="utf-8") as fh:
         json.dump(sobre, fh, separators=(",", ":"))
+    # Primera entrega de cada título (solo la fecha). Lo entregado antes del inicio del periodo leído queda con esa primera fecha.
+    primera = {}
+    for f, p, q in lineas:
+        if q > 0 and p in codigos and (p not in primera or f < primera[p]):
+            primera[p] = f
+    lleg = {"v": 1, "gen": datos["gen"], "desde": desde[:10], "b": {}, "p": {}}
+    for p, f in primera.items():
+        barra, plu = codigos[p]
+        if barra:
+            lleg["b"][barra] = f.isoformat()
+        if plu:
+            lleg["p"][plu] = f.isoformat()
+    sobre2 = cifrar(gzip.compress(json.dumps(lleg, separators=(",", ":")).encode("utf-8"), 9), env["CLAVE_EXISTENCIAS"])
+    sobre2["v"] = 1
+    with open(os.path.join(a.out, "mayoreo", "llegadas.enc"), "w", encoding="utf-8") as fh:
+        json.dump(sobre2, fh, separators=(",", ":"))
+    print(f"Primera entrega: {len(primera):,} títulos con fecha.")
     # En el registro (público) solo salen conteos, nunca montos ni nombres
     print(f"Ventas de mayoreo: {n_ped:,} líneas de pedidos y {len(lineas) - n_ped:,} de caja; {len(dia):,} días con venta; "
           f"{len(datos['anios'])} años, {len(datos['meses'])} meses y {len(datos['dias'])} días publicados en porcentaje.")

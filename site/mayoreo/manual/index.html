@@ -25,17 +25,21 @@
     </div>
     <div>
       <div class="head"><h2>Antes de empezar</h2><p class="muted">Quién la usa: el área de mayoreo.</p></div>
-      <ul class="keys"><li><span class="k">1</span><p>El <b>inventario completo</b> de las tiendas del cliente: botón CSV en hub.demuseo.com › Logística › Inventario. Súbelo tal como se descarga, sin abrirlo en Excel.</p></li><li><span class="k">2</span><p>La <b>lista de títulos aprobados</b>.</p></li><li><span class="k">3</span><p>La <b>clave de existencias</b>. Los archivos no salen de tu equipo.</p></li></ul>
+      <ul class="keys"><li><span class="k">1</span><p>El <b>inventario completo</b> de las tiendas del cliente: botón CSV en hub.demuseo.com › Logística › Inventario. Súbelo tal como se descarga, sin abrirlo en Excel.</p></li><li><span class="k">+</span><p>Las dos <b>listas de toda la cadena</b>, en hub.demuseo.com › Logística: «CSV de todas» de los agotados que venden y de los 90 días sin venta. Son dos archivos y sirven para todas las tiendas.</p></li><li><span class="k">2</span><p>La <b>lista de títulos aprobados</b>.</p></li><li><span class="k">3</span><p>La <b>clave de existencias</b>. Los archivos no salen de tu equipo.</p></li></ul>
     </div>
   </div>
 
   <section id="sugerido">
     <div class="head"><h2>Armar el sugerido</h2></div>
-    <ol class="steps"><li><span class="n">1</span><h3>Sube los archivos</h3><p>Inventario de tiendas (puede traer todas juntas) y lista de aprobados.</p></li><li><span class="n">2</span><h3>Elige las tiendas de hoy</h3><p>Marca solo las que vas a surtir. Las demás siguen contando para saber qué se vende en la cadena.</p></li><li><span class="n">3</span><h3>Confirma los dudosos</h3><p><b>Por confirmar</b>: títulos que se llaman igual que otros. Toca la edición correcta.</p></li><li><span class="n">4</span><h3>Revisa por tienda</h3><p>Reponer, nuevos, unidades y de qué bodega sale.</p></li><li><span class="n">5</span><h3>Descarga</h3><p>Excel de una tienda o de todas.</p></li></ol>
+    <ol class="steps"><li><span class="n">1</span><h3>Sube los archivos</h3><p>Lista de aprobados, inventario de las tiendas de hoy y las dos listas de toda la cadena. Puedes subirlos juntos y en cualquier orden: la página los une.</p></li><li><span class="n">2</span><h3>Elige las tiendas de hoy</h3><p>Marca solo las que vas a surtir. Las demás siguen contando para saber qué se vende en la cadena.</p></li><li><span class="n">3</span><h3>Confirma los dudosos</h3><p><b>Por confirmar</b>: títulos que se llaman igual que otros. Toca la edición correcta.</p></li><li><span class="n">4</span><h3>Revisa por tienda</h3><p>Reponer, nuevos, unidades y de qué bodega sale. Debajo de cada título está el motivo de la sugerencia.</p></li><li><span class="n">5</span><h3>Descarga</h3><p>Excel de una tienda o de todas.</p></li></ol>
+  </section>
+  <section id="decide">
+    <div class="head"><h2>Cómo decide la página</h2></div>
+    <ul class="keys"><li><span class="k">1</span><p><b>Reponer:</b> solo lo que se vende. Manda lo que el título vende en cuatro semanas, hasta el tope. Lo que no ha vendido no se repone.</p></li><li><span class="k">2</span><p><b>Nuevos:</b> primero los que ya se venden en tiendas del mismo formato. Un título parado en la mayoría de esas tiendas no se sugiere, aunque puedes elegirlo a mano. Nuestra existencia solo decide si hay de dónde mandarlo.</p></li><li><span class="k">3</span><p><b>Dos formatos:</b> las tiendas grandes reciben más títulos nuevos. Las demás, pocos y solo los probados.</p></li><li><span class="k">4</span><p><b>En prueba:</b> lo que llegó hace menos de 90 días y todavía no vende. No cuenta como parado ni sale en la alerta roja.</p></li><li><span class="k">5</span><p><b>La página recuerda:</b> cada reporte que subes queda anotado en este equipo. Así sabe cuándo llegó cada título a cada tienda y qué se vende en las tiendas que hoy no subiste. Usa siempre el mismo equipo y navegador.</p></li></ul>
   </section>
   <section id="reglas">
-    <div class="head"><h2>Reglas que puedes cambiar</h2></div>
-    <ul class="keys"><li><span class="k">1</span><p><b>Mínimo por título</b> en cada tienda.</p></li><li><span class="k">2</span><p><b>Días sin venta</b> para marcar lo que no se mueve.</p></li><li><span class="k">3</span><p><b>Títulos nuevos por tienda</b> y unidades de cada uno.</p></li></ul>
+    <div class="head"><h2>Reglas que puedes cambiar</h2><p class="muted">En «Ajustes del sugerido».</p></div>
+    <ul class="keys"><li><span class="k">1</span><p><b>Días sin venta</b> para marcar lo que no se mueve.</p></li><li><span class="k">2</span><p><b>Títulos nuevos por tienda</b> y unidades de cada uno, por separado para las tiendas grandes y para las demás.</p></li><li><span class="k">3</span><p><b>Tope al reponer</b> un título, también por formato.</p></li><li><span class="k">4</span><p><b>Borrar lo recordado</b>, si quieres empezar de cero.</p></li></ul>
   </section>
 
   <section id="ventas">
@@ -44,7 +48,7 @@
   </section>
   <section id="problemas">
     <div class="head"><h2>Si algo falla</h2></div>
-    <dl class="fail"><div><dt>Clave incorrecta</dt><dd>Es la clave de existencias, la misma del Checador y Resurtido. Pídela a gerencia.</dd></div><div><dt>No salen nuevos</dt><dd>Subiste la lista de «reabastecer». Esa lista solo trae lo que falta, no todo lo que hay en piso. Sube el inventario completo.</dd></div><div><dt>Un libro no se manda aunque falta</dt><dd>La tienda ya tiene otra edición del mismo libro. Revísalo en la hoja «Otra edicion en tienda» del Excel.</dd></div><div><dt>Un título no se reconoce</dt><dd>El reporte no trae el código completo. Elígelo en Por confirmar.</dd></div></dl>
+    <dl class="fail"><div><dt>Clave incorrecta</dt><dd>Es la clave de existencias, la misma del Checador y Resurtido. Pídela a gerencia.</dd></div><div><dt>No salen nuevos</dt><dd>De esa tienda solo subiste las listas de toda la cadena, que no traen todo lo que hay en piso. Sube también su inventario completo. En las tiendas que no son grandes, además, solo salen títulos que ya se venden en otras.</dd></div><div><dt>Queda una unidad y no se repone</dt><dd>Ese título no ha vendido en esa tienda. Solo se repone lo que se vende.</dd></div><div><dt>Un título sin venta no sale en la alerta</dt><dd>Llegó hace poco. Está en la pestaña «En prueba».</dd></div><div><dt>Un libro no se manda aunque falta</dt><dd>La tienda ya tiene otra edición del mismo libro. Revísalo en la hoja «Otra edicion en tienda» del Excel.</dd></div><div><dt>Un título no se reconoce</dt><dd>El reporte no trae el código completo. Elígelo en Por confirmar.</dd></div></dl>
   </section>
 </main>
 

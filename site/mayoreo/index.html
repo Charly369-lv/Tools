@@ -150,7 +150,7 @@ body .mast :is(a, button, input, select, textarea, summary, [tabindex]):focus-vi
 <a class="man-btn" href="manual/" title="Cómo usar esta app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M8 7.5h8M8 11h6"/></svg>Manual</a></div></header>
 
 <main class="pad"><div class="inner">
-  <p class="muted">Sube los reportes de existencias de las tiendas y la lista de títulos aprobados. La página sugiere qué mandar a cada tienda y de qué bodega sacarlo. Los archivos se revisan en este equipo y no se suben a internet.</p>
+  <p class="muted">Sube los reportes de existencias de las tiendas y la lista de títulos aprobados. La página sugiere qué mandar a cada tienda y de qué bodega sacarlo, según lo que se vende en esa tienda y en las de su mismo formato. Los archivos se revisan en este equipo y no se suben a internet.</p>
 
   <!-- 1. Existencias propias -->
   <section class="card step" id="s1">
@@ -184,7 +184,7 @@ body .mast :is(a, button, input, select, textarea, summary, [tabindex]):focus-vi
       <h3>Existencias de las tiendas</h3>
       <p class="status" id="wmStatus">Aún no hay reportes de tiendas.</p>
       <div class="stores" id="wmStores"></div>
-      <label class="drop" id="wmDrop"><b>Sube uno o varios reportes de tiendas</b><span class="muted">CSV o Excel con Tienda, Item Nbr, Descripción, On hand, En camino y Días sin venta. Puede venir una tienda por archivo o todas juntas.</span><input type="file" id="wmFile" accept=".xlsx,.xls,.csv,.txt" multiple hidden></label>
+      <label class="drop" id="wmDrop"><b>Sube uno o varios reportes de tiendas</b><span class="muted">CSV o Excel con Tienda, Item Nbr, Descripción, On hand, En camino y Días sin venta. Puedes subir juntos el inventario de las tiendas de hoy y las dos listas de toda la cadena (agotados que venden y 90 días sin venta): la página las une.</span><input type="file" id="wmFile" accept=".xlsx,.xls,.csv,.txt" multiple hidden></label>
       <div class="row" id="wmTools" hidden><button type="button" class="ghost small" id="wmTodas">Elegir todas</button><button type="button" class="ghost small" id="wmNinguna">Ninguna</button><button type="button" class="ghost small" id="wmClear">Quitar todos los reportes</button></div>
     </div>
   </section>
@@ -195,11 +195,20 @@ body .mast :is(a, button, input, select, textarea, summary, [tabindex]):focus-vi
       <summary>Ajustes del sugerido</summary>
       <div style="display:grid;gap:14px;margin-top:12px">
         <div class="sets">
-          <label>Mínimo de unidades por título en tienda<input type="number" id="cfMin" min="1" max="20" value="2"></label>
           <label>Días sin venta para "no se mueve"<input type="number" id="cfDias" min="15" max="365" value="90"></label>
+          <label>Mínimo por título cuando el reporte no trae ventas<input type="number" id="cfMin" min="1" max="20" value="2"></label>
+        </div>
+        <div style="display:grid;gap:6px"><h3>Tiendas grandes (las que empiezan con WM)</h3><div class="sets">
           <label>Títulos nuevos sugeridos por tienda<input type="number" id="cfNuevos" min="0" max="200" value="25"></label>
           <label>Unidades por título nuevo<input type="number" id="cfUN" min="1" max="20" value="2"></label>
-        </div>
+          <label>Tope de unidades al reponer un título<input type="number" id="cfTopeW" min="1" max="12" value="4"></label>
+        </div></div>
+        <div style="display:grid;gap:6px"><h3>Las demás tiendas</h3><div class="sets">
+          <label>Títulos nuevos sugeridos por tienda<input type="number" id="cfNuevosP" min="0" max="200" value="8"></label>
+          <label>Unidades por título nuevo<input type="number" id="cfUNP" min="1" max="20" value="2"></label>
+          <label>Tope de unidades al reponer un título<input type="number" id="cfTopeP" min="1" max="12" value="2"></label>
+        </div><p class="small-t">Al reponer se manda lo que el título vende en cuatro semanas, hasta el tope. En las demás tiendas solo se sugieren títulos nuevos que ya se venden en otras.</p></div>
+        <div style="display:grid;gap:6px"><h3>Lo que la página recuerda de cada tienda</h3><p class="small-t" id="memTxt"></p><div class="row"><button type="button" class="ghost small" id="memBorrar">Borrar lo recordado</button></div></div>
         <div style="display:grid;gap:6px"><h3>Bodegas de donde se puede surtir</h3><div class="locs" id="cfLocs"><span class="muted">Se muestran al abrir las existencias.</span></div></div>
       </div>
     </details>
@@ -288,7 +297,23 @@ let APR = lsGet("surtido-aprobados", null);   // { fecha, nombre, items:[[barra,
 let EQ = lsGet("surtido-equiv", {});          // { itemNbr: barra | "NO" }
 let WM = [];
 let ELT = new Set();           // tiendas elegidas para surtir hoy (se eligen después de subir el archivo)                   // filas de tiendas
-let CF = Object.assign({ min: 2, dias: 90, nuevos: 25, un: 2, sinLocs: [] }, lsGet("surtido-ajustes", {}));
+let WMR = [];                  // filas tal como llegan en cada archivo (inventario, agotados que venden, 90 días sin venta)
+let CF = Object.assign({ min: 2, dias: 90, nuevos: 25, un: 2, nuevosP: 8, unP: 2, topeW: 4, topeP: 2, sinLocs: [] }, lsGet("surtido-ajustes", {}));
+let LLEG = null;               // { b:{barra:"AAAA-MM-DD"}, p:{plu:"AAAA-MM-DD"} } primera entrega de cada título (llegadas.enc)
+let MEM = lsGet("surtido-memoria", {});   // { tienda: { ini, n, it:{ item:[primera vez, última vez, v|p|n, barra] } } }
+const DIA_MS = 864e5;
+const isoHoy = () => new Date(Date.now() - 6 * 36e5).toISOString().slice(0, 10);
+const isoMenos = (iso, n) => new Date(Date.parse(iso) - n * DIA_MS).toISOString().slice(0, 10);
+const diasEntre = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DIA_MS);
+function isoDe(v) {
+  const t = String(v ?? "").trim();
+  let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return m[0];
+  m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : "";
+}
+const fechaCorta = iso => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("es-GT", { day: "numeric", month: "short", year: "numeric" }); };
+// Formato de tienda: las grandes (su nombre empieza con WM) y las demás
+const formato = nombre => /^W(M\b|AL)/i.test(String(nombre || "").trim()) ? "W" : "P";
+const FMT_TXT = { W: "tiendas grandes", P: "las demás tiendas" }, FMT_EN = { W: "tiendas grandes", P: "de las demás tiendas" };
 let RES = null, SEL = null, TAB = "sug";
 let ELEG = lsGet("surtido-elegidos", {});   // { tienda: { barra: unidades } } nuevos elegidos a mano
 let FILTRO = "";
@@ -313,11 +338,25 @@ async function abrirExistencias(clave, silencioso) {
     pintarExistencias();
     recalcular();
     abrirVentas(clave);
+    abrirLlegadas(clave);
   } catch (e) {
     if (!silencioso) { $("stErr").textContent = e.message === "clave" ? "Clave incorrecta. Revísala e intenta de nuevo." : "No se pudieron abrir las existencias en este navegador."; $("stErr").hidden = false; }
     $("claveForm").hidden = false;
     if (silencioso) try { localStorage.removeItem("surtido-clave"); } catch (er) {}
   }
+}
+// ---------------------------------------------------------------- primera entrega de cada título (llegadas.enc)
+async function abrirLlegadas(clave) {
+  try {
+    const r = await fetch("llegadas.enc?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) return;
+    const s = await r.json();
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(clave), "PBKDF2", false, ["deriveKey"]);
+    const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64(s.s), iterations: s.it, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    const plano = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(s.iv) }, key, b64(s.d));
+    LLEG = JSON.parse(await new Response(new Blob([plano]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+    recalcular();
+  } catch (e) { LLEG = null; }
 }
 // ---------------------------------------------------------------- ventas en porcentaje (ventas.enc)
 let VT = null, VTAB = "anios";
@@ -485,30 +524,70 @@ bindDrop($("wmDrop"), $("wmFile"), async files => {
       const h = rows[hi];
       const c = { t: colIdx(h, "Tienda", "Store Nbr", "Store"), tn: colIdx(h, "Nombre tienda", "Store Name"), i: colIdx(h, "Item Nbr", "Item Number", "Articulo"),
         d: colIdx(h, "Descripcion", "Item Desc", "Description"), u: colIdx(h, "UPC"), oh: colIdx(h, "On hand", "En piso", "Unidades en piso", "Existencia", "Unidades", "OH"), ec: colIdx(h, "En camino", "In transit", "Transito"),
-        pr: colIdx(h, "Precio retail", "Precio", "Retail"), uv: colIdx(h, "Ultima venta", "Last sale"), ds: colIdx(h, "Dias sin venta"), da: colIdx(h, "Datos al"), ll: colIdx(h, "Llevar") };
+        pr: colIdx(h, "Precio retail", "Precio", "Retail"), uv: colIdx(h, "Ultima venta", "Last sale", "Fecha base"), ds: colIdx(h, "Dias sin venta"), da: colIdx(h, "Datos al"), ll: colIdx(h, "Llevar"),
+        vs: colIdx(h, "Venta por semana", "Venta sem"), tp: colIdx(h, "Tipo") };
       if (c.oh < 0) throw new Error("sin columna de existencia");
-      const parcial = c.ll > -1;
+      // Tres clases de archivo: inventario completo de la tienda, agotados que venden y 90 días sin venta (estas dos no traen todo lo que hay en piso)
+      const clase = c.ll > -1 ? "reab" : (c.tp > -1 && rows.slice(hi + 1, hi + 40).some(r => /RECOGER/i.test(String(r[c.tp])))) ? "reco" : "inv";
+      const parcial = clase !== "inv", sinDato = c.ds < 0 && c.vs < 0;
       const g = (r, i) => i < 0 ? "" : r[i];
       const nuevos = rows.slice(hi + 1).filter(r => String(g(r, c.i)).trim()).map(r => ({
         tienda: String(g(r, c.t) || f.name.replace(/\.\w+$/, "")).trim(), nombre: String(g(r, c.tn) || "").trim(),
         item: String(g(r, c.i)).trim(), desc: String(g(r, c.d)).trim(), upc: g(r, c.u), precio: g(r, c.pr),
         oh: Math.max(0, Math.round(+g(r, c.oh) || 0)), ec: Math.max(0, Math.round(+g(r, c.ec) || 0)),
-        ult: fechaTxt(g(r, c.uv)), dias: String(g(r, c.ds)).trim() === "" ? null : +g(r, c.ds), al: fechaTxt(g(r, c.da)), parcial }));
-      // Si se vuelve a subir una tienda, se reemplaza
+        ult: fechaTxt(g(r, c.uv)), dias: String(g(r, c.ds)).trim() === "" ? null : +g(r, c.ds), al: fechaTxt(g(r, c.da)), parcial, clase, sinDato,
+        vs: c.vs < 0 || String(g(r, c.vs)).trim() === "" ? null : (+String(g(r, c.vs)).replace(",", ".") || 0) }));
+      // Si se vuelve a subir la misma clase de archivo de una tienda, se reemplaza; las otras clases se conservan y se unen
       const ts = new Set(nuevos.map(x => x.tienda));
-      WM = WM.filter(x => !ts.has(x.tienda)).concat(nuevos);
+      WMR = WMR.filter(x => !(ts.has(x.tienda) && x.clase === clase)).concat(nuevos);
+      if (clase === "inv") recordar(nuevos);
     } catch (e) { errores.push(f.name); }
   }
   if (errores.length) alert("No se pudieron leer: " + errores.join(", ") + ". Revisa que tengan las columnas Item Nbr y En piso (u On hand).");
+  WM = unir(WMR);
   pintarTiendas(); recalcular();
 });
+// Une las clases de archivo de cada tienda: manda el inventario completo; de los agotados que venden se toma la venta por semana
+// y los títulos que ya no están en piso; de la lista de 90 días, lo que no venga en las otras dos.
+function unir(filas) {
+  const orden = { inv: 0, reab: 1, reco: 2 }, m = new Map();
+  for (const r of [...filas].sort((a, b) => orden[a.clase] - orden[b.clase])) {
+    const k = r.tienda + "|" + r.item, e = m.get(k);
+    if (!e) { m.set(k, { ...r }); continue; }
+    if (e.vs == null && r.vs != null) e.vs = r.vs;
+    if (e.dias == null && r.dias != null && r.clase === "reco") { e.dias = r.dias; e.ult = e.ult || r.ult; }
+    if (!e.nombre && r.nombre) e.nombre = r.nombre;
+  }
+  return [...m.values()];
+}
+// Memoria por tienda: cuándo se vio cada artículo por primera vez en el inventario completo.
+// Lo que ya estaba en el primer archivo no tiene fecha de llegada conocida; lo que aparece después, sí.
+function recordar(filas) {
+  for (const r of filas) {
+    const f = isoDe(r.al) || isoHoy();
+    const M = MEM[r.tienda] || (MEM[r.tienda] = { ini: "", n: "", it: {} });
+    if (!M.ini || f < M.ini) M.ini = f;
+    if (r.nombre) M.n = r.nombre;
+    const e = M.it[r.item];
+    if (!e) M.it[r.item] = [f, f, "", ""];
+    else { if (!e[0] || f < e[0]) e[0] = f; if (f > e[1]) e[1] = f; }
+  }
+  lsSet("surtido-memoria", MEM);
+}
+function pintarMemoria() {
+  const ts = Object.values(MEM).filter(M => M.ini);
+  const pares = Object.values(MEM).reduce((n, M) => n + Object.keys(M.it || {}).length, 0);
+  $("memTxt").textContent = pares ? `${Object.keys(MEM).length} ${Object.keys(MEM).length === 1 ? "tienda" : "tiendas"} y ${pares.toLocaleString("es-GT")} artículos recordados en este equipo${ts.length ? `; ${ts.length} con inventario completo` : ""}. Sirve para saber cuándo llegó cada título y qué se vende en las tiendas que hoy no subiste. ${LLEG ? "Fechas de primera entrega: abiertas." : "Fechas de primera entrega: todavía no disponibles."}` : "Todavía no hay nada recordado. Se llena solo cada vez que subes un reporte.";
+}
+$("memBorrar").addEventListener("click", () => { if (!confirm("¿Borrar lo que la página recuerda de las tiendas en este equipo?")) return; MEM = {}; lsSet("surtido-memoria", MEM); recalcular(); pintarMemoria(); });
 function fechaTxt(v) {
   if (typeof v === "number" && v > 20000 && v < 80000) { const d = new Date(Math.round((v - 25569) * 864e5)); return d.toLocaleDateString("es-GT", { timeZone: "UTC" }); }
   return String(v ?? "").trim();
 }
 function tiendas() {
   const m = new Map();
-  for (const r of WM) { if (!m.has(r.tienda)) m.set(r.tienda, { tienda: r.tienda, nombre: r.nombre, n: 0, u: 0, al: r.al }); const t = m.get(r.tienda); t.n++; t.u += r.oh; if (r.parcial) t.parcial = true; }
+  for (const r of WM) { if (!m.has(r.tienda)) m.set(r.tienda, { tienda: r.tienda, nombre: r.nombre, n: 0, u: 0, al: r.al }); const t = m.get(r.tienda); t.n++; t.u += r.oh; if (!r.parcial) t.completa = true; if (!t.nombre && r.nombre) t.nombre = r.nombre; }
+  for (const t of m.values()) t.parcial = !t.completa;
   return [...m.values()].sort((a, b) => (a.nombre || a.tienda).localeCompare(b.nombre || b.tienda, "es"));
 }
 function pintarTiendas() {
@@ -520,7 +599,7 @@ function pintarTiendas() {
   $("wmStatus").className = "status ok"; $("s3").classList.add("done");
   $("wmStores").innerHTML = ts.map(t => `<label class="${ELT.has(t.tienda) ? "on" : ""}"><input type="checkbox" data-tienda="${esc(t.tienda)}" ${ELT.has(t.tienda) ? "checked" : ""}>${esc(t.nombre || "Tienda " + t.tienda)} <span class="small-t">${t.n} art. · ${t.u} uds.</span></label>`).join("");
 }
-$("wmClear").addEventListener("click", () => { WM = []; ELT.clear(); pintarTiendas(); recalcular(); });
+$("wmClear").addEventListener("click", () => { WM = []; WMR = []; ELT.clear(); pintarTiendas(); recalcular(); });
 $("wmStores").addEventListener("change", e => { const c = e.target.closest("input[data-tienda]"); if (!c) return; c.checked ? ELT.add(c.dataset.tienda) : ELT.delete(c.dataset.tienda); pintarTiendas(); recalcular(); });
 $("wmTodas").addEventListener("click", () => { tiendas().forEach(t => ELT.add(t.tienda)); pintarTiendas(); recalcular(); });
 $("wmNinguna").addEventListener("click", () => { ELT.clear(); pintarTiendas(); recalcular(); });
@@ -595,9 +674,58 @@ function stockDe(a) {
 }
 const txtBodegas = m => m && m.size ? [...m].sort((a, b) => b[1] - a[1]).map(([l, n]) => `${l} ${n}`).join(" · ") : "";
 
+// ---------------------------------------------------------------- estado de cada artículo en su tienda
+function barraDeFila(r) {
+  let d = digitos(r.upc); if (d.length === 13 && d[0] === "0") d = d.slice(1);
+  return d.length === 12 && /^97[89]/.test(d) ? isbnCompleto(d) : d;
+}
+// Fecha más confiable de llegada a ESTA tienda: la memoria de la tienda o, si no, la primera entrega del título a la cadena.
+function llegada(r, a) {
+  const M = MEM[r.tienda], e = M && M.it ? M.it[r.item] : null;
+  const f = e && e[0] && M.ini && e[0] > M.ini ? e[0] : null;
+  let c = null;
+  if (LLEG) c = (a && (LLEG.b[a.barra] || (a.plu && LLEG.p[a.plu]))) || LLEG.b[barraDeFila(r)] || null;
+  return f && c ? (f > c ? f : c) : (f || c);
+}
+// vendio: hay venta reciente · viejo: parado de verdad · prueba: llegó hace poco y todavía no vende
+function estado(r, a) {
+  const ref = isoDe(r.al) || isoHoy(), lle = llegada(r, a), edad = lle ? Math.max(0, diasEntre(lle, ref)) : null;
+  const conVenta = r.vs != null && r.vs > 0;
+  const vendio = conVenta || (r.dias != null && r.dias < CF.dias) || !!r.sinDato;
+  const joven = edad != null && edad < CF.dias;
+  let viejo = false;
+  if (!vendio && !joven) viejo = r.dias != null ? r.dias >= CF.dias : (r.clase === "inv" && edad != null);
+  return { vendio, viejo, prueba: !vendio && joven, vende30: conVenta || (r.dias != null && r.dias <= 30), edad, lle };
+}
+// Cuántas unidades debe haber en la tienda de un título que se vende: lo de cuatro semanas, hasta el tope del formato
+function objetivo(r, fmt) {
+  const tope = fmt === "W" ? CF.topeW : CF.topeP;
+  let o;
+  if (r.vs != null && r.vs > 0) o = Math.round(r.vs * 4);
+  else if (r.sinDato) return CF.min;
+  else if (r.dias != null && r.dias <= 7) o = 3;
+  else if (r.dias != null && r.dias <= 30) o = 2;
+  else o = 1;
+  return Math.max(1, Math.min(tope, o));
+}
+const numTxt = n => String(Math.round(n * 10) / 10).replace(".", ",");
+function motivoRep(r, obj) {
+  const v = r.vs != null && r.vs > 0 ? `vende ${numTxt(r.vs)} por semana` : r.dias != null ? (r.dias <= 7 ? "vendió esta semana" : `vendió hace ${r.dias} días`) : "";
+  return (v ? v + " · " : "") + `debe haber ${obj}`;
+}
+function motivoNuevo(q, fmt) {
+  const p = [];
+  if (q.s.v) p.push(`se vende en ${q.s.v} ${FMT_EN[fmt]}`);
+  if (q.o.v) p.push(`${q.s.v ? "y en" : "se vende en"} ${q.o.v} ${FMT_EN[fmt === "W" ? "P" : "W"]}`);
+  if (!p.length) p.push("todavía sin ventas vistas en otras tiendas");
+  if (q.s.p) p.push(`parado en ${q.s.p}`);
+  return p.join(", ").replace(", y en", " y en");
+}
+
 // ---------------------------------------------------------------- cálculo
 function recalcular() {
   CACHE_ID.clear();
+  pintarMemoria();
   const ok = APX.length && WM.length && ELT.size;
   $("s5").hidden = !ok; $("s4").hidden = true;
   if (!ok) return;
@@ -610,52 +738,81 @@ function recalcular() {
   const ts = tiendas().filter(t => ELT.has(t.tienda));   // solo las tiendas elegidas; las demás sí cuentan para saber qué se vende
   const pool = new Map();           // existencia disponible por barra (se va descontando)
   const poolDe = a => { if (!STOCK) return null; if (!pool.has(a.barra)) pool.set(a.barra, stockDe(a)); return pool.get(a.barra); };
-  // Popularidad en la cadena: tiendas donde vendió en los últimos 30 días
-  const pop = new Map();
-  for (const r of WM) { const a = porItem.get(r.item).id.a; if (!a) continue; const p = pop.get(a.barra) || { v: 0, t: 0 }; p.t++; if (r.dias != null && r.dias <= 30) p.v++; pop.set(a.barra, p); }
-  const popScore = a => { const p = pop.get(a.barra); return p ? p.v + p.t * 0.1 : 0; };
+
+  // Estado de cada fila y memoria de cada tienda (para los días en que esa tienda no se sube)
+  const EST = new Map(), enWM = new Set();
+  for (const r of WM) {
+    const a = porItem.get(r.item).id.a, st = estado(r, a);
+    EST.set(r, st); enWM.add(r.tienda);
+    const M = MEM[r.tienda] || (MEM[r.tienda] = { ini: "", n: "", it: {} });
+    if (r.nombre) M.n = r.nombre;
+    const f = isoDe(r.al) || isoHoy(), e = M.it[r.item] || (M.it[r.item] = ["", f, "", ""]);
+    if (f > e[1]) e[1] = f;
+    e[2] = st.vende30 ? "v" : st.viejo ? "p" : "n";
+    if (a) e[3] = a.barra;
+  }
+  lsSet("surtido-memoria", MEM); pintarMemoria();
+  // Señales por formato de tienda: en cuántas tiendas se vende y en cuántas está parado de verdad cada título
+  const SG = { W: new Map(), P: new Map() }, apb = new Set(APX.map(x => x.barra));
+  const anota = (fmt, barra, letra) => { const s = SG[fmt].get(barra) || { v: 0, p: 0, t: 0 }; s.t++; if (letra === "v") s.v++; else if (letra === "p") s.p++; SG[fmt].set(barra, s); };
+  for (const r of WM) { const a = porItem.get(r.item).id.a; if (a) { const st = EST.get(r); anota(formato(r.nombre), a.barra, st.vende30 ? "v" : st.viejo ? "p" : "n"); } }
+  const limite = isoMenos(isoHoy(), 45);
+  for (const [t, M] of Object.entries(MEM)) if (!enWM.has(t)) for (const e of Object.values(M.it || {})) if (e[1] >= limite && e[2] && apb.has(e[3])) anota(formato(M.n), e[3], e[2]);
+  const CERO = { v: 0, p: 0, t: 0 };
+  // Calificación de un título para un formato. nivel 2: probado · 1: sin señal clara · 0: parado en su formato
+  const calif = (a, fmt) => {
+    const s = SG[fmt].get(a.barra) || CERO, o = SG[fmt === "W" ? "P" : "W"].get(a.barra) || CERO;
+    // Parte de las tiendas donde se vende, con el otro formato contando la mitad. Con pocas tiendas vistas se acerca a 0,2 para que un título con muchas ventas vistas pese más que uno con dos.
+    const pts = (s.v + 0.5 * o.v + 1.2) / (s.v + s.p + 0.5 * (o.v + o.p) + 6);
+    const nivel = s.p >= 3 && s.p >= 3 * s.v ? 0 : ((s.v >= 2 && s.v >= s.p) || (s.v + o.v >= 4 && s.v + o.v >= s.p + o.p)) ? 2 : 1;
+    return { s, o, pts, nivel };
+  };
 
   // Dónde sí se vende cada artículo (vendió en los últimos 30 días), para sugerir traslados
   const venden = new Map();
-  for (const r of WM) if (r.dias != null && r.dias <= 30) { if (!venden.has(r.item)) venden.set(r.item, []); venden.get(r.item).push(r.nombre || r.tienda); }
-  const porTienda = new Map(ts.map(t => [t.tienda, { ...t, sug: [], quieto: [], noAp: [], sinEx: [] }]));
+  for (const r of WM) if (EST.get(r).vende30) { if (!venden.has(r.item)) venden.set(r.item, []); venden.get(r.item).push(r.nombre || r.tienda); }
+  const porTienda = new Map(ts.map(t => [t.tienda, { ...t, sug: [], quieto: [], noAp: [], sinEx: [], prueba: [] }]));
   const tareas = [];
   for (const t of ts) {
-    const filas = WM.filter(r => r.tienda === t.tienda);
+    const filas = WM.filter(r => r.tienda === t.tienda), fmt = formato(t.nombre);
     const tiene = new Set(), fams = new Map();
     const T = porTienda.get(t.tienda);
-    T.otraEd = [];
+    T.otraEd = []; T.fmt = fmt;
+    T.nN = fmt === "W" ? CF.nuevos : CF.nuevosP; T.un = fmt === "W" ? CF.un : CF.unP;
     // Primero: qué familias de libro ya tiene la tienda (la edición con más unidades)
     for (const r of filas) { const a = porItem.get(r.item).id.a; if (!a) continue; const f = familia(a.titulo), d = r.oh + r.ec; if (f && (!fams.has(f) || d > fams.get(f).disp)) fams.set(f, { a, disp: d }); }
     for (const r of filas) {
-      const id = porItem.get(r.item).id;
-      // Alerta roja: todo lo que lleva más días sin venta que el umbral, esté o no en la lista de aprobados
-      const viejo = r.dias != null && r.dias >= CF.dias;
-      if (viejo && r.oh > 0) T.quieto.push({ r, a: id.a, venden: (venden.get(r.item) || []).filter(x => x !== (t.nombre || t.tienda)) });
+      const id = porItem.get(r.item).id, st = EST.get(r);
+      // Alerta roja: lo parado de verdad, esté o no en la lista de aprobados. Lo que llegó hace poco va aparte, "en prueba".
+      if (st.viejo && r.oh > 0) T.quieto.push({ r, a: id.a, st, venden: (venden.get(r.item) || []).filter(x => x !== (t.nombre || t.tienda)) });
+      if (st.prueba && r.oh > 0) T.prueba.push({ r, a: id.a, st });
       if (!id.a) { if (!id.pendiente) T.noAp.push({ r }); continue; }
       tiene.add(id.a.barra);
       const disp = r.oh + r.ec;
       const fa = familia(id.a.titulo);
-      if (viejo) continue;
-      if (disp < CF.min && fa && fams.get(fa).a !== id.a && fams.get(fa).disp + disp >= CF.min) { T.otraEd.push({ a: id.a, otra: fams.get(fa).a, n: fams.get(fa).disp }); continue; }
-      if (disp < CF.min) tareas.push({ t: T, tipo: "Reponer", r, a: id.a, pide: CF.min - disp, como: id.como, prio: 0, sub: r.dias ?? 999 });
+      // Solo se repone lo que se vende: ni lo parado ni lo que todavía no ha vendido
+      if (st.viejo || !st.vendio) continue;
+      const obj = objetivo(r, fmt);
+      if (disp < obj && fa && fams.get(fa).a !== id.a && fams.get(fa).disp + disp >= obj) { T.otraEd.push({ a: id.a, otra: fams.get(fa).a, n: fams.get(fa).disp }); continue; }
+      if (disp < obj) tareas.push({ t: T, tipo: "Reponer", r, a: id.a, pide: obj - disp, como: id.como, prio: 0, sub: r.vs > 0 ? -r.vs : (r.dias ?? 999), motivo: motivoRep(r, obj) });
     }
     // Nuevos: aprobados que la tienda no tiene (agotados o nunca enviados).
-    // Prioridad: lo que tenemos en existencia (más existencia primero), luego lo más vendido en la cadena.
-    // Si el reporte no trae todo lo que hay en piso (archivo de "reabastecer"), no se sabe qué tiene la tienda: no se sugieren nuevos.
-    let cand = t.parcial ? [] : APX.filter(a => !tiene.has(a.barra)).filter(a => { const f = familia(a.titulo), o = f && fams.get(f); if (o && o.disp > 0) { T.otraEd.push({ a, otra: o.a, n: o.disp }); return false; } return true; }).map(a => { const m = stockDe(a); return { a, tot: total(m), bod: txtBodegas(m), pop: pop.get(a.barra) || { v: 0, t: 0 } }; });
+    // Orden: cómo se venden en las tiendas del mismo formato. Nuestra existencia solo decide si se puede mandar.
+    // Si no se subió el inventario completo de la tienda, no se sabe qué tiene: no se sugieren nuevos.
+    let cand = t.parcial ? [] : APX.filter(a => !tiene.has(a.barra)).filter(a => { const f = familia(a.titulo), o = f && fams.get(f); if (o && o.disp > 0) { T.otraEd.push({ a, otra: o.a, n: o.disp }); return false; } return true; }).map(a => { const m = stockDe(a), q = calif(a, fmt); return { a, tot: total(m), bod: txtBodegas(m), q, pop: { v: q.s.v + q.o.v, t: q.s.t + q.o.t } }; });
     if (STOCK) cand = cand.filter(c => c.tot > 0);
-    cand.sort((x, y) => y.tot - x.tot || popScore(y.a) - popScore(x.a) || x.a.titulo.localeCompare(y.a.titulo, "es"));
+    cand.sort((x, y) => y.q.nivel - x.q.nivel || y.q.pts - x.q.pts || y.q.s.v - x.q.s.v || y.tot - x.tot || x.a.titulo.localeCompare(y.a.titulo, "es"));
     T.cands = cand;
     const mios = ELEG[t.tienda];
     T.manual = !!mios;
     const usados = new Set([...fams.keys()]);
-    const sinRepetir = cand.filter(c => { const f = familia(c.a.titulo); if (!f) return true; if (usados.has(f)) return false; usados.add(f); return true; });
-    const elegidos = mios ? cand.filter(c => mios[c.a.barra]).map(c => [c.a, mios[c.a.barra]]) : sinRepetir.slice(0, CF.nuevos).map(c => [c.a, CF.un]);
+    // En las tiendas grandes entra todo menos lo parado en su formato; en las demás, solo lo probado
+    const sinRepetir = cand.filter(c => fmt === "W" ? c.q.nivel > 0 : c.q.nivel === 2).filter(c => { const f = familia(c.a.titulo); if (!f) return true; if (usados.has(f)) return false; usados.add(f); return true; });
+    const elegidos = mios ? cand.filter(c => mios[c.a.barra]).map(c => [c.a, mios[c.a.barra]]) : sinRepetir.slice(0, T.nN).map(c => [c.a, T.un]);
     T.elegidos = new Map(elegidos.map(([a, n]) => [a.barra, n]));
-    elegidos.forEach(([a, n], i) => tareas.push({ t: T, tipo: "Nuevo", r: null, a, pide: n, como: "", prio: 1, sub: i }));
+    elegidos.forEach(([a, n], i) => tareas.push({ t: T, tipo: "Nuevo", r: null, a, pide: n, como: "", prio: 1, sub: i, motivo: motivoNuevo(calif(a, fmt), fmt) }));
   }
-  // Asignación: primero reponer (lo que se vende más reciente), luego nuevos (lo más vendido en la cadena)
+  // Asignación: primero reponer (lo que más vende), luego nuevos (lo mejor calificado)
   tareas.sort((x, y) => x.prio - y.prio || x.sub - y.sub);
   for (const k of tareas) {
     const m = poolDe(k.a);
@@ -723,8 +880,8 @@ $("pcAuto").addEventListener("click", () => {
 function pintarResumen() {
   const ts = RES.tiendas;
   const parc = ts.filter(t => t.parcial).map(t => t.nombre || t.tienda);
-  $("resNote").hidden = !(RES.pend || !STOCK || parc.length);
-  $("resNote").textContent = [parc.length ? `${parc.length > 3 ? parc.length + " tiendas" : parc.join(", ")}: subiste la lista de "reabastecer", que no trae todo lo que hay en piso. Se repone, pero no se sugieren nuevos. Para nuevos, sube el inventario completo de la tienda (botón CSV en hub.demuseo.com › Logística › Inventario).` : "",RES.pend ? `Hay ${RES.pend} artículos por confirmar: mientras tanto no se toman en cuenta.` : "", !STOCK ? "Sin nuestras existencias abiertas, el sugerido no revisa si hay de dónde sacar." : ""].filter(Boolean).join(" ");
+  $("resNote").hidden = !(RES.pend || !STOCK || parc.length || !LLEG);
+  $("resNote").textContent = [parc.length ? `${parc.length > 3 ? parc.length + " tiendas" : parc.join(", ")}: solo tienen las listas de toda la cadena, que no traen todo lo que hay en piso. Se repone, pero no se sugieren nuevos. Para nuevos, sube también el inventario completo de la tienda (botón CSV en hub.demuseo.com › Logística › Inventario).` : "", !LLEG ? "Sin las fechas de primera entrega, la alerta de días sin venta puede incluir títulos que llegaron hace poco." : "",RES.pend ? `Hay ${RES.pend} artículos por confirmar: mientras tanto no se toman en cuenta.` : "", !STOCK ? "Sin nuestras existencias abiertas, el sugerido no revisa si hay de dónde sacar." : ""].filter(Boolean).join(" ");
   $("sumBody").innerHTML = ts.map(t => {
     const rep = t.sug.filter(x => x.tipo === "Reponer"), nue = t.sug.filter(x => x.tipo === "Nuevo");
     return `<tr class="click ${SEL === t.tienda ? "sel" : ""}" data-t="${esc(t.tienda)}"><td><b>${esc(t.nombre || t.tienda)}</b><div class="small-t">Tienda ${esc(t.tienda)} · ${t.n} artículos, ${t.u} uds.</div></td>
@@ -741,52 +898,58 @@ function pintarDetalle() {
   const t = RES.tiendas.find(x => x.tienda === SEL);
   $("det").hidden = !t; if (!t) return;
   $("detTitle").textContent = `${t.nombre || "Tienda " + t.tienda}: ${t.sug.reduce((s, x) => s + x.manda, 0)} unidades sugeridas`;
-  const tabs = [["sug", `Sugerido (${t.sug.length})`], ["elegir", `Elegir nuevos (${t.elegidos.size} de ${t.cands.length})`], ["sin", `Sin existencia (${t.sinEx.length})`], ["quieto", `+${CF.dias} días sin venta (${t.quieto.length})`], ["noap", `No aprobados (${t.noAp.length})`]];
+  const tabs = [["sug", `Sugerido (${t.sug.length})`], ["elegir", `Elegir nuevos (${t.elegidos.size} de ${t.cands.length})`], ["sin", `Sin existencia (${t.sinEx.length})`], ["quieto", `+${CF.dias} días sin venta (${t.quieto.length})`], ["prueba", `En prueba (${t.prueba.length})`], ["noap", `No aprobados (${t.noAp.length})`]];
   $("detTabs").innerHTML = tabs.map(([k, l]) => `<button type="button" class="small ${k === "quieto" ? "t-red" : ""}" data-tab="${k}" aria-pressed="${TAB === k}">${l}</button>`).join("");
   let head, body;
   if (TAB === "sug") {
     head = `<tr><th>Tipo</th><th>Título</th><th class="n">En tienda</th><th class="n">En camino</th><th class="n">Mandar</th><th>Sacar de</th><th class="hide-sm">Existencia por bodega</th></tr>`;
     body = t.sug.map(x => `<tr><td><span class="chip ${x.tipo === "Reponer" ? "c-rep" : "c-new"}">${x.tipo}</span></td>
-      <td><b>${esc(x.a.titulo)}</b><div class="small-t">${esc(x.a.editorial)} · <span class="mono">${esc(x.a.barra)}</span>${x.a.plu ? " · PLU " + esc(x.a.plu) : ""}${x.como && x.como !== "Código de barras" ? " · " + esc(x.como.toLowerCase()) : ""}</div></td>
+      <td><b>${esc(x.a.titulo)}</b><div class="small-t">${esc(x.a.editorial)} · <span class="mono">${esc(x.a.barra)}</span>${x.a.plu ? " · PLU " + esc(x.a.plu) : ""}${x.como && x.como !== "Código de barras" ? " · " + esc(x.como.toLowerCase()) : ""}</div>${x.motivo ? `<div class="small-t">${esc(x.motivo[0].toUpperCase() + x.motivo.slice(1))}</div>` : ""}</td>
       <td class="n">${x.r ? x.r.oh : 0}</td><td class="n">${x.r ? x.r.ec : 0}</td><td class="n big">${x.manda}${x.manda < x.pide ? `<div class="small-t">de ${x.pide}</div>` : ""}</td>
       <td class="from">${x.de.length ? fromTxt(x.de) : STOCK ? "—" : '<span class="small-t">sin dato</span>'}</td><td class="from hide-sm small-t">${esc(x.bodegas)}</td></tr>`).join("");
   } else if (TAB === "elegir") {
     const f = toks(FILTRO);
     const lista = t.cands.filter(c => !f.length || f.every(w => (c.a.tw.concat(toks(c.a.editorial), toks(c.a.autor))).some(x => x.startsWith(w)) || c.a.barra.includes(w)));
-    head = `<tr><th style="width:42px"></th><th>Título</th><th class="n">Nuestra existencia</th><th class="hide-sm">Por bodega</th><th class="n hide-sm">Se vende en</th><th class="n">Mandar</th></tr>`;
+    head = `<tr><th style="width:42px"></th><th>Título</th><th class="n">Nuestra existencia</th><th class="hide-sm">Por bodega</th><th class="hide-sm">En tiendas de su formato</th><th class="n">Mandar</th></tr>`;
     body = `<tr><td colspan="6" style="background:var(--soft)"><div class="row">
         <input type="search" id="filtro" placeholder="Buscar título, autor o editorial" value="${esc(FILTRO)}" style="flex:1;min-width:180px">
-        <span class="small-t">${t.manual ? "Selección hecha a mano." : `Sugerencia automática: los ${CF.nuevos} con más existencia.`} Ordenados por nuestra existencia.</span>
+        <span class="small-t">${t.manual ? "Selección hecha a mano." : `Sugerencia automática: hasta ${t.nN} de los mejor calificados para ${FMT_TXT[t.fmt]}.`} Ordenados por cómo se venden en tiendas del mismo formato.</span>
         ${t.manual ? '<button type="button" class="ghost small" data-reset="1">Volver a la sugerencia automática</button>' : ""}</div></td></tr>` +
       lista.slice(0, 300).map(c => {
         const n = t.elegidos.get(c.a.barra) || 0;
         return `<tr class="${n ? "sel" : ""}"><td><input type="checkbox" data-pick="${esc(c.a.barra)}" ${n ? "checked" : ""} aria-label="Mandar ${esc(c.a.titulo)}" style="width:20px;height:20px"></td>
-          <td><b>${esc(c.a.titulo)}</b><div class="small-t">${esc(c.a.editorial)} · <span class="mono">${esc(c.a.barra)}</span>${c.a.plu ? " · PLU " + esc(c.a.plu) : ""}</div></td>
+          <td>${c.q.nivel === 0 ? '<span class="chip c-quieto">Parado en su formato</span> ' : c.q.nivel === 2 ? '<span class="chip c-new">Probado</span> ' : ""}<b>${esc(c.a.titulo)}</b><div class="small-t">${esc(c.a.editorial)} · <span class="mono">${esc(c.a.barra)}</span>${c.a.plu ? " · PLU " + esc(c.a.plu) : ""}</div></td>
           <td class="n big">${STOCK ? c.tot : "—"}</td><td class="hide-sm from small-t">${esc(c.bod)}</td>
-          <td class="n hide-sm">${c.pop.v ? `${c.pop.v} ${c.pop.v === 1 ? "tienda" : "tiendas"}` : "—"}</td>
-          <td class="n"><input type="number" min="1" max="50" value="${n || CF.un}" data-qty="${esc(c.a.barra)}" ${n ? "" : "disabled"} style="width:70px"></td></tr>`;
+          <td class="hide-sm small-t">${c.q.s.v || c.q.s.p ? `Se vende en ${c.q.s.v} · parado en ${c.q.s.p}` : "—"}${c.q.o.v ? `<div>En el otro formato se vende en ${c.q.o.v}</div>` : ""}</td>
+          <td class="n"><input type="number" min="1" max="50" value="${n || t.un}" data-qty="${esc(c.a.barra)}" ${n ? "" : "disabled"} style="width:70px"></td></tr>`;
       }).join("") + (lista.length > 300 ? `<tr><td colspan="6" class="small-t">Se muestran 300 de ${lista.length}. Usa el buscador para encontrar otros.</td></tr>` : "");
   } else if (TAB === "sin") {
     head = `<tr><th>Título</th><th class="n">En tienda</th><th class="n">Días sin venta</th></tr>`;
     body = t.sinEx.map(x => `<tr><td><b>${esc(x.a.titulo)}</b><div class="small-t">${esc(x.a.editorial)} · <span class="mono">${esc(x.a.barra)}</span></div></td><td class="n">${x.r.oh}</td><td class="n">${x.r.dias ?? "—"}</td></tr>`).join("");
   } else if (TAB === "quieto") {
     head = `<tr><th>Artículo</th><th class="n">En tienda</th><th class="n">Días sin venta</th><th class="hide-sm">Última venta</th><th class="hide-sm">Se vende en</th><th class="hide-sm">Revisión</th></tr>`;
-    body = t.quieto.sort((x, y) => y.r.dias - x.r.dias || y.r.oh - x.r.oh).map(x => {
+    body = t.quieto.sort((x, y) => (y.r.dias || 0) - (x.r.dias || 0) || y.r.oh - x.r.oh).map(x => {
       const k = t.tienda + "|" + x.r.item, v = REV[k] || "";
       const sel = cls => `<select class="rev ${cls} ${v ? "hecho" : ""}" data-rev="${esc(k)}">${REV_OP.map(([o, l]) => `<option value="${o}" ${o === v ? "selected" : ""}>${l}</option>`).join("")}</select>`;
       return `<tr class="alerta"><td><span class="chip c-quieto">+${CF.dias} días</span> <b>${esc(x.a ? x.a.titulo : x.r.desc)}</b>
-        <div class="small-t">${x.a ? esc(x.a.editorial) + " · " : ""}Item <span class="mono">${esc(x.r.item)}</span>${x.a ? ` · <span class="mono">${esc(x.a.barra)}</span>` : " · no identificado"}</div>${sel("show-sm")}</td>
-        <td class="n big">${x.r.oh}</td><td class="n big">${x.r.dias}</td><td class="hide-sm">${esc(x.r.ult)}</td>
+        <div class="small-t">${x.a ? esc(x.a.editorial) + " · " : ""}Item <span class="mono">${esc(x.r.item)}</span>${x.a ? ` · <span class="mono">${esc(x.a.barra)}</span>` : " · no identificado"}${x.st.lle ? " · llegó el " + esc(fechaCorta(x.st.lle)) : ""}</div>${sel("show-sm")}</td>
+        <td class="n big">${x.r.oh}</td><td class="n big">${x.r.dias ?? "—"}</td><td class="hide-sm">${esc(x.r.ult)}</td>
         <td class="hide-sm small-t">${x.venden.length ? esc(x.venden.slice(0, 4).join(", ")) + (x.venden.length > 4 ? ` y ${x.venden.length - 4} más` : "") : "—"}</td>
         <td class="hide-sm">${sel("")}</td></tr>`;
     }).join("");
+  } else if (TAB === "prueba") {
+    head = `<tr><th>Artículo</th><th class="n">En tienda</th><th>Llegó</th><th class="n">Días desde que llegó</th></tr>`;
+    body = `<tr><td colspan="4" style="background:var(--soft)"><span class="small-t">Llegaron hace menos de ${CF.dias} días y todavía no venden. No cuentan como parados ni se reponen: se les da tiempo.</span></td></tr>` +
+      t.prueba.sort((x, y) => y.st.edad - x.st.edad).map(x => `<tr><td><span class="chip c-new">En prueba</span> <b>${esc(x.a ? x.a.titulo : x.r.desc)}</b>
+        <div class="small-t">${x.a ? esc(x.a.editorial) + " · " : ""}Item <span class="mono">${esc(x.r.item)}</span></div></td>
+        <td class="n big">${x.r.oh}</td><td>${esc(fechaCorta(x.st.lle))}</td><td class="n">${x.st.edad}</td></tr>`).join("");
   } else {
     head = `<tr><th>Artículo en la tienda</th><th class="n">En tienda</th><th class="n">Días sin venta</th></tr>`;
     body = t.noAp.map(x => `<tr><td><b>${esc(x.r.desc)}</b><div class="small-t mono">Item ${esc(x.r.item)}</div></td><td class="n">${x.r.oh}</td><td class="n">${x.r.dias ?? "—"}</td></tr>`).join("");
   }
   const q = t.quieto, qu = q.reduce((s, x) => s + x.r.oh, 0), rev = q.filter(x => REV[t.tienda + "|" + x.r.item]).length;
   $("detAlert").hidden = !q.length;
-  $("detAlert").innerHTML = q.length ? `<b>${q.length} ${q.length === 1 ? "título" : "títulos"} (${qu} uds.) con más de ${CF.dias} días sin venta</b>
+  $("detAlert").innerHTML = q.length ? `<b>${q.length} ${q.length === 1 ? "título" : "títulos"} (${qu} uds.) con más de ${CF.dias} días en tienda sin venta</b>
     <span>Revisa si están físicamente en el piso o si conviene retirarlos o trasladarlos. Revisados: ${rev} de ${q.length}.</span>
     ${TAB !== "quieto" ? '<span><button type="button" class="small" data-tab="quieto" style="margin-top:6px;background:var(--red);border-color:var(--red)">Ver la lista</button></span>' : ""}` : "";
   $("detHead").innerHTML = head;
@@ -809,7 +972,7 @@ $("detBody").addEventListener("change", e => {
   const pk = e.target.closest("[data-pick]"), qt = e.target.closest("[data-qty]");
   if (pk || qt) {
     const m = elegirDe(SEL);
-    if (pk) { if (pk.checked) m[pk.dataset.pick] = CF.un; else delete m[pk.dataset.pick]; }
+    if (pk) { if (pk.checked) m[pk.dataset.pick] = RES.tiendas.find(x => x.tienda === SEL)?.un || CF.un; else delete m[pk.dataset.pick]; }
     if (qt) { const v = Math.max(1, Math.min(50, Math.round(+qt.value || 1))); m[qt.dataset.qty] = v; }
     lsSet("surtido-elegidos", ELEG); recalcular(); return;
   }
@@ -819,7 +982,7 @@ $("detBody").addEventListener("change", e => {
 });
 
 // ---------------------------------------------------------------- ajustes
-for (const [id, k] of [["cfMin", "min"], ["cfDias", "dias"], ["cfNuevos", "nuevos"], ["cfUN", "un"]]) {
+for (const [id, k] of [["cfMin", "min"], ["cfDias", "dias"], ["cfNuevos", "nuevos"], ["cfUN", "un"], ["cfNuevosP", "nuevosP"], ["cfUNP", "unP"], ["cfTopeW", "topeW"], ["cfTopeP", "topeP"]]) {
   $(id).value = CF[k];
   $(id).addEventListener("change", () => { const v = Math.max(+$(id).min, Math.min(+$(id).max, Math.round(+$(id).value || 0))); $(id).value = v; CF[k] = v; lsSet("surtido-ajustes", CF); recalcular(); });
 }
@@ -828,7 +991,7 @@ for (const [id, k] of [["cfMin", "min"], ["cfDias", "dias"], ["cfNuevos", "nuevo
 function filasSug(t) {
   return t.sug.map(x => ({ "Tienda": t.tienda, "Nombre tienda": t.nombre, "Tipo": x.tipo, "Item Nbr": x.r?.item || "", "Código de barras": x.a.barra, "PLU": x.a.plu,
     "Título": x.a.titulo, "Editorial": x.a.editorial, "En tienda": x.r ? x.r.oh : 0, "En camino": x.r ? x.r.ec : 0, "Días sin venta": x.r?.dias ?? "",
-    "Mandar": x.manda, "Sacar de": x.de.map(([l, n]) => `${l} ${n}`).join(" · "), "Existencia por bodega": x.bodegas, "Identificado": x.como }));
+    "Mandar": x.manda, "Sacar de": x.de.map(([l, n]) => `${l} ${n}`).join(" · "), "Existencia por bodega": x.bodegas, "Identificado": x.como, "Motivo": x.motivo || "" }));
 }
 function libro(ts) {
   const wb = XLSX.utils.book_new();
@@ -840,20 +1003,21 @@ function libro(ts) {
   add("Resumen", ts.map(t => ({ "Tienda": t.tienda, "Nombre tienda": t.nombre, "Títulos a reponer": t.sug.filter(x => x.tipo === "Reponer").length,
     "Títulos nuevos": t.sug.filter(x => x.tipo === "Nuevo").length, "Unidades a mandar": t.sug.reduce((s, x) => s + x.manda, 0),
     "Sin existencia para reponer": t.sinEx.length, "Alerta +días sin venta (títulos)": t.quieto.length, "Alerta (unidades)": t.quieto.reduce((s, x) => s + x.r.oh, 0), "Alerta revisados": t.quieto.filter(x => REV[t.tienda + "|" + x.r.item]).length, "No aprobados en tienda": t.noAp.length, "Datos al": t.al })), [8, 22, 16, 14, 16, 22, 16, 14, 14, 20, 12]);
-  add("Sugerido", ts.flatMap(filasSug), [8, 20, 9, 11, 15, 9, 44, 18, 9, 9, 13, 8, 26, 34, 16]);
+  add("Sugerido", ts.flatMap(filasSug), [8, 20, 9, 11, 15, 9, 44, 18, 9, 9, 13, 8, 26, 34, 16, 44]);
   // Lo mismo agrupado por bodega, para preparar el despacho
   const porB = [];
   for (const t of ts) for (const x of t.sug) for (const [l, n] of x.de) porB.push({ "Bodega": l, "Tienda": t.tienda, "Nombre tienda": t.nombre, "Código de barras": x.a.barra, "PLU": x.a.plu, "Título": x.a.titulo, "Unidades": n });
   porB.sort((a, b) => a.Bodega.localeCompare(b.Bodega) || String(a.Tienda).localeCompare(String(b.Tienda)) || a.Título.localeCompare(b.Título, "es"));
   add("Por bodega", porB, [10, 8, 20, 15, 9, 44, 9]);
   add("Nuevos posibles", ts.flatMap(t => t.cands.map(c => ({ "Tienda": t.tienda, "Nombre tienda": t.nombre, "Código de barras": c.a.barra, "PLU": c.a.plu, "Título": c.a.titulo,
-    "Editorial": c.a.editorial, "Nuestra existencia": STOCK ? c.tot : "", "Por bodega": c.bod, "Se vende en (tiendas)": c.pop.v, "Elegido (unidades)": t.elegidos.get(c.a.barra) || "" }))), [8, 20, 15, 9, 44, 18, 12, 34, 12, 12]);
+    "Editorial": c.a.editorial, "Nuestra existencia": STOCK ? c.tot : "", "Por bodega": c.bod, "Se vende en (su formato)": c.q.s.v, "Parado en (su formato)": c.q.s.p, "Se vende en (otro formato)": c.q.o.v, "Calificación": c.q.nivel === 2 ? "Probado" : c.q.nivel === 0 ? "Parado en su formato" : "Sin señal clara", "Elegido (unidades)": t.elegidos.get(c.a.barra) || "" }))), [8, 20, 15, 9, 44, 18, 12, 34, 12, 12, 12, 20, 12]);
   add("Otra edicion en tienda", ts.flatMap(t => (t.otraEd || []).map(x => ({ "Tienda": t.tienda, "Nombre tienda": t.nombre, "No se manda": x.a.titulo, "Código de barras": x.a.barra, "Ya hay en tienda": x.otra.titulo, "Unidades": x.n }))), [8, 20, 44, 15, 44, 9]);
   add("Sin existencia", ts.flatMap(t => t.sinEx.map(x => ({ "Tienda": t.tienda, "Nombre tienda": t.nombre, "Código de barras": x.a.barra, "Título": x.a.titulo, "En tienda": x.r.oh, "Días sin venta": x.r.dias ?? "" }))), [8, 20, 15, 44, 9, 13]);
   const revTxt = Object.fromEntries(REV_OP);
   add(`Alerta +${CF.dias} dias`, ts.flatMap(t => t.quieto.map(x => ({ "Alerta": "ROJA", "Tienda": t.tienda, "Nombre tienda": t.nombre, "Item Nbr": x.r.item, "Código de barras": x.a?.barra || "",
-    "Título": x.a ? x.a.titulo : x.r.desc, "En tienda": x.r.oh, "Días sin venta": x.r.dias, "Última venta": x.r.ult, "Se vende en": x.venden.join(", "),
+    "Título": x.a ? x.a.titulo : x.r.desc, "En tienda": x.r.oh, "Días sin venta": x.r.dias ?? "", "Última venta": x.r.ult, "Llegó": x.st.lle || "", "Se vende en": x.venden.join(", "),
     "Revisión": REV[t.tienda + "|" + x.r.item] ? revTxt[REV[t.tienda + "|" + x.r.item]] : "Sin revisar" }))), [7, 8, 20, 11, 15, 44, 9, 13, 12, 30, 24]);
+  add("En prueba", ts.flatMap(t => t.prueba.map(x => ({ "Tienda": t.tienda, "Nombre tienda": t.nombre, "Item Nbr": x.r.item, "Código de barras": x.a?.barra || "", "Título": x.a ? x.a.titulo : x.r.desc, "En tienda": x.r.oh, "Llegó": x.st.lle, "Días desde que llegó": x.st.edad }))), [8, 20, 11, 15, 44, 9, 12, 12]);
   add("No aprobados", ts.flatMap(t => t.noAp.map(x => ({ "Tienda": t.tienda, "Nombre tienda": t.nombre, "Item Nbr": x.r.item, "Descripción en tienda": x.r.desc, "En tienda": x.r.oh, "Días sin venta": x.r.dias ?? "" }))), [8, 20, 11, 30, 9, 13]);
   const eq = new Map();
   for (const r of WM) if (!eq.has(r.item)) { const id = identificar(r); eq.set(r.item, { "Item Nbr": r.item, "Descripción en tienda": r.desc, "Código de barras": id.a?.barra || "", "PLU": id.a?.plu || "", "Título aprobado": id.a?.titulo || "", "Identificado": id.como }); }
