@@ -783,11 +783,23 @@ MARCAS_NOMBRE = [
 NO_ES_MARCA = {"GENERACION", "MUNDIAL", "WAR", "BALL", "PLAN", "CLASE"}
 
 
+ENIE = re.compile(r"(?<=[A-Za-zÁÉÍÓÚÜáéíóúü])([¥¤])(?=[AEIOUaeiouÁÉÍÓÚáéíóú])")
+
+
+def con_enie(s):
+    """Recupera la Ñ que quedó como ¥ o ¤ (símbolos del sistema anterior). Solo cuando va entre una letra
+    y una vocal, como en ENSUE¥O; lo demás (p. ej. ENTR¥WAY) se deja igual para revisarlo a mano."""
+    def r(m):
+        ant = m.string[m.start() - 1]
+        return "ñ" if ant.islower() else "Ñ"
+    return ENIE.sub(r, s or "")
+
+
 def sin_marcas_nombre(s):
     """Quita la marca vieja de liquidación del nombre. La Z se quita al inicio y también cuando va
     como 2.ª o 3.ª palabra detrás del sello o del código (p. ej. «2HA Z B28538…», «26CB CA160 Z …»).
     No toca títulos como «GENERACION Z —», «DE LA A A LA Z» ni el código «M A Z 0»."""
-    t = s or ""
+    t = con_enie(s)
     for rx, rep in MARCAS_NOMBRE:
         t = rx.sub(rep, t)
     tk = t.split()
@@ -807,7 +819,6 @@ def marcas_idiomas(o, w):
     ids = o.call("product.template", "search", [[]])
     n = {"es_GT": 0, "en_US": 0}
     fallos = 0
-    ej = []
     for i in range(0, len(ids), 4000):
         lote = ids[i:i + 4000]
         for lang in ("es_GT", "en_US"):
@@ -825,14 +836,10 @@ def marcas_idiomas(o, w):
                     n[lang] += 1
                     if lang == "es_GT":
                         w.productos += 1
-                        if len(ej) < 15:
-                            ej.append(f"{v!r} → {nv!r}")
                 except Exception as e:
                     fallos += 1
-                    print(f"  No se pudo #{p['id']}: {str(e)[:200]}")
+                    print(f"  No se pudo #{p['id']}: {type(e).__name__}")
     print(f"Marcas viejas: {n['es_GT']:,} nombres visibles y {n['en_US']:,} ocultos {'limpiados' if w.aplicar else 'por limpiar'}; {fallos:,} con falla")
-    for e in ej:
-        print("    ", e)
     RESUMEN.append(f"Marcas viejas: {n['es_GT']:,} visibles, {n['en_US']:,} ocultos (fallas {fallos:,})")
 
 
