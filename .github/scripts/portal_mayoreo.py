@@ -34,6 +34,119 @@ def aviso(texto):
     print(f"::notice::{texto}")
 
 
+DIAG = []
+LLAVE_DIAG = """-----BEGIN PUBLIC KEY-----
+MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAy2hQz2AreNn/JHjfaT8J
+UXFHx0hxbTyMqfg5AJbIy9o/XLEtXxhjpdTm/6pHG3DMmZGP8R+tN9gKmMcBlyHq
+ANYagX5bgQTPO/CbBgZLvntwG9A3lIbPhRY+YdeX0HB2Anz8fDlL9JuCQeUHg+3t
+ekemV4mb6f2ZeiViLOpXfdBB9cmzBS4yI9P6nnyjpKDOAf4DEV0DlAWb/ylLeUBl
+JTtMdEEjOY+TsX3DRX/fhgpEQYIRI3TPiiIIz3+cF+Y+m1ILVumS8VsDejuyym2t
+mj3ALSHWFTjiy7yANha43yqFlHzqUIy3CJBRFQkHXlCpm1+E3KOOmaZIQxAj+FhN
+vMq1UAmILae98DfRHUgjpbWOKSG/x6nVWdyqXaIjaZEq6JKX+tVRWNlZPfkWWMkL
+sdkR+K8yO9rA4626whhimiqI0IJGstdshMPbqGZBP84Mhcn/1hNHCVz0QQrybLZC
+AZHOaWhPjgk7Et9Qq2lEsXO+zkUt+j1z7OBX35D3tPR/AgMBAAE=
+-----END PUBLIC KEY-----
+"""
+
+
+def D(*a):
+    DIAG.append(" ".join(str(x) for x in a))
+
+
+def guardar_diag():
+    """Guarda el diagnóstico cifrado (solo lo abre quien tiene la llave privada)."""
+    import gzip, struct
+    from cryptography.hazmat.primitives.asymmetric import padding
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    pub = serialization.load_pem_public_key(LLAVE_DIAG.encode())
+    key, nonce = os.urandom(32), os.urandom(12)
+    ek = pub.encrypt(key, padding.OAEP(padding.MGF1(hashes.SHA256()), hashes.SHA256(), None))
+    ct = AESGCM(key).encrypt(nonce, gzip.compress("\n".join(DIAG).encode()), None)
+    open("diag.bin", "wb").write(struct.pack(">H", len(ek)) + ek + nonce + ct)
+    print("   Diagnóstico cifrado guardado:", len(DIAG), "líneas")
+
+
+JS_FOTO = """() => {
+    const t = e => (e.innerText || e.value || e.title || e.alt || '').trim().replace(/\\s+/g, ' ').slice(0, 60);
+    const ev = e => ['onclick', 'onchange', 'ondblclick', 'href'].map(a => e.getAttribute(a) ? a + '=' + e.getAttribute(a).slice(0, 90) : '').filter(Boolean).join(' ');
+    const vis = e => !!(e.offsetWidth || e.offsetHeight);
+    return {
+        sel: [...document.querySelectorAll('select')].map(x => [x.name || x.id, x.multiple ? 'multi' : 'uno', x.options.length, vis(x) ? 'v' : 'oculto', [...x.options].slice(0, 40).map(o => o.text.trim().slice(0, 40) + '=' + o.value.slice(0, 20) + (o.selected ? '*' : '')).join(' / '), ev(x)]),
+        inp: [...document.querySelectorAll('input:not([type=hidden]), textarea, button')].map(x => [x.tagName, x.type || '', x.name || x.id, vis(x) ? 'v' : 'oculto', x.disabled ? 'desact' : '', x.checked ? 'marcado' : '', t(x), ev(x)]),
+        clk: [...document.querySelectorAll('a, [onclick], [ondblclick]')].filter(e => !['INPUT', 'SELECT', 'BUTTON', 'TEXTAREA'].includes(e.tagName)).map(e => [e.tagName, e.id || e.className || '', vis(e) ? 'v' : 'oculto', t(e), ev(e)]).slice(0, 150),
+        txt: (document.body ? document.body.innerText || '' : '').split('\\n').map(l => l.trim()).filter(Boolean).slice(0, 60)
+    };
+}"""
+FOTOS = {}
+
+
+def foto(cr, etiqueta, todo=False):
+    import json
+    D("")
+    D("=== FOTO:", etiqueta, "· marcos:", len(cr.frames), "· ventanas:", len(cr.context.pages))
+    for i, f in enumerate(cr.frames):
+        try:
+            d = f.evaluate(JS_FOTO)
+        except Exception as e:
+            continue
+        firma = json.dumps(d, sort_keys=True)
+        clave = (id(cr), i)
+        if not todo and FOTOS.get(clave) == firma:
+            continue
+        FOTOS[clave] = firma
+        if not (d["sel"] or d["inp"] or d["clk"] or d["txt"]):
+            continue
+        D(f"--- marco {i} · nombre={f.name!r} · {f.url.split('/')[-1][:70]}")
+        for x in d["sel"]:
+            D("    lista:", " | ".join(str(v) for v in x))
+        for x in d["inp"]:
+            D("    campo:", " | ".join(str(v) for v in x))
+        for x in d["clk"]:
+            D("    clic:", " | ".join(str(v) for v in x))
+        for l in d["txt"]:
+            D("    texto:", l[:200])
+
+
+def marco(cr, trozo_url, con_texto=None, n=0):
+    """Marco de la ventana cuya dirección contiene trozo_url (y, si se pide, que muestra con_texto)."""
+    hallados = []
+    for f in cr.frames:
+        if trozo_url in f.url:
+            if con_texto is None:
+                hallados.append(f)
+            else:
+                try:
+                    if con_texto in (f.inner_text("body") or ""):
+                        hallados.append(f)
+                except Exception:
+                    pass
+    return hallados[n] if len(hallados) > n else None
+
+
+def asistente(pag, ctx):
+    cr = None
+    fq = next(f for f in pag.frames if "Homepage_Questions_List" in f.url)
+    e = fq.get_by_text("Store Detail", exact=False).first
+    with pag.expect_popup(timeout=30000) as ep:
+        e.evaluate("x => x.click()")
+    cr = ep.value
+    cr.wait_for_load_state("domcontentloaded", timeout=40000)
+    cr.wait_for_timeout(12000)
+    cr.on("dialog", lambda d: (D("AVISO:", d.type, d.message[:300]), d.accept()))
+    foto(cr, "inicio", todo=True)
+    pasos(cr)
+
+
+def pasos(cr):
+    # Paso 1: país
+    izq = marco(cr, "Bot_Wiz_Left", "Country Selection")
+    izq.get_by_text("Country", exact=True).first.evaluate("x => x.click()")
+    cr.wait_for_timeout(6000)
+    foto(cr, "paso 1: clic en Country")
+
+
+
 def main():
     tiene = {"dirección": bool(BASE), "usuario": bool(USUARIO), "clave": bool(CLAVE), "token": bool(TOKEN)}
     print("Secretos presentes:", ", ".join(f"{k}={'sí' if v else 'NO'}" for k, v in tiene.items()))
@@ -238,58 +351,16 @@ def main():
                         print("   Marco", lugar(f.url).split("/")[-1][:40], "· enlaces:", " | ".join(dict.fromkeys(seguro2(t) for t in enl))[:900])
                 except Exception:
                     pass
-            # Abrir la plantilla de ventas por tienda y describir su formulario (sin enviar nada)
+            # Asistente de reportes: los detalles van a un diagnóstico cifrado, no al registro
             if os.environ.get("P_PLANTILLA") == "si":
                 try:
-                    cr = None
-                    for fq in [f for f in pag.frames if "Homepage_Questions_List" in f.url]:
-                        try:
-                            fq.get_by_text("Sales and Margin", exact=True).first.click(timeout=5000)
-                            pag.wait_for_timeout(2500)
-                        except Exception as ex:
-                            print("     no se abrió la categoría (", type(ex).__name__, ")")
-                        cand = fq.get_by_text("Store Detail", exact=False)
-                        for k in range(cand.count()):
-                            e = cand.nth(k)
-                            print("     candidato en", lugar(fq.url).split("/")[-1][:30], "· visible:", e.is_visible(), "·", e.evaluate("x => x.tagName + ' ' + (x.getAttribute('onclick') || x.getAttribute('href') || (x.parentElement.getAttribute('onclick') || '')).slice(0, 90)"))
-                            if cr is None:
-                                try:
-                                    with pag.expect_popup(timeout=20000) as ep:
-                                        e.evaluate("x => x.click()")
-                                    cr = ep.value
-                                except Exception as ex:
-                                    print("     sin ventana (", type(ex).__name__, ") · páginas:", len(ctx.pages), "· marcos:", ", ".join(lugar(f.url).split("/")[-1][:28] for f in pag.frames))
-                    if cr is None:
-                        raise RuntimeError("no hubo ventana")
-                    cr.wait_for_load_state("domcontentloaded", timeout=40000)
-                    cr.wait_for_timeout(9000)
-                    print("   Plantilla:", lugar(cr.url), "· marcos:", len(cr.frames))
-                    for f in cr.frames:
-                        try:
-                            d = f.evaluate("""() => {
-                                const t = e => (e.innerText || e.value || e.title || e.alt || '').trim().replace(/\\s+/g, ' ').slice(0, 40);
-                                const ev = e => ['onclick', 'onchange', 'ondblclick'].map(a => e.getAttribute(a) ? a + '=' + e.getAttribute(a).slice(0, 60) : '').filter(Boolean).join(' ');
-                                return {
-                                    sel: [...document.querySelectorAll('select')].map(x => [x.name || x.id, x.multiple ? 'multi' : 'uno', x.options.length, [...x.options].slice(0, 12).map(o => o.text.trim().slice(0, 28)).join(' / '), ev(x)]),
-                                    inp: [...document.querySelectorAll('input:not([type=hidden]), textarea, button')].map(x => [x.tagName, x.type || '', x.name || x.id, t(x), ev(x)]),
-                                    clk: [...document.querySelectorAll('a, [onclick]')].filter(e => !['INPUT', 'SELECT', 'BUTTON'].includes(e.tagName)).map(e => [e.tagName, e.id || e.className || '', t(e), ev(e)]).filter(x => x[2]).slice(0, 80),
-                                    txt: (document.body.innerText || '').split('\\n').map(l => l.trim()).filter(Boolean).slice(0, 40)
-                                };
-                            }""")
-                            print("   · marco", lugar(f.url).split("/")[-1][:50], "· listas", len(d["sel"]), "· campos", len(d["inp"]), "· clicables", len(d["clk"]))
-                            for x in d["sel"]:
-                                print("       lista:", " | ".join(seguro2(str(v)) for v in x)[:420])
-                            for x in d["inp"][:60]:
-                                print("       campo:", " | ".join(seguro2(str(v)) for v in x)[:200])
-                            for x in d["clk"]:
-                                print("       clic:", " | ".join(seguro2(str(v)) for v in x)[:200])
-                            for l in d["txt"]:
-                                print("       texto:", seguro2(l)[:140])
-                        except Exception as e:
-                            print("   · marco sin leer (", type(e).__name__, ")")
-                    cr.close()
+                    asistente(pag, ctx)
                 except Exception as e:
-                    print("   No se abrió la plantilla (", type(e).__name__, ")", seguro2(str(e).splitlines()[0])[:160])
+                    D("ERROR", type(e).__name__, str(e)[:600])
+                    print("   El asistente se detuvo (", type(e).__name__, ")")
+                guardar_diag()
+                nav.close()
+                return
             arbol = None
             for f in pag.frames:
                 try:

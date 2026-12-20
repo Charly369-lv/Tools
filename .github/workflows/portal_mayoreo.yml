@@ -26,7 +26,7 @@ jobs:
           python-version: "3.12"
       - name: Preparar el navegador
         run: |
-          pip install --quiet playwright
+          pip install --quiet playwright cryptography
           python -m playwright install --with-deps chromium > /dev/null
       - name: Entrar y revisar
         env:
@@ -38,3 +38,11 @@ jobs:
           P_ENVIAR: "no"
           P_PLANTILLA: si
         run: python .github/scripts/portal_mayoreo.py
+      - name: Guardar el diagnóstico cifrado
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnostico
+          path: diag.bin
+          if-no-files-found: ignore
+          retention-days: 1
