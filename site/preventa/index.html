@@ -221,6 +221,15 @@ const STOP = new Set("DE LA EL LOS LAS Y E EN DEL UN UNA UNOS UNAS AL LO SE SU S
 const FORMATO = new Set("LIMITED LIMITADA VINTAGE TD TB TAPA DURA BLANDA ED EDICION ESPECIAL CONMEMORATIVA BOLSILLO N NUEVA ILUSTRADA COLECCIONISTA ANIVERSARIO ESTUCHE CARTON CAST ESP OMNIBUS".split(" "));
 const tokens = s => [...new Set(nrm(s).split(" ").filter(t => t.length > 1 && !STOP.has(t)))];
 const tituloObra = s => tokens(String(s ?? "").replace(/\([^)]*\)/g, " ")).filter(t => !FORMATO.has(t) && !/^\d+$/.test(t));
+// Números que distinguen un tomo de otro: los del título y los de «(Tomo 2)»; los demás paréntesis son de formato o edición
+function numsObra(s) {
+  const raw = String(s ?? ""), out = new Set();
+  for (const m of nrm(raw.replace(/\([^)]*\)/g, " ")).match(/\b\d+\b/g) || []) out.add(+m);
+  for (const m of raw.matchAll(/\(([^)]*)\)/g)) { const x = nrm(m[1]).match(/^(?:TOMO|VOL|VOLUMEN|LIBRO|PARTE|NO|N)?\s*(\d{1,3})$/); if (x) out.add(+x[1]); }
+  return [...out].sort((a, b) => a - b).join(",");
+}
+// Dos títulos son la misma obra solo si no se contradicen en el número: «… 4» no es otra edición de «… 1»
+const mismoTomo = (a, b) => { const x = numsObra(a), y = numsObra(b); return !x || !y || x === y; };
 const AUT_GENERICO = new Set(["", "VARIOS", "VARIOS AUTORES", "AA VV", "AAVV", "ANONIMO", "DK", "DISNEY", "NAN", "VV AA"]);
 
 // ---------- datos del sistema (cifrados) ----------
@@ -511,7 +520,7 @@ function evaluar(f, A, fuertes) {
   const tm = temaDe(f, delAutor); r.tema = tm.t; r.temaDe = tm.de; r.auts = auts; r.delAutor = delAutor;
   const obra = tituloObra(f.tit);
   if (obra.length) {
-    const otros = auts.length ? conPalabras(obra, delAutor) : (obra.length >= 3 ? conPalabras(obra) : []);
+    const otros = (auts.length ? conPalabras(obra, delAutor) : (obra.length >= 3 ? conPalabras(obra) : [])).filter(i => mismoTomo(f.tit, D.p[i][1]));
     const extra = otros.filter(i => !ids.includes(i));
     if (extra.length) { ids = ids.concat(extra); como = como ? "Mismo ISBN y otras ediciones" : "Misma obra en otra edición"; }
   }
