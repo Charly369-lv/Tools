@@ -191,6 +191,15 @@ REPORTES = {
         "tiempo": "• Time Range 1 Last Week",
     },
 }
+# Prueba liviana del inventario: solo tienda, artículo y existencia
+REPORTES_PRUEBA = {
+    "piso corto": {
+        "carpetas": ["Business Unit Information", "Store Information", "Inventory", "Store Inventory", "Store On Hand"],
+        "columnas": COMUN_COLS + ["• Item Nbr"],
+        "despues_de": "Store On Hand",
+        "tiempo": "• Time Range 1 Last Week",
+    },
+}
 BAJADAS = []
 
 
@@ -251,6 +260,15 @@ def construir(cr, nombre, cfg):
             extra.append(hall[0])
         else:
             D("FALTA patrón", pat)
+    if cfg.get("despues_de") and cfg["despues_de"] in disponibles:
+        k = disponibles.index(cfg["despues_de"])
+        sig = [d for d in disponibles[k + 1:k + 30]]
+        D("TRAS", cfg["despues_de"], ":", " ; ".join(sig))
+        primera = next((d for d in sig if d.startswith("• ")), None)
+        if primera and not sig[0].startswith("• "):
+            primera = None
+        if primera:
+            extra.append(primera)
     for col in cfg["columnas"] + extra:
         if col not in disponibles:
             D("FALTA columna", col)
@@ -261,7 +279,7 @@ def construir(cr, nombre, cfg):
         except Exception as ex:
             D("FALLO columna", col, type(ex).__name__)
         cr.wait_for_timeout(2000)
-    if cfg.get("patrones") and not any("On Hand" in c for c in puestas):
+    if (cfg.get("patrones") or cfg.get("despues_de")) and not any("On Hand" in c for c in puestas):
         D("SIN columna de existencia; no se envía", nombre)
         return None, puestas
     # Paso 5: fechas
@@ -280,6 +298,10 @@ def construir(cr, nombre, cfg):
     cr.wait_for_timeout(6000)
     nm(cr, "F101025_frame").evaluate("() => Expand('DSS0F101025','DSS0','',1)")
     cr.wait_for_timeout(7000)
+    try:
+        D("PASO TIENDAS izquierda:", " ; ".join(x.strip() for x in (marco(cr, "Bot_Wiz_Left", "Store Groups").inner_text("body") or "").splitlines() if x.strip())[:600])
+    except Exception:
+        pass
     doble(cr, "F101025_frame", "• All Stores")
     cr.wait_for_timeout(3000)
     # Paso 3: departamentos
@@ -498,7 +520,7 @@ def bajar_datos(pag, ctx):
                 guardar_diag()
             break
     for nombre in solo:
-        cfg = REPORTES[nombre]
+        cfg = REPORTES.get(nombre) or REPORTES_PRUEBA[nombre]
         cols[nombre] = cfg["columnas"] + cfg.get("fijas", [])
         if nombre in trabajos:
             continue

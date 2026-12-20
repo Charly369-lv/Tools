@@ -3,6 +3,11 @@ name: Datos de mayoreo
 # Entra al portal del cliente con la cuenta automática, baja ventas e inventario por tienda y los deja cifrados para la página.
 on:
   workflow_dispatch:
+    inputs:
+      solo:
+        description: "Solo estos reportes (vacío = los de la noche)"
+        required: false
+        default: ""
   schedule:
     - cron: "10 7 * * *"
 
@@ -36,6 +41,7 @@ jobs:
           P_MODO: entrar
           P_ENVIAR: "no"
           P_PLANTILLA: si
+          P_SOLO: ${{ inputs.solo }}
           PYTHONUNBUFFERED: "1"
           CLAVE_EXISTENCIAS: ${{ secrets.CLAVE_EXISTENCIAS }}
         run: python .github/scripts/portal_mayoreo.py
