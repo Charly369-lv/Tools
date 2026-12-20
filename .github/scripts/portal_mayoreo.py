@@ -273,7 +273,7 @@ def main():
                         d = e.evaluate("x => [x.tagName, x.type || '', (x.getAttribute('onclick') || '').replace(/\\d{4,}/g, '#').slice(0, 90), (x.getAttribute('href') || '').replace(/\\d{4,}/g, '#').slice(0, 60), (x.getAttribute('src') || '').split('/').pop(), (x.title || x.alt || '').slice(0, 30)]")
                         print("       en la fila:", " | ".join(str(v) for v in d))
                 print("   Trabajos ya en la lista:", len(filas), "·", ", ".join(f"{seguro(v[1])}={v[0]}" for v in filas.values()))
-                ya = {v[1].strip() for v in filas.values()}
+                ya = {v[1].strip() for v in filas.values() if "error" not in v[0].lower()}
                 # Enviar los reportes que todavía no tienen trabajo
                 m.get_by_text("My Reports", exact=False).first.click()
                 pag.wait_for_timeout(5000)
@@ -287,14 +287,18 @@ def main():
                 reps = arbol.locator("span[oncontextmenu]")
                 nombres = [reps.nth(k).inner_text().strip() for k in range(reps.count())]
                 enviados = 0
+                avisos0 = []
+                def aviso0(d):
+                    avisos0.append(d.message); print("   Aviso del portal:", oculta(d.message)[:300]); d.dismiss()
+                pag.on("dialog", aviso0)
                 for k, nombre in enumerate(nombres):
                     if nombre in ya or os.environ.get("P_ENVIAR") != "si":
                         continue
                     try:
                         reps.nth(k).click(button="right")
                         pag.wait_for_timeout(1200)
-                        with pag.expect_popup(timeout=20000) as ep:
-                            arbol.get_by_text("Submit", exact=True).first.click()
+                        with pag.expect_popup(timeout=30000) as ep:
+                            arbol.locator('[onclick="submitSaved(event)"]').first.click()
                         pop = ep.value
                         pop.wait_for_load_state("domcontentloaded", timeout=30000)
                         pop.wait_for_timeout(4000)
@@ -306,13 +310,18 @@ def main():
                         enviados += ok
                         pop.close()
                     except Exception as e:
-                        print(f"   Reporte {seguro(nombre)}: no se pudo enviar (", type(e).__name__, ")")
+                        print(f"   Reporte {seguro(nombre)}: no se pudo enviar (", type(e).__name__, ")", oculta(str(e).splitlines()[0])[:160], "· avisos:", len(avisos0))
+                        try:
+                            pag.keyboard.press("Escape")
+                        except Exception:
+                            pass
                 print("   Reportes enviados ahora:", enviados)
 
                 # Si algún trabajo terminó con error, leer el motivo que da el portal
                 avisos = []
                 def al_dialogo(d):
                     avisos.append(d.message); d.dismiss()
+                pag.remove_listener("dialog", aviso0)
                 pag.on("dialog", al_dialogo)
                 st, filas = estado_trabajos()
                 for n, v in list(filas.items())[:2]:
