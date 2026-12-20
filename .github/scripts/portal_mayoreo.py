@@ -230,19 +230,85 @@ def pasos(cr):
     intenta(cr, "paso 3: abrir depto", lambda: nm(cr, "F1010124_frame").evaluate("() => Expand('D3commaD53commaD73F1010124','D3commaD53commaD73','',1)"), 7000)
     for dep in ("03 STATIONERY AND BOOKS", "53 CARDS / BOOKS / MAGAZINES", "73 BOOKS/MAGAZINES/SUB DEPARTMENT"):
         intenta(cr, "paso 3: depto " + dep[:2], lambda d=dep: doble(cr, "F1010124_frame", d), 2500)
-    # Paso 7
+    # Paso 7: título, formato de texto, enviar y guardar
     intenta(cr, "paso 7: menú", lambda: menu.evaluate("() => setMenu(7)"), 8000)
+    sw = nm(cr, "SubmitWindow")
+    pf = sw.parent_frame
+    D("RESUMEN antes de enviar:", " / ".join((sw.inner_text("body") or "").split("\n"))[:900])
+    def titulo():
+        pf.locator("#title").fill("Bot prueba GT")
+        pf.locator("#rdoTransTextFile").check()
+    intenta(cr, "paso 7: título y formato", titulo, 2000)
+    intenta(cr, "paso 7: Run Now", lambda: pf.locator("#subnow").click(timeout=8000), 12000)
     try:
-        sw = nm(cr, "SubmitWindow")
-        D("ENVÍO url:", sw.url[-200:], "· html:", sw.evaluate("() => document.documentElement.outerHTML.length"))
-        D("ENVÍO html:", sw.evaluate("() => document.body ? document.body.innerHTML.replace(/value=\"\\/w[^\"]*\"/, 'value=VS').slice(0, 9000) : ''"))
-        pf = sw.parent_frame
-        D("PADRE envío:", pf.name, pf.url[-120:])
-        D("PADRE html:", pf.evaluate("() => document.body.innerHTML.replace(/<iframe[\\s\\S]*?<\\/iframe>/gi, '[iframe]').slice(0, 12000)"))
-        D("PADRE funciones:", pf.evaluate("() => Object.keys(window).filter(k => typeof window[k] === 'function' && !/^(on|webkit)/.test(k)).slice(0, 200).join(', ')"))
-        D("ENVÍO visibles:", sw.evaluate("() => [...document.querySelectorAll('input, select, button, a, [onclick]')].filter(e => e.type !== 'hidden').map(e => e.tagName + '|' + (e.type || '') + '|' + (e.name || e.id) + '|' + (e.value || e.innerText || '').slice(0, 40) + '|' + (e.getAttribute('onclick') || '').slice(0, 80)).join('\\n')"))
+        D("RESUMEN después de enviar:", " / ".join((nm(cr, "SubmitWindow").inner_text("body") or "").split("\n"))[:900])
     except Exception as ex:
-        D("ENVÍO falló", type(ex).__name__, str(ex)[:300])
+        D("RESUMEN falló", type(ex).__name__)
+    D("Ventanas tras enviar:", [p.url[-80:] for p in cr.context.pages])
+    intenta(cr, "paso 7: Save", lambda: pf.locator("#btnsave").click(timeout=8000), 9000)
+    D("Ventanas tras guardar:", [p.url[-80:] for p in cr.context.pages])
+    for p in cr.context.pages[2:]:
+        try:
+            D("VENTANA extra:", p.url[-120:], "·", " / ".join((p.inner_text("body") or "").split("\n"))[:1500])
+            foto(p, "ventana extra", todo=True)
+        except Exception as ex:
+            D("ventana extra falló", type(ex).__name__)
+
+
+def esperar_y_bajar(pag, ctx):
+    import tempfile
+    bajadas = []
+    ctx.on("page", lambda p: p.on("download", bajadas.append))
+    hechos = set()
+    for vuelta in range(45):
+        pag.get_by_text("Status", exact=True).first.click()
+        pag.wait_for_timeout(6000)
+        st = next((f for f in pag.frames if "ReportStatus_Table2" in f.url), None)
+        filas = []
+        if st:
+            for tr in st.locator("tr").all():
+                c = [" ".join((x.inner_text() or "").split()) for x in tr.locator("td").all()]
+                if 5 <= len(c) <= 14 and c[1].isdigit():
+                    filas.append(c)
+        if vuelta % 3 == 0 or vuelta < 2:
+            D("ESTADO", vuelta, ":", " || ".join(" | ".join(c[1:7]) for c in filas[:4]))
+        if not filas:
+            pag.wait_for_timeout(15000)
+            continue
+        c = filas[0]
+        estado = c[2].lower()
+        if "done" in estado or "error" in estado or "retriev" in estado:
+            antes_p, antes_b = len(ctx.pages), len(bajadas)
+            st.locator('span[onclick="GetFile(0)"]').nth(1).click(timeout=8000)
+            for _ in range(40):
+                pag.wait_for_timeout(1000)
+                if len(bajadas) > antes_b:
+                    break
+            D("RESULTADO: estado", c[2], "· tamaño", c[5] if len(c) > 5 else "?", "· descargas", len(bajadas) - antes_b, "· ventanas nuevas", len(ctx.pages) - antes_p)
+            if len(bajadas) > antes_b:
+                ruta = os.path.join(tempfile.mkdtemp(), "r.txt")
+                bajadas[-1].save_as(ruta)
+                lineas = open(ruta, encoding="latin-1").read().splitlines()
+                D("ARCHIVO:", bajadas[-1].suggested_filename, "·", os.path.getsize(ruta), "bytes ·", len(lineas), "líneas")
+                for l in lineas[:25]:
+                    D("   |", l[:300])
+                print("   Reporte de prueba: bajado,", len(lineas), "líneas")
+            for p in ctx.pages[antes_p:]:
+                try:
+                    p.wait_for_load_state("domcontentloaded", timeout=20000)
+                    p.wait_for_timeout(3000)
+                    D("VENTANA resultado:", p.url[-150:])
+                    for l in [x.strip() for x in (p.inner_text("body") or "").splitlines() if x.strip()][:40]:
+                        D("   |", l[:300])
+                    foto(p, "ventana de resultado", todo=True)
+                except Exception as ex:
+                    D("ventana resultado falló", type(ex).__name__, str(ex)[:200])
+            if len(bajadas) == antes_b:
+                print("   Reporte de prueba: terminó con estado", c[2])
+            return
+        pag.wait_for_timeout(15000)
+    D("ESPERA agotada")
+    print("   Reporte de prueba: no terminó a tiempo")
 
 
 def main():
@@ -456,6 +522,11 @@ def main():
                 except Exception as e:
                     D("ERROR", type(e).__name__, str(e)[:600])
                     print("   El asistente se detuvo (", type(e).__name__, ")")
+                try:
+                    esperar_y_bajar(pag, ctx)
+                except Exception as e:
+                    D("ERROR espera", type(e).__name__, str(e)[:600])
+                    print("   La espera se detuvo (", type(e).__name__, ")")
                 guardar_diag()
                 nav.close()
                 return
