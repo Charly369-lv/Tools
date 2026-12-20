@@ -129,20 +129,6 @@ def marco(cr, trozo_url, con_texto=None, n=0):
     return hallados[n] if len(hallados) > n else None
 
 
-def asistente(pag, ctx):
-    cr = None
-    fq = next(f for f in pag.frames if "Homepage_Questions_List" in f.url)
-    e = fq.get_by_text("Store Detail", exact=False).first
-    with pag.expect_popup(timeout=30000) as ep:
-        e.evaluate("x => x.click()")
-    cr = ep.value
-    cr.wait_for_load_state("domcontentloaded", timeout=40000)
-    cr.wait_for_timeout(12000)
-    cr.on("dialog", lambda d: (D("AVISO:", d.type, d.message[:300]), d.accept()))
-    foto(cr, "inicio", todo=True)
-    return pasos(cr)
-
-
 def nm(cr, nombre):
     return next((f for f in cr.frames if f.name == nombre), None)
 
@@ -186,16 +172,39 @@ def derecho(cr, paso_texto):
     return marco(cr, "Bot_Wiz_Right", paso_texto)
 
 
-REPORTE = {
-    "titulo": "Bot ventas 52 semanas",
-    "carpetas": ["Business Unit Information", "Store Information", "Supplier Information", "Time Selection"],
-    "columnas": ["• Country Code", "• Store Nbr", "• Item Nbr", "• Vendor Stk Nbr", "• UPC", "• WM Week", "• POS Qty", "• POS Sales"],
-    "tiempo": "• Time Range 1 Last 52 Weeks",
-    "enviar": os.environ.get("P_ENVIAR_NUEVO") == "si",
+COMUN_COLS = ["• Country Code", "• Store Nbr"]
+REPORTES = {
+    # Ventas semana por semana del último año (unidades)
+    "ventas": {
+        "carpetas": ["Supplier Information", "Time Selection"],
+        "columnas": COMUN_COLS + ["• Item Nbr", "• Vendor Stk Nbr", "• UPC", "• WM Week", "• POS Qty"],
+        "tiempo": "• Time Range 1 Last 52 Weeks",
+    },
+    # Lo que hay hoy en cada tienda
+    "piso": {
+        "carpetas": ["Business Unit Information", "Store Information", "Supplier Information", "Inventory"],
+        "columnas": COMUN_COLS + ["• Store Name", "• Item Nbr", "• Vendor Stk Nbr", "• UPC", "• Item Desc 1",
+                                  "• Curr Str On Hand Qty", "• Curr Str In Transit Qty", "• Curr Str In Whse Qty", "• Curr Str On Order Qty", "• Unit Retail"],
+        "tiempo": "• Time Range 1 Last Week",
+    },
 }
+BAJADAS = []
 
 
-def pasos(cr, cfg=REPORTE):
+def abrir_asistente(pag):
+    fq = next(f for f in pag.frames if "Homepage_Questions_List" in f.url)
+    e = fq.get_by_text("Store Detail", exact=False).first
+    with pag.expect_popup(timeout=30000) as ep:
+        e.evaluate("x => x.click()")
+    cr = ep.value
+    cr.wait_for_load_state("domcontentloaded", timeout=40000)
+    cr.wait_for_timeout(12000)
+    cr.on("dialog", lambda d: (D("AVISO:", d.type, d.message[:300]), d.accept()))
+    return cr
+
+
+def construir(cr, nombre, cfg):
+    """Arma el reporte en el asistente y lo envía. Devuelve el número de trabajo."""
     menu = nm(cr, "menu")
     clic_izq = lambda ancla, texto: marco(cr, "Bot_Wiz_Left", ancla).get_by_text(texto, exact=True).first.evaluate("x => x.click()")
     # Paso 1: país
@@ -219,15 +228,26 @@ def pasos(cr, cfg=REPORTE):
     f2 = "F2000010_frame"
     nm(cr, f2).evaluate("() => Expand('K1_ITM_SDF2000010','K1_ITM_SD','',1)")
     cr.wait_for_timeout(6000)
-    intenta(cr, "paso 2: abrir Item 2", lambda: doble(cr, f2, "Item Information"), 6000)
+    doble(cr, f2, "Item Information")
+    cr.wait_for_timeout(6000)
     for carpeta in cfg["carpetas"]:
-        intenta(cr, "paso 2: abrir " + carpeta, lambda c=carpeta: doble(cr, f2, c), 6000)
+        try:
+            doble(cr, f2, carpeta)
+        except Exception as ex:
+            D("FALLO carpeta", carpeta, type(ex).__name__)
+        cr.wait_for_timeout(6000)
     nm(cr, f2).evaluate("() => Expand('K1_SalesPOS_SDF2000010','K1_SalesPOS_SD','',1)")
     cr.wait_for_timeout(6000)
-    D("COLUMNAS disponibles:", " ; ".join(x.strip() for x in (nm(cr, f2).inner_text("body") or "").splitlines() if x.strip()))
+    disponibles = [x.strip() for x in (nm(cr, f2).inner_text("body") or "").splitlines() if x.strip()]
+    D("COLUMNAS disponibles", nombre, ":", " ; ".join(disponibles))
+    puestas = []
     for col in cfg["columnas"]:
+        if col not in disponibles:
+            D("FALTA columna", col)
+            continue
         try:
             doble(cr, f2, col)
+            puestas.append(col)
         except Exception as ex:
             D("FALLO columna", col, type(ex).__name__)
         cr.wait_for_timeout(2000)
@@ -249,43 +269,37 @@ def pasos(cr, cfg=REPORTE):
     cr.wait_for_timeout(7000)
     doble(cr, "F101025_frame", "• All Stores")
     cr.wait_for_timeout(3000)
-    # Paso 3: todos los departamentos
+    # Paso 3: departamentos
     menu.evaluate("() => setMenu(3)")
     cr.wait_for_timeout(4000)
     clic_izq("Acct Depts", "Acct Depts")
     cr.wait_for_timeout(7000)
-    f3 = nm(cr, "F1010124_frame")
-    f3.evaluate("() => Expand('D3commaD53commaD73F1010124','D3commaD53commaD73','',1)")
+    nm(cr, "F1010124_frame").evaluate("() => Expand('D3commaD53commaD73F1010124','D3commaD53commaD73','',1)")
     cr.wait_for_timeout(7000)
     for dep in ("03 STATIONERY AND BOOKS", "53 CARDS / BOOKS / MAGAZINES", "73 BOOKS/MAGAZINES/SUB DEPARTMENT"):
         doble(cr, "F1010124_frame", dep)
         cr.wait_for_timeout(2500)
-    # Paso 7
+    # Paso 7: enviar en formato de texto
     menu.evaluate("() => setMenu(7)")
     cr.wait_for_timeout(8000)
     sw = nm(cr, "SubmitWindow")
     pf = sw.parent_frame
-    D("RESUMEN antes de enviar:", " / ".join((sw.inner_text("body") or "").split("\n"))[:3000])
-    if not cfg["enviar"]:
-        D("No se envía (solo revisión)")
-        return False
-    pf.locator("#title").fill(cfg["titulo"])
+    D("RESUMEN", nombre, ":", " / ".join((sw.inner_text("body") or "").split("\n"))[:1500])
+    pf.locator("#title").fill("Bot " + nombre)
     pf.locator("#rdoTransTextFile").check()
     cr.wait_for_timeout(1500)
     pf.locator("#subnow").click(timeout=8000)
     cr.wait_for_timeout(12000)
-    D("RESUMEN después de enviar:", " / ".join((nm(cr, "SubmitWindow").inner_text("body") or "").split("\n"))[:300])
-    pf.locator("#btnsave").click(timeout=8000)
-    cr.wait_for_timeout(8000)
-    return True
+    tras = nm(cr, "SubmitWindow").inner_text("body") or ""
+    m = re.search(r"Job Id\s*=\s*(\d+)", tras)
+    D("ENVIADO", nombre, ":", m.group(1) if m else "sin número · " + " ".join(tras.split())[:300])
+    return (m.group(1) if m else None), puestas
 
 
-def esperar_y_bajar(pag, ctx):
+def bajar(pag, ctx, trabajo, nombre):
+    """Espera a que termine el trabajo y devuelve sus filas."""
     import tempfile
-    bajadas = []
-    ctx.on("page", lambda p: p.on("download", bajadas.append))
-    hechos = set()
-    for vuelta in range(45):
+    for vuelta in range(60):
         pag.get_by_text("Status", exact=True).first.click()
         pag.wait_for_timeout(6000)
         st = next((f for f in pag.frames if "ReportStatus_Table2" in f.url), None)
@@ -295,47 +309,155 @@ def esperar_y_bajar(pag, ctx):
                 c = [" ".join((x.inner_text() or "").split()) for x in tr.locator("td").all()]
                 if 5 <= len(c) <= 14 and c[1].isdigit():
                     filas.append(c)
-        if vuelta % 3 == 0 or vuelta < 2:
-            D("ESTADO", vuelta, ":", " || ".join(" | ".join(c[1:7]) for c in filas[:4]))
-        if not filas:
-            pag.wait_for_timeout(15000)
+        pos = next((k for k, c in enumerate(filas) if c[1] == trabajo), None)
+        if pos is None:
+            pag.wait_for_timeout(12000)
             continue
-        c = filas[0]
-        estado = c[2].lower()
-        if "done" in estado or "error" in estado or "retriev" in estado:
-            antes_p, antes_b = len(ctx.pages), len(bajadas)
-            st.locator('span[onclick="GetFile(0)"]').nth(1).click(timeout=8000)
-            for _ in range(40):
-                pag.wait_for_timeout(1000)
-                if len(bajadas) > antes_b:
-                    break
-            D("RESULTADO: estado", c[2], "· tamaño", c[5] if len(c) > 5 else "?", "· descargas", len(bajadas) - antes_b, "· ventanas nuevas", len(ctx.pages) - antes_p)
-            if len(bajadas) > antes_b:
-                ruta = os.path.join(tempfile.mkdtemp(), "r.txt")
-                bajadas[-1].save_as(ruta)
-                lineas = open(ruta, encoding="latin-1").read().splitlines()
-                D("ARCHIVO:", bajadas[-1].suggested_filename, "·", os.path.getsize(ruta), "bytes ·", len(lineas), "líneas")
-                D("ARCHIVO_COMPLETO_INICIO")
-                for l in lineas[:400000]:
-                    D(l)
-                D("ARCHIVO_COMPLETO_FIN")
-                print("   Reporte de prueba: bajado,", len(lineas), "líneas")
+        estado = filas[pos][2].lower()
+        if vuelta % 4 == 0:
+            D("ESTADO", nombre, vuelta, filas[pos][2])
+        if "error" in estado:
+            antes_p = len(ctx.pages)
+            st.locator(f'span[onclick="GetFile({pos})"]').nth(1).click(timeout=8000)
+            pag.wait_for_timeout(8000)
             for p in ctx.pages[antes_p:]:
                 try:
-                    p.wait_for_load_state("domcontentloaded", timeout=20000)
-                    p.wait_for_timeout(3000)
-                    D("VENTANA resultado:", p.url[-150:])
-                    for l in [x.strip() for x in (p.inner_text("body") or "").splitlines() if x.strip()][:40]:
-                        D("   |", l[:300])
-                    foto(p, "ventana de resultado", todo=True)
-                except Exception as ex:
-                    D("ventana resultado falló", type(ex).__name__, str(ex)[:200])
-            if len(bajadas) == antes_b:
-                print("   Reporte de prueba: terminó con estado", c[2])
-            return
-        pag.wait_for_timeout(15000)
-    D("ESPERA agotada")
-    print("   Reporte de prueba: no terminó a tiempo")
+                    D("MOTIVO", nombre, ":", " / ".join(x.strip() for x in (p.inner_text("body") or "").splitlines() if x.strip())[:600])
+                    p.close()
+                except Exception:
+                    pass
+            return None
+        if "done" in estado or "retriev" in estado:
+            antes_b, antes_p = len(BAJADAS), len(ctx.pages)
+            st.locator(f'span[onclick="GetFile({pos})"]').nth(1).click(timeout=8000)
+            for _ in range(90):
+                pag.wait_for_timeout(1000)
+                if len(BAJADAS) > antes_b:
+                    break
+            if len(BAJADAS) == antes_b:
+                D("SIN DESCARGA", nombre)
+                return None
+            ruta = os.path.join(tempfile.mkdtemp(), "r.txt")
+            BAJADAS[-1].save_as(ruta)
+            for p in ctx.pages[antes_p:]:
+                try:
+                    p.close()
+                except Exception:
+                    pass
+            filas_txt = [l.rstrip("\r\n").split("\t") for l in open(ruta, encoding="latin-1") if l.strip()]
+            D("BAJADO", nombre, ":", len(filas_txt), "filas ·", os.path.getsize(ruta), "bytes · columnas", sorted({len(f) for f in filas_txt}))
+            for f in filas_txt[:6]:
+                D("   |", " ¦ ".join(x.strip() for x in f)[:400])
+            return filas_txt
+        pag.wait_for_timeout(12000)
+    D("ESPERA agotada", nombre)
+    return None
+
+
+def cifrar_dato(datos, clave):
+    import base64, hashlib
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    it = 310000
+    sal, iv = os.urandom(16), os.urandom(12)
+    k = hashlib.pbkdf2_hmac("sha256", clave.encode("utf-8"), sal, it, 32)
+    b = lambda x: base64.b64encode(x).decode()
+    return {"kdf": "PBKDF2-SHA256", "it": it, "s": b(sal), "iv": b(iv), "d": b(AESGCM(k).encrypt(iv, datos, None))}
+
+
+def num(x):
+    try:
+        return float(str(x).strip() or 0)
+    except ValueError:
+        return 0.0
+
+
+def armar(ventas, piso, cols_piso):
+    """Une ventas semanales e inventario en un archivo compacto para la página (solo unidades y fechas)."""
+    import datetime, collections
+    hoy = (datetime.datetime.utcnow() - datetime.timedelta(hours=6)).date()
+    # La última semana completa termina el viernes anterior
+    fin = hoy - datetime.timedelta(days=(hoy.weekday() - 4) % 7 or 7)
+    semanas = sorted({f[5].strip().split(".")[0] for f in ventas})
+    fin_sem = {w: fin - datetime.timedelta(days=7 * (len(semanas) - 1 - k)) for k, w in enumerate(semanas)}
+    ult4, ult13 = set(semanas[-4:]), set(semanas[-13:])
+    V = collections.defaultdict(lambda: {"u4": 0, "u13": 0, "u52": 0, "ult": None, "pri": None, "plu": "", "upc": ""})
+    for f in ventas:
+        w = f[5].strip().split(".")[0]
+        q = num(f[6])
+        e = V[(f[1].strip(), f[2].strip())]
+        e["plu"], e["upc"] = f[3].strip(), f[4].strip()
+        if q <= 0:
+            continue
+        e["u52"] += q
+        if w in ult13:
+            e["u13"] += q
+        if w in ult4:
+            e["u4"] += q
+        if e["ult"] is None or w > e["ult"]:
+            e["ult"] = w
+        if e["pri"] is None or w < e["pri"]:
+            e["pri"] = w
+    idx = {c: k for k, c in enumerate(cols_piso)}
+    g = lambda f, c: f[idx[c]].strip() if c in idx and idx[c] < len(f) else ""
+    nombres, filas, vistos = {}, [], set()
+    for f in piso:
+        t, it = g(f, "• Store Nbr"), g(f, "• Item Nbr")
+        if not t or not it:
+            continue
+        nombres[t] = g(f, "• Store Name") or nombres.get(t, "")
+        oh = max(0, round(num(g(f, "• Curr Str On Hand Qty"))))
+        ec = max(0, round(num(g(f, "• Curr Str In Transit Qty")) + num(g(f, "• Curr Str In Whse Qty")) + num(g(f, "• Curr Str On Order Qty"))))
+        e = V.get((t, it))
+        if not oh and not ec and not (e and e["u13"] > 0):
+            continue
+        vistos.add((t, it))
+        dias = (hoy - fin_sem[e["ult"]]).days if e and e["ult"] else None
+        pri = fin_sem[e["pri"]].isoformat() if e and e["pri"] else ""
+        filas.append([t, it, g(f, "• UPC"), g(f, "• Vendor Stk Nbr"), g(f, "• Item Desc 1"), oh, ec, round(num(g(f, "• Unit Retail")), 2),
+                      dias, round(e["u4"] / 4, 2) if e else 0, round(e["u13"]) if e else 0, round(e["u52"]) if e else 0, pri])
+    # Agotados que venden y ya no salen en el inventario
+    for (t, it), e in V.items():
+        if (t, it) in vistos or e["u13"] <= 0:
+            continue
+        filas.append([t, it, e["upc"], e["plu"], "", 0, 0, 0, (hoy - fin_sem[e["ult"]]).days, round(e["u4"] / 4, 2), round(e["u13"]), round(e["u52"]), fin_sem[e["pri"]].isoformat()])
+    return {"v": 1, "gen": datetime.datetime.utcnow().isoformat(timespec="seconds") + "Z", "al": hoy.isoformat(), "hasta": fin.isoformat(),
+            "semanas": len(semanas), "t": nombres,
+            "c": ["tienda", "item", "upc", "plu", "desc", "oh", "ec", "precio", "dias", "vs", "u13", "u52", "pri"], "f": filas}
+
+
+def datos(pag, ctx):
+    import json, gzip
+    ctx.on("page", lambda p: p.on("download", BAJADAS.append))
+    res, cols = {}, {}
+    for nombre, cfg in REPORTES.items():
+        cr = abrir_asistente(pag)
+        trabajo, cols[nombre] = construir(cr, nombre, cfg)
+        cr.close()
+        res[nombre] = bajar(pag, ctx, trabajo, nombre) if trabajo else None
+        print("   Reporte", nombre, ":", "bajado" if res[nombre] else "no se pudo bajar")
+    if not res.get("ventas") or not res.get("piso"):
+        return False
+    esperadas = len(cols["piso"])
+    D("COLUMNAS piso puestas:", cols["piso"])
+    paquete = armar(res["ventas"], res["piso"], cols["piso"])
+    D("PAQUETE:", len(paquete["t"]), "tiendas ·", len(paquete["f"]), "filas · al", paquete["al"], "· hasta", paquete["hasta"], "· semanas", paquete["semanas"])
+    for f in paquete["f"][:8]:
+        D("   fila:", f)
+    import collections
+    D("RESUMEN paquete: en piso", sum(f[5] for f in paquete["f"]), "· en camino", sum(f[6] for f in paquete["f"]), "· con venta 13 sem", sum(1 for f in paquete["f"] if f[10] > 0),
+      "· sin venta nunca", sum(1 for f in paquete["f"] if f[8] is None), "· agotados que venden", sum(1 for f in paquete["f"] if f[5] == 0 and f[10] > 0))
+    D("TIENDAS:", paquete["t"])
+    clave = os.environ.get("CLAVE_EXISTENCIAS", "")
+    if not clave:
+        print("   Falta la clave para guardar los datos")
+        return False
+    if len(paquete["f"]) < 200:
+        print("   Los datos llegaron incompletos; no se guardan")
+        return False
+    os.makedirs("site/mayoreo", exist_ok=True)
+    json.dump(cifrar_dato(gzip.compress(json.dumps(paquete, ensure_ascii=False, separators=(",", ":")).encode("utf-8")), clave), open("site/mayoreo/tiendas.enc", "w"))
+    print("   Datos de tiendas guardados:", len(paquete["f"]), "filas")
+    return True
 
 
 def main():
@@ -544,18 +666,11 @@ def main():
                     pass
             # Asistente de reportes: los detalles van a un diagnóstico cifrado, no al registro
             if os.environ.get("P_PLANTILLA") == "si":
-                enviado = False
                 try:
-                    enviado = asistente(pag, ctx)
+                    datos(pag, ctx)
                 except Exception as e:
                     D("ERROR", type(e).__name__, str(e)[:600])
-                    print("   El asistente se detuvo (", type(e).__name__, ")")
-                try:
-                    if enviado:
-                        esperar_y_bajar(pag, ctx)
-                except Exception as e:
-                    D("ERROR espera", type(e).__name__, str(e)[:600])
-                    print("   La espera se detuvo (", type(e).__name__, ")")
+                    print("   La descarga se detuvo (", type(e).__name__, ")")
                 guardar_diag()
                 nav.close()
                 return
