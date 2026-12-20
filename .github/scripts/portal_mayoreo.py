@@ -219,6 +219,25 @@ def main():
             def seguro(n):
                 p = re.findall(r"[\wáéíóúñ]+", n.lower())
                 return n.strip() if p and all(x in COMUNES or x.isdigit() for x in p) else f"(otro nombre, {len(p)} palabras)"
+            seguro2 = lambda t: re.sub(r"\d{5,}", "#", re.sub(r"\S+@\S+", "(correo)", t))
+            # Qué ofrece el asistente de reportes a este usuario (países, divisiones y plantillas)
+            for f in pag.frames:
+                try:
+                    if not f.get_by_text("Report Wizard", exact=False).count():
+                        continue
+                    for sel in f.locator("select").all():
+                        d = sel.evaluate("x => [x.name || x.id, [...x.options].map(o => o.text.trim() + '=' + o.value + (o.selected ? '*' : '')).join(' / ')]")
+                        print("   Asistente · lista", d[0], ":", d[1][:300] or "(vacía)")
+                except Exception:
+                    pass
+            pag.wait_for_timeout(4000)
+            for f in pag.frames:
+                try:
+                    enl = f.evaluate("() => [...document.querySelectorAll('a, span[onclick], div[onclick], td[onclick]')].map(e => (e.innerText || '').trim()).filter(t => t && t.length < 50)")
+                    if enl:
+                        print("   Marco", lugar(f.url).split("/")[-1][:40], "· enlaces:", " | ".join(dict.fromkeys(seguro2(t) for t in enl))[:900])
+                except Exception:
+                    pass
             arbol = None
             for f in pag.frames:
                 try:
