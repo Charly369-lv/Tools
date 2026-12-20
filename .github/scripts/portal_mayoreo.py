@@ -143,13 +143,43 @@ def asistente(pag, ctx):
     pasos(cr)
 
 
+def nm(cr, nombre):
+    return next((f for f in cr.frames if f.name == nombre), None)
+
+
+def intenta(cr, etiqueta, fn, espera=5000):
+    try:
+        fn()
+    except Exception as e:
+        D("FALLO", etiqueta, type(e).__name__, str(e)[:300])
+    cr.wait_for_timeout(espera)
+    foto(cr, etiqueta)
+
+
 def pasos(cr):
+    menu = nm(cr, "menu")
     # Paso 1: país
     izq = marco(cr, "Bot_Wiz_Left", "Country Selection")
     izq.get_by_text("Country", exact=True).first.evaluate("x => x.click()")
-    cr.wait_for_timeout(6000)
+    cr.wait_for_timeout(5000)
     foto(cr, "paso 1: clic en Country")
-
+    intenta(cr, "paso 1: abrir Country", lambda: nm(cr, "F290_frame").evaluate("() => Expand('68F290','68','',1)"), 7000)
+    # Paso 2: columnas (solo mirar)
+    intenta(cr, "paso 2: menú", lambda: menu.evaluate("() => setMenu(2)"))
+    intenta(cr, "paso 2: Report Columns", lambda: marco(cr, "Bot_Wiz_Left", "Report Columns").get_by_text("Report Columns", exact=True).first.evaluate("x => x.click()"))
+    f2 = "F2000010_frame"
+    intenta(cr, "paso 2: abrir POS", lambda: nm(cr, f2).evaluate("() => Expand('K1_SalesPOS_SDF2000010','K1_SalesPOS_SD','',1)"), 7000)
+    intenta(cr, "paso 2: abrir Item", lambda: nm(cr, f2).evaluate("() => Expand('K1_ITM_SDF2000010','K1_ITM_SD','',1)"), 7000)
+    intenta(cr, "paso 2: abrir Tienda", lambda: nm(cr, f2).evaluate("() => Expand('K1_Store_NEW_SDF2000010','K1_Store_NEW_SD','',1)"), 7000)
+    # Paso 5: fechas (solo mirar)
+    intenta(cr, "paso 5: menú", lambda: menu.evaluate("() => setMenu(5)"))
+    intenta(cr, "paso 5: Time Range 1", lambda: marco(cr, "Bot_Wiz_Left", "Time Range 1").get_by_text("Time Range 1", exact=True).first.evaluate("x => x.click()"), 7000)
+    # Paso 3 y 4 (solo mirar)
+    intenta(cr, "paso 3: menú", lambda: menu.evaluate("() => setMenu(3)"))
+    intenta(cr, "paso 3: Filters", lambda: marco(cr, "Bot_Wiz_Left", "Acct Depts").get_by_text("Filters", exact=True).first.evaluate("x => x.click()"), 7000)
+    intenta(cr, "paso 4: menú", lambda: menu.evaluate("() => setMenu(4)"))
+    intenta(cr, "paso 4: Stores", lambda: marco(cr, "Bot_Wiz_Left", "Store Groups").get_by_text("Stores", exact=True).first.evaluate("x => x.click()"), 7000)
+    intenta(cr, "paso 7: menú", lambda: menu.evaluate("() => setMenu(7)"), 7000)
 
 
 def main():
