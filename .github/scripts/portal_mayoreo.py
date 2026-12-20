@@ -189,6 +189,10 @@ def main():
                     print("   No se pudo pedir de nuevo el correo (", type(e).__name__, ")")
             aviso("La entrada pasó, pero el portal pide verificar el correo de la cuenta antes de seguir.")
             return 0
+        if "rl_portal" not in pag.url:
+            print("   No llegó al inicio del portal. La página dice:")
+            for linea in [l for l in (pag.inner_text("body") or "").splitlines() if l.strip()][:14]:
+                print("     texto:", re.sub(r"\S+@\S+", "(correo)", linea.strip())[:140])
         origen = "{0.scheme}://{0.netloc}".format(urlparse(pag.url))
         pag.goto(origen + "/decision_support/", timeout=90000)
         espera()
@@ -210,9 +214,19 @@ def main():
         if m:
             m.get_by_text("My Reports", exact=False).first.click()
             pag.wait_for_timeout(6000)
-            for nombre in ("Ventas", "Inventario", "Forecast", "Fill Rate"):
+            # La lista de reportes guardados es un árbol: se abre cada carpeta antes de contar
+            for f in pag.frames:
+                try:
+                    for mas in f.locator("img[src*='plus'], img[alt='+'], span:text-is('+')").all()[:12]:
+                        if mas.is_visible():
+                            mas.click(timeout=3000)
+                            pag.wait_for_timeout(1500)
+                except Exception:
+                    pass
+            print("   Marcos ahora:", len(pag.frames), "· imágenes de árbol:", sum(f.locator("img").count() for f in pag.frames))
+            for nombre in ("Ventas", "Inventario", "Forecast", "Fill Rate", "Recycle", "Reports"):
                 n = sum(f.get_by_text(nombre, exact=False).count() for f in pag.frames)
-                print(f"   Reportes guardados con «{nombre}»:", n)
+                print(f"   Textos con «{nombre}»:", n)
         aviso("Prueba de conexión terminada. Ver los pasos en el registro.")
         nav.close()
     return 0
