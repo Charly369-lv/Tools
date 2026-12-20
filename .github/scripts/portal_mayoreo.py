@@ -309,6 +309,40 @@ def main():
                         print(f"   Reporte {seguro(nombre)}: no se pudo enviar (", type(e).__name__, ")")
                 print("   Reportes enviados ahora:", enviados)
 
+                # Si algún trabajo terminó con error, leer el motivo que da el portal
+                avisos = []
+                def al_dialogo(d):
+                    avisos.append(d.message); d.dismiss()
+                pag.on("dialog", al_dialogo)
+                for n, v in list(filas.items())[:2]:
+                    if "error" not in v[0].lower():
+                        continue
+                    antes_p = len(ctx.pages)
+                    try:
+                        st.locator("tr").filter(has_text=n).last.locator("span[onclick]").first.click(timeout=8000)
+                    except Exception as e:
+                        print("   No se pudo abrir el error (", type(e).__name__, ")")
+                    pag.wait_for_timeout(6000)
+                    for a in avisos:
+                        print("   Motivo (aviso):", oculta(a)[:400])
+                    avisos.clear()
+                    for p in ctx.pages[antes_p:]:
+                        try:
+                            p.on("dialog", al_dialogo)
+                            p.wait_for_load_state("domcontentloaded", timeout=20000)
+                            for linea in [l.strip() for l in (p.inner_text("body") or "").splitlines() if l.strip()][:25]:
+                                print("   Motivo:", oculta(linea)[:300])
+                            p.close()
+                        except Exception:
+                            pass
+                    for f in pag.frames:
+                        try:
+                            t = f.inner_text("body") or ""
+                            for linea in [l.strip() for l in t.splitlines() if re.search(r"(?i)error|invalid|not authorized|access|permission", l)][:6]:
+                                print("   En pantalla:", lugar(f.url), "·", oculta(linea)[:300])
+                        except Exception:
+                            pass
+
                 # Esperar a que terminen y bajar cada uno
                 carpeta = tempfile.mkdtemp()
                 hechos = set()
