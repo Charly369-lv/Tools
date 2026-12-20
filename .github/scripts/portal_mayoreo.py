@@ -140,7 +140,7 @@ def asistente(pag, ctx):
     cr.wait_for_timeout(12000)
     cr.on("dialog", lambda d: (D("AVISO:", d.type, d.message[:300]), d.accept()))
     foto(cr, "inicio", todo=True)
-    pasos(cr)
+    return pasos(cr)
 
 
 def nm(cr, nombre):
@@ -186,7 +186,16 @@ def derecho(cr, paso_texto):
     return marco(cr, "Bot_Wiz_Right", paso_texto)
 
 
-def pasos(cr):
+REPORTE = {
+    "titulo": "Bot ventas 52 semanas",
+    "carpetas": ["Business Unit Information", "Store Information", "Supplier Information", "Time Selection"],
+    "columnas": ["• Country Code", "• Store Nbr", "• Item Nbr", "• POS Qty", "• POS Sales"],
+    "tiempo": "• Time Range 1 Last 52 Weeks",
+    "enviar": os.environ.get("P_ENVIAR_NUEVO") == "si",
+}
+
+
+def pasos(cr, cfg=REPORTE):
     menu = nm(cr, "menu")
     clic_izq = lambda ancla, texto: marco(cr, "Bot_Wiz_Left", ancla).get_by_text(texto, exact=True).first.evaluate("x => x.click()")
     # Paso 1: país
@@ -194,64 +203,99 @@ def pasos(cr):
     cr.wait_for_timeout(5000)
     nm(cr, "F290_frame").evaluate("() => Expand('68F290','68','',1)")
     cr.wait_for_timeout(6000)
-    foto(cr, "paso 1 listo para elegir")
-    intenta(cr, "paso 1: clic en Is Like", lambda: nm(cr, "F290_frame").get_by_text("• Is Like", exact=True).first.click(timeout=5000), 5000)
+    nm(cr, "F290_frame").get_by_text("• Is Like", exact=True).first.click(timeout=5000)
+    cr.wait_for_timeout(4000)
     der = next(f for f in cr.frames if f.name == "right" and f.locator("#matchValue").count())
-    def pais():
-        der.locator("#matchValue").fill("GT")
-        der.locator("#matchValue").press("Enter")
-    intenta(cr, "paso 1: GT + Enter", pais, 3000)
-    intenta(cr, "paso 1: botón And", lambda: der.locator("[name=btnAnd], #btnAnd").first.click(timeout=5000), 4000)
-    D("HTML botón And:", der.evaluate("() => { const b = document.getElementsByName('btnAnd')[0] || document.getElementById('btnAnd'); return b ? b.outerHTML : 'no'; }"))
+    der.locator("#matchValue").fill("GT")
+    der.locator("#matchValue").press("Enter")
+    cr.wait_for_timeout(2500)
+    der.locator("#btnAnd").first.click(timeout=5000)
+    cr.wait_for_timeout(3000)
     # Paso 2: columnas
-    intenta(cr, "paso 2: menú", lambda: menu.evaluate("() => setMenu(2)"))
-    intenta(cr, "paso 2: Report Columns", lambda: clic_izq("Report Columns", "Report Columns"))
+    menu.evaluate("() => setMenu(2)")
+    cr.wait_for_timeout(4000)
+    clic_izq("Report Columns", "Report Columns")
+    cr.wait_for_timeout(5000)
     f2 = "F2000010_frame"
-    for carpeta in ("Business Unit Information", "Store Information"):
-        intenta(cr, "paso 2: abrir " + carpeta, lambda c=carpeta: doble(cr, f2, c), 6000)
-    intenta(cr, "paso 2: abrir Item", lambda: nm(cr, f2).evaluate("() => Expand('K1_ITM_SDF2000010','K1_ITM_SD','',1)"), 6000)
+    nm(cr, f2).evaluate("() => Expand('K1_ITM_SDF2000010','K1_ITM_SD','',1)")
+    cr.wait_for_timeout(6000)
     intenta(cr, "paso 2: abrir Item 2", lambda: doble(cr, f2, "Item Information"), 6000)
-    intenta(cr, "paso 2: abrir POS", lambda: nm(cr, f2).evaluate("() => Expand('K1_SalesPOS_SDF2000010','K1_SalesPOS_SD','',1)"), 6000)
-    for col in ("• Country Code", "• Store Nbr", "• Item Nbr", "• POS Qty", "• POS Sales"):
-        intenta(cr, "paso 2: columna " + col, lambda c=col: doble(cr, f2, c), 2500)
+    for carpeta in cfg["carpetas"]:
+        intenta(cr, "paso 2: abrir " + carpeta, lambda c=carpeta: doble(cr, f2, c), 6000)
+    nm(cr, f2).evaluate("() => Expand('K1_SalesPOS_SDF2000010','K1_SalesPOS_SD','',1)")
+    cr.wait_for_timeout(6000)
+    D("COLUMNAS disponibles:", " ; ".join(x.strip() for x in (nm(cr, f2).inner_text("body") or "").splitlines() if x.strip()))
+    for col in cfg["columnas"]:
+        try:
+            doble(cr, f2, col)
+        except Exception as ex:
+            D("FALLO columna", col, type(ex).__name__)
+        cr.wait_for_timeout(2000)
     # Paso 5: fechas
-    intenta(cr, "paso 5: menú", lambda: menu.evaluate("() => setMenu(5)"))
-    intenta(cr, "paso 5: Time Range 1", lambda: clic_izq("Time Range 1", "Time Range 1"), 6000)
-    intenta(cr, "paso 5: abrir Fuzzy", lambda: nm(cr, "F1000010_frame").evaluate("() => Expand('FuzzyF1000010','Fuzzy','',1)"), 7000)
-    intenta(cr, "paso 5: Last Week", lambda: doble(cr, "F1000010_frame", "• Time Range 1 Last Week"), 4000)
+    menu.evaluate("() => setMenu(5)")
+    cr.wait_for_timeout(4000)
+    clic_izq("Time Range 1", "Time Range 1")
+    cr.wait_for_timeout(6000)
+    nm(cr, "F1000010_frame").evaluate("() => Expand('FuzzyF1000010','Fuzzy','',1)")
+    cr.wait_for_timeout(7000)
+    doble(cr, "F1000010_frame", cfg["tiempo"])
+    cr.wait_for_timeout(3000)
     # Paso 4: tiendas
-    intenta(cr, "paso 4: menú", lambda: menu.evaluate("() => setMenu(4)"))
-    intenta(cr, "paso 4: Stores", lambda: clic_izq("Store Groups", "Stores"), 6000)
-    intenta(cr, "paso 4: abrir tipos", lambda: nm(cr, "F101025_frame").evaluate("() => Expand('DSS0F101025','DSS0','',1)"), 7000)
-    intenta(cr, "paso 4: All Stores", lambda: doble(cr, "F101025_frame", "• All Stores"), 4000)
-    # Paso 3: departamento (mirar)
-    intenta(cr, "paso 3: menú", lambda: menu.evaluate("() => setMenu(3)"))
-    intenta(cr, "paso 3: Acct Depts", lambda: clic_izq("Acct Depts", "Acct Depts"), 7000)
-    intenta(cr, "paso 3: abrir depto", lambda: nm(cr, "F1010124_frame").evaluate("() => Expand('D3commaD53commaD73F1010124','D3commaD53commaD73','',1)"), 7000)
-    for dep in ("03 STATIONERY AND BOOKS", "53 CARDS / BOOKS / MAGAZINES", "73 BOOKS/MAGAZINES/SUB DEPARTMENT"):
-        intenta(cr, "paso 3: depto " + dep[:2], lambda d=dep: doble(cr, "F1010124_frame", d), 2500)
-    # Paso 7: título, formato de texto, enviar y guardar
-    intenta(cr, "paso 7: menú", lambda: menu.evaluate("() => setMenu(7)"), 8000)
+    menu.evaluate("() => setMenu(4)")
+    cr.wait_for_timeout(4000)
+    clic_izq("Store Groups", "Stores")
+    cr.wait_for_timeout(6000)
+    nm(cr, "F101025_frame").evaluate("() => Expand('DSS0F101025','DSS0','',1)")
+    cr.wait_for_timeout(7000)
+    doble(cr, "F101025_frame", "• All Stores")
+    cr.wait_for_timeout(3000)
+    # Paso 3: todos los departamentos
+    menu.evaluate("() => setMenu(3)")
+    cr.wait_for_timeout(4000)
+    clic_izq("Acct Depts", "Acct Depts")
+    cr.wait_for_timeout(7000)
+    f3 = nm(cr, "F1010124_frame")
+    padres = f3.evaluate("() => [...document.querySelectorAll('div.parent[ondblclick]')].map(d => d.getAttribute('ondblclick'))")
+    D("DEPTOS carpetas:", len(padres))
+    for oc in padres:
+        try:
+            f3.evaluate("(c) => eval(c)", oc)
+        except Exception as ex:
+            D("FALLO abrir depto", oc[:60], type(ex).__name__)
+        cr.wait_for_timeout(1300)
+    cr.wait_for_timeout(5000)
+    hojas = f3.evaluate("() => [...document.querySelectorAll('div.child a')].map(a => (a.innerText || '').trim()).filter(Boolean)")
+    D("DEPTOS hojas:", len(hojas), "·", " ; ".join(hojas)[:3000])
+    D("DEPTOS html hoja:", f3.evaluate("() => { const a = [...document.querySelectorAll('div.child a')].find(a => (a.innerText || '').trim()); return a ? a.parentElement.outerHTML.slice(0, 700) : 'no'; }"))
+    n_ok = 0
+    for a in f3.locator("div.child a").all():
+        try:
+            if (a.inner_text() or "").strip():
+                a.dispatch_event("dblclick")
+                n_ok += 1
+                cr.wait_for_timeout(250)
+        except Exception as ex:
+            D("FALLO depto", type(ex).__name__)
+    cr.wait_for_timeout(4000)
+    D("DEPTOS elegidos:", n_ok)
+    # Paso 7
+    menu.evaluate("() => setMenu(7)")
+    cr.wait_for_timeout(8000)
     sw = nm(cr, "SubmitWindow")
     pf = sw.parent_frame
-    D("RESUMEN antes de enviar:", " / ".join((sw.inner_text("body") or "").split("\n"))[:900])
-    def titulo():
-        pf.locator("#title").fill("Bot prueba GT")
-        pf.locator("#rdoTransTextFile").check()
-    intenta(cr, "paso 7: título y formato", titulo, 2000)
-    intenta(cr, "paso 7: Run Now", lambda: pf.locator("#subnow").click(timeout=8000), 12000)
-    try:
-        D("RESUMEN después de enviar:", " / ".join((nm(cr, "SubmitWindow").inner_text("body") or "").split("\n"))[:900])
-    except Exception as ex:
-        D("RESUMEN falló", type(ex).__name__)
-    D("Ventanas tras enviar:", [p.url[-80:] for p in cr.context.pages])
-    D("Ventanas tras guardar:", [p.url[-80:] for p in cr.context.pages])
-    for p in cr.context.pages[2:]:
-        try:
-            D("VENTANA extra:", p.url[-120:], "·", " / ".join((p.inner_text("body") or "").split("\n"))[:1500])
-            foto(p, "ventana extra", todo=True)
-        except Exception as ex:
-            D("ventana extra falló", type(ex).__name__)
+    D("RESUMEN antes de enviar:", " / ".join((sw.inner_text("body") or "").split("\n"))[:3000])
+    if not cfg["enviar"]:
+        D("No se envía (solo revisión)")
+        return False
+    pf.locator("#title").fill(cfg["titulo"])
+    pf.locator("#rdoTransTextFile").check()
+    cr.wait_for_timeout(1500)
+    pf.locator("#subnow").click(timeout=8000)
+    cr.wait_for_timeout(12000)
+    D("RESUMEN después de enviar:", " / ".join((nm(cr, "SubmitWindow").inner_text("body") or "").split("\n"))[:300])
+    pf.locator("#btnsave").click(timeout=8000)
+    cr.wait_for_timeout(8000)
+    return True
 
 
 def esperar_y_bajar(pag, ctx):
@@ -516,13 +560,15 @@ def main():
                     pass
             # Asistente de reportes: los detalles van a un diagnóstico cifrado, no al registro
             if os.environ.get("P_PLANTILLA") == "si":
+                enviado = False
                 try:
-                    asistente(pag, ctx)
+                    enviado = asistente(pag, ctx)
                 except Exception as e:
                     D("ERROR", type(e).__name__, str(e)[:600])
                     print("   El asistente se detuvo (", type(e).__name__, ")")
                 try:
-                    esperar_y_bajar(pag, ctx)
+                    if enviado:
+                        esperar_y_bajar(pag, ctx)
                 except Exception as e:
                     D("ERROR espera", type(e).__name__, str(e)[:600])
                     print("   La espera se detuvo (", type(e).__name__, ")")
