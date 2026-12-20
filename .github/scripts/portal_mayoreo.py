@@ -245,31 +245,113 @@ def main():
                 for k in range(reps.count()):
                     e = reps.nth(k)
                     print("     reporte", seguro(e.inner_text()), "| al clic derecho:", (e.get_attribute("oncontextmenu") or "")[:160])
-                if reps.count():
-                    reps.first.click(button="right")
-                    pag.wait_for_timeout(1500)
-                    menu = arbol.evaluate("""() => [...document.querySelectorAll('[onclick]')].filter(e => e.offsetParent !== null && (e.innerText || '').trim().length < 20)
-                        .map(e => [(e.innerText || '').trim(), e.getAttribute('onclick').slice(0, 160)])""")
-                    for t, oc in menu:
-                        print("     menú:", t, "→", oc)
+                import tempfile, collections
+                bajadas = []
+                ctx.on("page", lambda p: p.on("download", bajadas.append))
+                pag.on("download", bajadas.append)
+                oculta = lambda t: re.sub(r"\d{5,}", "#", re.sub(r"\S+@\S+", "(correo)", t))
+
+                def estado_trabajos():
+                    """Lee la lista de trabajos: {número: (estado, título)}. Solo estructura; nada de datos."""
+                    m.get_by_text("Status", exact=True).first.click()
+                    pag.wait_for_timeout(5000)
+                    st = marco_con("Request Title")
+                    filas = {}
+                    if st:
+                        for tr in st.locator("tr").all():
+                            t = " ".join((tr.inner_text() or "").split())
+                            mm = re.match(r"^(\d{6,})\s*(Done|Active|Waiting|Error|Failed|Cancelled|Formatting|Retrieved)?\s*(.*?)\s+\d{4}-\d{2}-\d{2}", t)
+                            if mm:
+                                filas[mm.group(1)] = (mm.group(2) or "?", mm.group(3))
+                    return st, filas
+
+                st, filas = estado_trabajos()
+                print("   Trabajos ya en la lista:", len(filas), "·", ", ".join(f"{seguro(v[1])}={v[0]}" for v in filas.values()))
+                ya = {v[1].strip() for v in filas.values()}
+                # Enviar los reportes que todavía no tienen trabajo
+                m.get_by_text("My Reports", exact=False).first.click()
+                pag.wait_for_timeout(5000)
+                arbol = marco_con("Recycle")
+                for im in arbol.locator("img").all():
                     try:
-                        with pag.expect_popup(timeout=20000) as espera_pop:
+                        if "plus" in (im.get_attribute("src") or "").lower():
+                            im.click(timeout=2000); pag.wait_for_timeout(1200)
+                    except Exception:
+                        pass
+                reps = arbol.locator("span[oncontextmenu]")
+                nombres = [reps.nth(k).inner_text().strip() for k in range(reps.count())]
+                enviados = 0
+                for k, nombre in enumerate(nombres):
+                    if nombre in ya:
+                        continue
+                    try:
+                        reps.nth(k).click(button="right")
+                        pag.wait_for_timeout(1200)
+                        with pag.expect_popup(timeout=20000) as ep:
                             arbol.get_by_text("Submit", exact=True).first.click()
-                        pop = espera_pop.value
+                        pop = ep.value
                         pop.wait_for_load_state("domcontentloaded", timeout=30000)
-                        pop.wait_for_timeout(5000)
-                        print("   Ventana de envío:", lugar(pop.url), "· marcos:", len(pop.frames))
-                        for f in pop.frames:
-                            for e in f.locator("input, select, button, textarea").all():
-                                try:
-                                    d = e.evaluate("x => [x.tagName, x.type || '', x.name || '', x.id || '', (x.tagName === 'SELECT' ? [...x.options].map(o => o.text + (o.selected ? '*' : '')).join('/') : (x.type === 'text' || x.type === 'hidden' ? '(valor de ' + (x.value || '').length + ')' : x.value || x.innerText || '')).slice(0, 120), x.checked ? 'marcado' : '']")
-                                    print("     control", " | ".join(str(v) for v in d))
-                                except Exception:
-                                    pass
-                            for linea in [l.strip() for l in (f.inner_text("body") or "").splitlines() if l.strip()][:40]:
-                                print("     texto:", re.sub(r"\\S+@\\S+", "(correo)", linea)[:120])
+                        pop.wait_for_timeout(4000)
+                        txt = pop.inner_text("body") or ""
+                        ok = "Submitted" in txt
+                        cols = re.search(r"Report Options:\s*:?\s*(.*)", txt)
+                        tiempo = re.search(r"Time Selection:\s*(.*)", txt)
+                        print(f"   Reporte {seguro(nombre)}:", "enviado" if ok else "NO enviado", "· columnas:", oculta(cols.group(1))[:900] if cols else "?", "· periodo:", oculta(tiempo.group(1))[:200] if tiempo else "?")
+                        enviados += ok
+                        pop.close()
                     except Exception as e:
-                        print("   No se abrió la ventana de envío (", type(e).__name__, ")")
+                        print(f"   Reporte {seguro(nombre)}: no se pudo enviar (", type(e).__name__, ")")
+                print("   Reportes enviados ahora:", enviados)
+
+                # Esperar a que terminen y bajar cada uno
+                carpeta = tempfile.mkdtemp()
+                hechos = set()
+                for vuelta in range(60):
+                    st, filas = estado_trabajos()
+                    listos = [n for n, v in filas.items() if v[0] == "Done" and n not in hechos]
+                    for n in listos:
+                        antes = len(bajadas)
+                        try:
+                            st.get_by_text(n, exact=True).first.click()
+                        except Exception as e:
+                            print("   No se pudo abrir el trabajo (", type(e).__name__, ")"); hechos.add(n); continue
+                        for _ in range(30):
+                            pag.wait_for_timeout(1000)
+                            if len(bajadas) > antes:
+                                break
+                        if len(bajadas) > antes:
+                            d = bajadas[-1]
+                            ruta = os.path.join(carpeta, n + ".txt")
+                            d.save_as(ruta)
+                            filas_txt = [l.rstrip("\n").split("\t") for l in open(ruta, encoding="latin-1") if l.strip()]
+                            print(f"   Bajado «{seguro(filas[n][1])}»: {os.path.getsize(ruta):,} bytes · filas {len(filas_txt):,} · columnas {len(filas_txt[0]) if filas_txt else 0}")
+                            for c in range(len(filas_txt[0]) if filas_txt else 0):
+                                vals = [f[c] for f in filas_txt if c < len(f)]
+                                forma = re.sub(r"[A-Za-zÁÉÍÓÚÑáéíóúñ]", "A", re.sub(r"\d", "9", vals[0]))[:24]
+                                num = sum(1 for v in vals if re.fullmatch(r"-?\d+(\.\d+)?", v.strip() or "x"))
+                                print(f"       col {c + 1}: forma {forma!r} · distintos {len(set(vals)):,} · numéricos {round(100 * num / len(vals))}%")
+                        else:
+                            print(f"   «{seguro(filas[n][1])}» terminó, pero al abrirlo no hubo descarga. Ventanas abiertas: {len(ctx.pages)}")
+                            for p in ctx.pages[1:]:
+                                print("     ventana:", lugar(p.url))
+                                for e in p.locator("input, select, button, a").all()[:40]:
+                                    try:
+                                        d = e.evaluate("x => [x.tagName, x.type || '', x.name || '', (x.innerText || x.value || '').slice(0, 40)]")
+                                        print("       control", " | ".join(str(v) for v in d))
+                                    except Exception:
+                                        pass
+                        for p in ctx.pages[1:]:
+                            try:
+                                p.close()
+                            except Exception:
+                                pass
+                        hechos.add(n)
+                    pendientes = [n for n, v in filas.items() if v[0] in ("Active", "Waiting", "Formatting", "?")]
+                    if vuelta % 3 == 0:
+                        print(f"   Espera {vuelta}: listos {len(hechos)} · pendientes {len(pendientes)} · estados:", dict(collections.Counter(v[0] for v in filas.values())))
+                    if not pendientes:
+                        break
+                    pag.wait_for_timeout(20000)
         aviso("Prueba de conexión terminada. Ver los pasos en el registro.")
         nav.close()
     return 0
