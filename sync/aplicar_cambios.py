@@ -780,7 +780,7 @@ def nombre_idiomas(o, w, regla):
     """Deja el mismo nombre en los dos idiomas, tomando el que ve el personal (español).
     regla: {"pares": [[id, huella]], "espacios": true}. Cada producto de la lista solo se toca si sus dos nombres
     siguen como estaban cuando se revisó (huella). "espacios": además, donde solo difieren en espacios de más.
-    No toca libros."""
+    No toca libros, salvo los de la lista cuando la regla trae "libros": true."""
     def leer(lote, lang):
         return {p["id"]: p for p in o.call("product.template", "read", [lote], {"fields": ["name", "categ_id"], "context": {"lang": lang}})}
 
@@ -800,7 +800,7 @@ def nombre_idiomas(o, w, regla):
             a, b = es[pid]["name"] or "", en[pid]["name"] or ""
             cat = as_text(es[pid].get("categ_id"))
             meta = limpio(a)
-            if not meta or "LIBROS" in cat.upper() or (a == meta and b == meta):
+            if not meta or (a == meta and b == meta) or ("LIBROS" in cat.upper() and not (huellas is not None and con_libros)):
                 saltados += 1
                 continue
             if huellas is not None and huellas.get(pid) != huella_nombres(a, b):
@@ -830,6 +830,7 @@ def nombre_idiomas(o, w, regla):
                     print(f"  No quedó igual #{pid}")
         return hechos, saltados, fallos
 
+    con_libros = bool(regla.get("libros"))   # solo para la lista revisada, nunca para la limpieza de espacios
     pares = {int(x[0]): x[1] for x in regla.get("pares") or []}
     ids = sorted(pares)
     h = s = f = 0
