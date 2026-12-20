@@ -340,7 +340,7 @@ function terminarCarga() {
   const d = dialogo(`<h2>Terminar carga</h2><p>Camión <b>${esc(CARGA.camion)}</b>: ${n} cajas cargadas.</p>
     ${pend.length ? `<p class="notice bad">Faltan ${pend.length} cajas de esta ruta:<br>${pend.slice(0, 12).map(c => `${esc(c.tienda)} · ${esc(c.traslado)} caja ${c.caja}`).join("<br>")}${pend.length > 12 ? "<br>…" : ""}</p><p class="small">Si salen en otro viaje, termina igual; quedan pendientes para la siguiente carga.</p>` : '<p class="notice good">Todas las cajas de la ruta están cargadas. ✓</p>'}
     ${n ? `<p>Al aceptar, las ${n} cajas quedan <b>a tu cargo</b> hasta que las entregues en cada tienda.</p>
-      <label class="f">Encargado del CEDIS que autoriza la salida (gafete o código)<input id="tDes" autocomplete="off" style="text-transform:uppercase;font:600 20px var(--f-mono)"></label><label class="f">PIN del encargado del CEDIS<input type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="PIN" style="font:600 20px var(--f-mono);letter-spacing:.3em" id="tDesPin"></label>` : ""}
+      <label class="f">Supervisor que autoriza la salida (gafete o código)<input id="tDes" autocomplete="off" style="text-transform:uppercase;font:600 20px var(--f-mono)"></label><label class="f">PIN del supervisor<input type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="PIN" style="font:600 20px var(--f-mono);letter-spacing:.3em" id="tDesPin"></label>` : ""}
     <p class="notice bad" id="tErr" hidden></p>
     <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="tNo">Seguir cargando</button><button type="submit">${n ? "Aceptar la carga" : "Terminar"}</button></div>`);
   $("tNo").onclick = () => d.close();
@@ -349,7 +349,7 @@ function terminarCarga() {
     e.preventDefault();
     if (n) {
       const pil = OP.codigo, des = limpio($("tDes").value).toUpperCase();
-      if (!des) { $("tErr").textContent = "Falta el código del encargado del CEDIS que autoriza la salida."; $("tErr").hidden = false; return; }
+      if (!des) { $("tErr").textContent = "Falta el código del supervisor que autoriza la salida."; $("tErr").hidden = false; return; }
       const bt = $("dlgForm").querySelector("[type=submit]"); bt.disabled = true;
       const datos = { piloto: pil, despacha: des, pinDespacha: $("tDesPin").value.trim(), camion: CARGA.camion, cajas: CARGA.hechas.map(h => ({ trasladoId: h.trasladoId, caja: h.caja })) };
       if ($("tSup")) { datos.autoriza = limpio($("tSup").value).toUpperCase(); datos.pinAutoriza = $("tSupPin").value.trim(); datos.motivo = $("tMot").value.trim(); }
