@@ -184,9 +184,9 @@ REPORTES = {
     },
     # Lo que hay hoy en cada tienda
     "piso": {
-        "carpetas": ["Business Unit Information", "Store Information", "Supplier Information", "Inventory", "Store Inventory", "Store Unique Modulars", "Store Dept Information"],
+        "carpetas": ["Business Unit Information", "Store Information", "Supplier Information", "Inventory", "Store Inventory", "Store On Hand", "Store In Transit", "Store In Whse", "Store On Order", "Store Unique Modulars"],
         "columnas": COMUN_COLS + ["• Store Name", "• Item Nbr", "• Vendor Stk Nbr", "• UPC", "• Item Desc 1", "• Unit Retail"],
-        "patrones": [r"Curr Str On Hand Qty$", r"Curr Str In Transit Qty$", r"Curr Str In Whse Qty$", r"Curr Str On Order Qty$", r"Curr Traited Store/Item", r"Curr Valid Store/Item"],
+        "patrones": [r"Curr Str On Hand Qty$", r"Curr Str In Transit Qty$", r"Curr Str In Whse Qty$", r"Curr Str On Order Qty$", r"Curr Traited Store", r"Curr Valid Store"],
         "tiempo": "• Time Range 1 Last Week",
     },
 }
