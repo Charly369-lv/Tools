@@ -215,6 +215,20 @@ def abrir_asistente(pag):
     return cr
 
 
+def expande(cr, nombre_marco, llamada):
+    """Abre una carpeta del asistente, esperando a que su marco termine de cargar."""
+    for intento in range(4):
+        f = nm(cr, nombre_marco)
+        try:
+            f.wait_for_function("typeof Expand === 'function' && typeof LoadContent === 'function'", timeout=15000)
+            f.evaluate("() => " + llamada)
+            return
+        except Exception as ex:
+            D("   (carpeta aún no lista:", nombre_marco, type(ex).__name__, "· intento", intento + 1, ")")
+            cr.wait_for_timeout(4000)
+    raise RuntimeError("no cargó " + nombre_marco)
+
+
 def construir(cr, nombre, cfg):
     """Arma el reporte en el asistente y lo envía. Devuelve el número de trabajo."""
     menu = nm(cr, "menu")
@@ -222,7 +236,7 @@ def construir(cr, nombre, cfg):
     # Paso 1: país
     clic_izq("Country Selection", "Country")
     cr.wait_for_timeout(5000)
-    nm(cr, "F290_frame").evaluate("() => Expand('68F290','68','',1)")
+    expande(cr, "F290_frame", "Expand('68F290','68','',1)")
     cr.wait_for_timeout(6000)
     nm(cr, "F290_frame").get_by_text("• Is Like", exact=True).first.click(timeout=5000)
     cr.wait_for_timeout(4000)
@@ -238,7 +252,7 @@ def construir(cr, nombre, cfg):
     clic_izq("Report Columns", "Report Columns")
     cr.wait_for_timeout(5000)
     f2 = "F2000010_frame"
-    nm(cr, f2).evaluate("() => Expand('K1_ITM_SDF2000010','K1_ITM_SD','',1)")
+    expande(cr, f2, "Expand('K1_ITM_SDF2000010','K1_ITM_SD','',1)")
     cr.wait_for_timeout(6000)
     doble(cr, f2, "Item Information")
     cr.wait_for_timeout(6000)
@@ -248,7 +262,7 @@ def construir(cr, nombre, cfg):
         except Exception as ex:
             D("FALLO carpeta", carpeta, type(ex).__name__)
         cr.wait_for_timeout(6000)
-    nm(cr, f2).evaluate("() => Expand('K1_SalesPOS_SDF2000010','K1_SalesPOS_SD','',1)")
+    expande(cr, f2, "Expand('K1_SalesPOS_SDF2000010','K1_SalesPOS_SD','',1)")
     cr.wait_for_timeout(6000)
     disponibles = [x.strip() for x in (nm(cr, f2).inner_text("body") or "").splitlines() if x.strip()]
     D("COLUMNAS disponibles", nombre, ":", " ; ".join(disponibles))
@@ -287,7 +301,7 @@ def construir(cr, nombre, cfg):
     cr.wait_for_timeout(4000)
     clic_izq("Time Range 1", "Time Range 1")
     cr.wait_for_timeout(6000)
-    nm(cr, "F1000010_frame").evaluate("() => Expand('FuzzyF1000010','Fuzzy','',1)")
+    expande(cr, "F1000010_frame", "Expand('FuzzyF1000010','Fuzzy','',1)")
     cr.wait_for_timeout(7000)
     doble(cr, "F1000010_frame", cfg["tiempo"])
     cr.wait_for_timeout(3000)
@@ -296,7 +310,7 @@ def construir(cr, nombre, cfg):
     cr.wait_for_timeout(4000)
     clic_izq("Store Groups", "Stores")
     cr.wait_for_timeout(6000)
-    nm(cr, "F101025_frame").evaluate("() => Expand('DSS0F101025','DSS0','',1)")
+    expande(cr, "F101025_frame", "Expand('DSS0F101025','DSS0','',1)")
     cr.wait_for_timeout(7000)
     try:
         D("PASO TIENDAS izquierda:", " ; ".join(x.strip() for x in (marco(cr, "Bot_Wiz_Left", "Store Groups").inner_text("body") or "").splitlines() if x.strip())[:600])
@@ -309,7 +323,7 @@ def construir(cr, nombre, cfg):
     cr.wait_for_timeout(4000)
     clic_izq("Acct Depts", "Acct Depts")
     cr.wait_for_timeout(7000)
-    nm(cr, "F1010124_frame").evaluate("() => Expand('D3commaD53commaD73F1010124','D3commaD53commaD73','',1)")
+    expande(cr, "F1010124_frame", "Expand('D3commaD53commaD73F1010124','D3commaD53commaD73','',1)")
     cr.wait_for_timeout(7000)
     for dep in ("03 STATIONERY AND BOOKS", "53 CARDS / BOOKS / MAGAZINES", "73 BOOKS/MAGAZINES/SUB DEPARTMENT"):
         doble(cr, "F1010124_frame", dep)
