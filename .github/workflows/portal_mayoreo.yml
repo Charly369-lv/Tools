@@ -8,6 +8,10 @@ on:
         description: "Solo estos reportes (vacío = los de la noche)"
         required: false
         default: ""
+      cancelar:
+        description: "Números de trabajo a quitar de la fila"
+        required: false
+        default: ""
   schedule:
     - cron: "10 7 * * *"
 
@@ -42,6 +46,7 @@ jobs:
           P_ENVIAR: "no"
           P_PLANTILLA: si
           P_SOLO: ${{ inputs.solo }}
+          P_CANCELAR: ${{ inputs.cancelar }}
           PYTHONUNBUFFERED: "1"
           CLAVE_EXISTENCIAS: ${{ secrets.CLAVE_EXISTENCIAS }}
         run: python .github/scripts/portal_mayoreo.py

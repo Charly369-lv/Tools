@@ -510,9 +510,68 @@ def guardar_cifrado(paquete, ruta):
     return True
 
 
+def cancelar_trabajos(pag, ctx, ids):
+    """Quita de la fila del portal los trabajos indicados (solo esos)."""
+    pag.on("dialog", lambda d: (D("AVISO:", d.type, d.message[:300]), d.accept()))
+    st, filas = leer_estado(pag)
+    D("ANTES:", " || ".join(" | ".join(c[1:5]) for c in filas[:14]))
+    for f in pag.frames:
+        if "tatus" not in f.url:
+            continue
+        try:
+            d = f.evaluate("""() => [...document.querySelectorAll('input, button, a, img[onclick], span[onclick], td[onclick]')].map(x => [x.tagName, x.type || '', x.name || x.id || '', (x.value || x.innerText || x.title || x.alt || '').trim().slice(0, 30), (x.getAttribute('onclick') || x.getAttribute('href') || '').slice(0, 90)].join(' | ')).filter(t => !/GetFile|ChangeBackground/.test(t)).slice(0, 60)""")
+            D("--- marco", f.url.split("/")[-1][:60])
+            for x in d:
+                D("    ", x)
+        except Exception:
+            pass
+    if not st:
+        return
+    marcados = 0
+    for tr in st.locator("tr").all():
+        c = [" ".join((x.inner_text() or "").split()) for x in tr.locator("td").all()]
+        if 5 <= len(c) <= 14 and c[1] in ids:
+            caja = tr.locator("input[type=checkbox]")
+            D("fila", c[1], c[2], c[3], "· casillas", caja.count(), "· html", tr.evaluate("x => x.outerHTML.slice(0, 500)"))
+            if caja.count():
+                caja.first.check()
+                marcados += 1
+    D("marcados:", marcados)
+    if marcados != len(ids) or not marcados:
+        D("No se marcó exactamente lo pedido; no se borra nada")
+        return
+    hecho = False
+    for f in pag.frames:
+        if "tatus" not in f.url:
+            continue
+        for sel in ("input[type=button]", "input[type=submit]", "button", "a", "img"):
+            for e in f.locator(sel).all():
+                try:
+                    t = (e.get_attribute("value") or e.inner_text() or e.get_attribute("title") or e.get_attribute("alt") or "").strip()
+                except Exception:
+                    continue
+                if re.fullmatch(r"(?i)(delete|cancel|remove)( selected| request| job)?s?", t):
+                    D("clic en", t, "de", f.url.split("/")[-1][:40])
+                    e.click(timeout=8000)
+                    hecho = True
+                    break
+            if hecho:
+                break
+        if hecho:
+            break
+    pag.wait_for_timeout(8000)
+    st, filas = leer_estado(pag)
+    D("DESPUÉS:", " || ".join(" | ".join(c[1:5]) for c in filas[:14]))
+    print("   Cancelación:", "hecha" if hecho and not any(c[1] in ids for c in filas) else "no se pudo confirmar", flush=True)
+
+
 def bajar_datos(pag, ctx):
     import json, gzip, time, datetime
     ctx.on("page", lambda p: p.on("download", BAJADAS.append))
+    quitar = [x for x in os.environ.get("P_CANCELAR", "").replace(" ", "").split(",") if x.isdigit()]
+    if quitar:
+        cancelar_trabajos(pag, ctx, quitar)
+        return False
     limite = time.time() + 12 * 60
     ahora = datetime.datetime.utcnow() - datetime.timedelta(hours=6)
     solo = [x for x in os.environ.get("P_SOLO", "").split(",") if x]
