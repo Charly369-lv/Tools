@@ -212,7 +212,7 @@ def pasos(cr):
     intenta(cr, "paso 2: abrir Item", lambda: nm(cr, f2).evaluate("() => Expand('K1_ITM_SDF2000010','K1_ITM_SD','',1)"), 6000)
     intenta(cr, "paso 2: abrir Item 2", lambda: doble(cr, f2, "Item Information"), 6000)
     intenta(cr, "paso 2: abrir POS", lambda: nm(cr, f2).evaluate("() => Expand('K1_SalesPOS_SDF2000010','K1_SalesPOS_SD','',1)"), 6000)
-    for col in ("• Store Nbr", "• Item Nbr", "• POS Qty", "• POS Sales"):
+    for col in ("• Country Code", "• Store Nbr", "• Item Nbr", "• POS Qty", "• POS Sales"):
         intenta(cr, "paso 2: columna " + col, lambda c=col: doble(cr, f2, c), 2500)
     # Paso 5: fechas
     intenta(cr, "paso 5: menú", lambda: menu.evaluate("() => setMenu(5)"))
