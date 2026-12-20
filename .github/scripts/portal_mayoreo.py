@@ -252,10 +252,10 @@ def main():
                         for k in range(cand.count()):
                             e = cand.nth(k)
                             print("     candidato en", lugar(fq.url).split("/")[-1][:30], "· visible:", e.is_visible(), "·", e.evaluate("x => x.tagName + ' ' + (x.getAttribute('onclick') || x.getAttribute('href') || (x.parentElement.getAttribute('onclick') || '')).slice(0, 90)"))
-                            if cr is None and e.is_visible():
+                            if cr is None:
                                 try:
-                                    with pag.expect_popup(timeout=15000) as ep:
-                                        e.click(timeout=5000)
+                                    with pag.expect_popup(timeout=20000) as ep:
+                                        e.evaluate("x => x.click()")
                                     cr = ep.value
                                 except Exception as ex:
                                     print("     sin ventana (", type(ex).__name__, ") · páginas:", len(ctx.pages), "· marcos:", ", ".join(lugar(f.url).split("/")[-1][:28] for f in pag.frames))
