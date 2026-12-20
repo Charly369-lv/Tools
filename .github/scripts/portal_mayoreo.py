@@ -326,6 +326,12 @@ def main():
                         vistos = []
                         oye = lambda r: vistos.append((r.status, r.url.split("?")[0].split("/")[-1][:40], (r.headers.get("content-type") or "")[:30], r))
                         ctx.on("response", oye)
+                        if idx == 0:
+                            for fn in ("GetFile", "ChangeBackground"):
+                                try:
+                                    print("     función", fn, ":", oculta(" ".join(st.evaluate(f"() => {fn}.toString()").split()))[:1800])
+                                except Exception as e:
+                                    print("     función", fn, "no disponible")
                         sp.nth(1).click(timeout=8000)
                         pag.wait_for_timeout(7000)
                         ctx.remove_listener("response", oye)
