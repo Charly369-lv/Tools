@@ -184,9 +184,9 @@ REPORTES = {
     },
     # Lo que hay hoy en cada tienda
     "piso": {
-        "carpetas": ["Business Unit Information", "Store Information", "Supplier Information", "Inventory", "Store Specific", "Item Codes and Flags"],
-        "columnas": COMUN_COLS + ["• Store Name", "• Item Nbr", "• Vendor Stk Nbr", "• UPC", "• Item Desc 1",
-                                  "• Curr Str On Hand Qty", "• Curr Str In Transit Qty", "• Curr Str In Whse Qty", "• Curr Str On Order Qty", "• Unit Retail"],
+        "carpetas": ["Business Unit Information", "Store Information", "Supplier Information", "Inventory", "Store Inventory", "Store Unique Modulars", "Store Dept Information"],
+        "columnas": COMUN_COLS + ["• Store Name", "• Item Nbr", "• Vendor Stk Nbr", "• UPC", "• Item Desc 1", "• Unit Retail"],
+        "patrones": [r"Curr Str On Hand Qty$", r"Curr Str In Transit Qty$", r"Curr Str In Whse Qty$", r"Curr Str On Order Qty$", r"Curr Traited Store/Item", r"Curr Valid Store/Item"],
         "tiempo": "• Time Range 1 Last Week",
     },
 }
@@ -243,7 +243,14 @@ def construir(cr, nombre, cfg):
     disponibles = [x.strip() for x in (nm(cr, f2).inner_text("body") or "").splitlines() if x.strip()]
     D("COLUMNAS disponibles", nombre, ":", " ; ".join(disponibles))
     puestas = []
-    for col in cfg["columnas"]:
+    extra = []
+    for pat in cfg.get("patrones", []):
+        hall = [d for d in disponibles if re.search(pat, d)]
+        if hall:
+            extra.append(hall[0])
+        else:
+            D("FALTA patrón", pat)
+    for col in cfg["columnas"] + extra:
         if col not in disponibles:
             D("FALTA columna", col)
             continue
@@ -253,6 +260,9 @@ def construir(cr, nombre, cfg):
         except Exception as ex:
             D("FALLO columna", col, type(ex).__name__)
         cr.wait_for_timeout(2000)
+    if cfg.get("patrones") and not any("On Hand" in c for c in puestas):
+        D("SIN columna de existencia; no se envía", nombre)
+        return None, puestas
     # Paso 5: fechas
     menu.evaluate("() => setMenu(5)")
     cr.wait_for_timeout(4000)
@@ -400,13 +410,18 @@ def armar(ventas, piso, cols_piso):
         if e["pri"] is None or w < e["pri"]:
             e["pri"] = w
     idx = {c: k for k, c in enumerate(cols_piso)}
-    g = lambda f, c: f[idx[c]].strip() if c in idx and idx[c] < len(f) else ""
+    def g(f, c):
+        k = idx.get(c)
+        if k is None:
+            k = next((v for n, v in idx.items() if c.lstrip("• ") in n), None)
+        return f[k].strip() if k is not None and k < len(f) else ""
     nombres, filas, vistos = {}, [], set()
     for f in piso:
         t, it = g(f, "• Store Nbr"), g(f, "• Item Nbr")
         if not t or not it:
             continue
         nombres[t] = g(f, "• Store Name") or nombres.get(t, "")
+        tra, val = g(f, "Curr Traited Store/Item"), g(f, "Curr Valid Store/Item")
         oh = max(0, round(num(g(f, "• Curr Str On Hand Qty"))))
         ec = max(0, round(num(g(f, "• Curr Str In Transit Qty")) + num(g(f, "• Curr Str In Whse Qty")) + num(g(f, "• Curr Str On Order Qty"))))
         e = V.get((t, it))
@@ -416,15 +431,16 @@ def armar(ventas, piso, cols_piso):
         dias = (hoy - fin_sem[e["ult"]]).days if e and e["ult"] else None
         pri = fin_sem[e["pri"]].isoformat() if e and e["pri"] else ""
         filas.append([t, it, g(f, "• UPC"), g(f, "• Vendor Stk Nbr"), g(f, "• Item Desc 1"), oh, ec, round(num(g(f, "• Unit Retail")), 2),
-                      dias, round(e["u4"] / 4, 2) if e else 0, round(e["u13"]) if e else 0, round(e["u52"]) if e else 0, pri])
+                      dias, round(e["u4"] / 4, 2) if e else 0, round(e["u13"]) if e else 0, round(e["u52"]) if e else 0, pri,
+                      (1 if num(tra) > 0 else 0) if tra != "" else None, (1 if num(val) > 0 else 0) if val != "" else None])
     # Agotados que venden y ya no salen en el inventario
     for (t, it), e in V.items():
         if (t, it) in vistos or e["u13"] <= 0:
             continue
-        filas.append([t, it, e["upc"], e["plu"], "", 0, 0, 0, (hoy - fin_sem[e["ult"]]).days, round(e["u4"] / 4, 2), round(e["u13"]), round(e["u52"]), fin_sem[e["pri"]].isoformat()])
+        filas.append([t, it, e["upc"], e["plu"], "", 0, 0, 0, (hoy - fin_sem[e["ult"]]).days, round(e["u4"] / 4, 2), round(e["u13"]), round(e["u52"]), fin_sem[e["pri"]].isoformat(), None, None])
     return {"v": 1, "gen": datetime.datetime.utcnow().isoformat(timespec="seconds") + "Z", "al": hoy.isoformat(), "hasta": fin.isoformat(),
             "semanas": len(semanas), "t": nombres,
-            "c": ["tienda", "item", "upc", "plu", "desc", "oh", "ec", "precio", "dias", "vs", "u13", "u52", "pri"], "f": filas}
+            "c": ["tienda", "item", "upc", "plu", "desc", "oh", "ec", "precio", "dias", "vs", "u13", "u52", "pri", "tra", "val"], "f": filas}
 
 
 def bajar_datos(pag, ctx):
