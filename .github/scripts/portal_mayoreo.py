@@ -214,19 +214,44 @@ def main():
         if m:
             m.get_by_text("My Reports", exact=False).first.click()
             pag.wait_for_timeout(6000)
-            # La lista de reportes guardados es un árbol: se abre cada carpeta antes de contar
+            # Nombres de reportes: en el registro público solo salen completos los que usan palabras comunes
+            COMUNES = set("bot ventas venta inventario forecast fill rate gt mensual semanal diario cuadre existencias reporte reportes final y de v vj nuevo bueno copia copy 1 2 3 4 5 6 7 8 9".split())
+            def seguro(n):
+                p = re.findall(r"[\wáéíóúñ]+", n.lower())
+                return n.strip() if p and all(x in COMUNES or x.isdigit() for x in p) else f"(otro nombre, {len(p)} palabras)"
+            arbol = None
             for f in pag.frames:
                 try:
-                    for mas in f.locator("img[src*='plus'], img[alt='+'], span:text-is('+')").all()[:12]:
-                        if mas.is_visible():
-                            mas.click(timeout=3000)
-                            pag.wait_for_timeout(1500)
+                    if f.get_by_text("Recycle", exact=False).count():
+                        arbol = f
                 except Exception:
                     pass
-            print("   Marcos ahora:", len(pag.frames), "· imágenes de árbol:", sum(f.locator("img").count() for f in pag.frames))
-            for nombre in ("Ventas", "Inventario", "Forecast", "Fill Rate", "Recycle", "Reports"):
-                n = sum(f.get_by_text(nombre, exact=False).count() for f in pag.frames)
-                print(f"   Textos con «{nombre}»:", n)
+            print("   Marco de la lista:", "encontrado" if arbol else "no encontrado")
+            if arbol:
+                # Abrir las carpetas (los signos + son imágenes) y volver a mirar
+                for vuelta in range(2):
+                    for im in arbol.locator("img").all():
+                        try:
+                            src = (im.get_attribute("src") or "").lower()
+                            if "plus" in src or "closed" in src or "collapsed" in src:
+                                im.click(timeout=2000)
+                                pag.wait_for_timeout(1200)
+                        except Exception:
+                            pass
+                fuentes = sorted({(im.get_attribute("src") or "").split("/")[-1].split("?")[0] for im in arbol.locator("img").all()})
+                print("   Imágenes del árbol:", ", ".join(fuentes)[:300])
+                info = arbol.evaluate("""() => {
+                    const out = [];
+                    for (const e of document.querySelectorAll('a, span, div, td')) {
+                        if (e.children.length > 1) continue;
+                        const t = (e.innerText || '').trim();
+                        if (!t || t.length > 60) continue;
+                        out.push([e.tagName, e.className || '', e.id ? 'id' : '', Object.keys(e.attributes).map(k => e.attributes[k].name).filter(n => n.startsWith('on')).join('+'), t]);
+                    }
+                    return out.slice(0, 80);
+                }""")
+                for tag, cls, tid, ev, t in info:
+                    print("     nodo", tag, "| clase:", cls[:30], "| eventos:", ev or "-", "|", seguro(t))
         aviso("Prueba de conexión terminada. Ver los pasos en el registro.")
         nav.close()
     return 0
