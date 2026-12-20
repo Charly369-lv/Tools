@@ -13,44 +13,37 @@
 <body>
 <header class="bar"><div class="wrap">
   <a href="../"><img src="../../checador/logo.png" alt="De Museo, volver a Descuentos" width="800" height="143"></a>
-  <nav aria-label="Secciones del manual"><a href="#leer">Leer</a><a href="#filtrar">Filtrar</a><a href="#excel">Excel</a><a href="#problemas">Si algo falla</a></nav>
+  <nav aria-label="Secciones del manual"><a href="#mirar">Qué mirar primero</a><a href="#filtrar">Filtrar</a><a href="#cajeros">Por cajero</a><a href="#regalados">Regalados</a><a href="#excel">Excel</a><a href="#problemas">Si algo falla</a></nav>
 </div></header>
 
 <main class="wrap">
   <div class="hero">
     <div class="copy">
-      <h1>Dónde se van los descuentos</h1>
-      <p class="lead">Muestra cuánto se descuenta en caja a PVP, en qué tienda, quién lo da, con qué motivo y qué se regala al 100 %.</p>
-      <div class="acts"><a class="btn" href="../">Abrir la app</a><a class="btn alt" href="#leer">Cómo se usa</a></div>
+      <h1>A dónde se van los descuentos</h1>
+      <p class="lead">Muestra cuánto se descuenta en caja, en qué tienda, quién lo da, con qué motivo y qué productos salieron regalados. Todo se mide a PVP.</p>
+      <div class="acts"><a class="btn" href="../">Abrir Descuentos</a><a class="btn alt" href="#mirar">Qué mirar primero</a></div>
     </div>
-    <div>
-      <div class="head"><h2>Antes de empezar</h2><p class="muted">Quién la usa: gerencia y finanzas.</p></div>
-      <ul class="keys"><li><span class="k">1</span><p>La <b>clave de existencias</b>.</p></li><li><span class="k">2</span><p>Los datos son del sistema y se actualizan cada noche.</p></li><li><span class="k">3</span><p>El motivo lo escribe el cajero a mano: la app lo agrupa (las formas de un mismo banco salen como Banco GTC).</p></li></ul>
-    </div>
+    <figure class="shot"><img src="pantalla.jpg" width="1080" height="817" alt="Descuentos: filtros de período, tienda y motivo; cinco totales; y la tabla por tienda con lo descontado, el porcentaje de la venta y los regalados." loading="lazy"><figcaption>Los datos de las capturas son de ejemplo.</figcaption></figure>
   </div>
 
-  <section id="leer">
-    <div class="head"><h2>Qué mirar primero</h2></div>
-    <ul class="keys"><li><span class="k">1</span><p><b>Regalados (100 %):</b> productos que salieron sin cobrar. Cada uno debería tener un motivo claro.</p></li><li><span class="k">2</span><p><b>Sin motivo:</b> en rojo si pasa del 20 % de las líneas. Es la tienda o el cajero que no está justificando.</p></li><li><span class="k">3</span><p><b>% de la venta:</b> cuánto pesa el descuento contra lo que vendió la tienda.</p></li></ul>
-  </section>
-  <section id="filtrar">
-    <div class="head"><h2>Ver una tienda o un motivo</h2></div>
-    <ol class="steps"><li><span class="n">1</span><h3>Elige el período</h3><p>7, 30 o 90 días, este mes o el anterior.</p></li><li><span class="n">2</span><h3>Toca una tienda</h3><p>en la tabla Por tienda. Todo lo demás se filtra a esa tienda; tócala otra vez para quitar.</p></li><li><span class="n">3</span><h3>Toca un motivo</h3><p>para ver qué tiendas y cajeros lo usan más.</p></li></ol>
-  </section>
-  <section id="excel">
-    <div class="head"><h2>Para revisar a fondo</h2></div>
-    <ul class="keys"><li><span class="k">1</span><p><b>Descargar Excel:</b> por tienda, por motivo, por cajero y la lista de regalados, con los filtros que tengas puestos.</p></li><li><span class="k">2</span><p><b>Motivos sin agrupar:</b> al final de la página; si un texto se repite mucho, se agrega a un grupo.</p></li></ul>
-  </section>
+  <section id="antes"><div class="head"><h2>Antes de empezar</h2><p class="muted">La usan gerencia y finanzas.</p></div><ul class="keys"><li><span class="k">1</span><p>Necesitas la clave de existencias. Se pide una vez en cada equipo.</p></li><li><span class="k">2</span><p>Los datos son del sistema y se actualizan cada noche. Cubren los últimos 90 días.</p></li><li><span class="k">3</span><p>El valor de cada descuento es precio de venta × unidades × porcentaje de descuento.</p></li><li><span class="k">4</span><p>El motivo lo escribe el cajero a mano. La app junta las distintas formas de escribir lo mismo en un solo grupo.</p></li></ul></section>
 
-  <section id="problemas">
-    <div class="head"><h2>Si algo falla</h2></div>
-    <dl class="fail"><div><dt>Clave incorrecta</dt><dd>Es la clave de existencias, la misma del Checador y Resurtido. Pídela a gerencia.</dd></div><div><dt>Un cajero sale como usuario de la tienda</dt><dd>Esa caja no usa inicio por empleado con PIN. Para saber quién dio el descuento, cada cajero debe entrar con su empleado.</dd></div></dl>
-  </section>
+  <section id="mirar"><div class="head"><h2>Qué mirar primero</h2></div><table><thead><tr><th>Total</th><th>Qué cuenta</th><th>Cuándo preocuparse</th></tr></thead><tbody><tr><td><b>Descontado a PVP</b></td><td>Todo lo descontado en el período y cuánto pesa contra la venta.</td><td>Si el porcentaje de la venta sube de un mes a otro.</td></tr><tr><td><b>Sin motivo</b></td><td>Líneas con descuento donde el cajero no escribió por qué.</td><td>Se pone en rojo cuando pasa de 20 % de las líneas.</td></tr><tr><td><b>De más del 25 %</b></td><td>Descuentos grandes.</td><td>Cada uno debería tener un motivo claro.</td></tr><tr><td><b>Regalados (100 %)</b></td><td>Productos que salieron sin cobrar.</td><td>Siempre. Revisa la lista uno por uno.</td></tr></tbody></table></section>
+
+  <section id="filtrar"><div class="head"><h2>Ver una tienda o un motivo</h2></div><ol class="steps"><li><span class="n">1</span><h3>Elige el período</h3><p>Últimos 7, 30 o 90 días, este mes o el mes anterior.</p></li><li><span class="n">2</span><h3>Toca una tienda</h3><p>En la tabla «Por tienda». Todo lo demás cambia para mostrar solo esa tienda. Tócala otra vez para volver a todas.</p></li><li><span class="n">3</span><h3>Toca un motivo</h3><p>En la tabla «Por motivo». «Quitar filtros» deja todo como al inicio.</p></li></ol><div style="margin-top:40px"><figure class="shot"><img src="motivos.jpg" width="1080" height="346" alt="Tablas «Por motivo» y «Por tamaño del descuento», con una barra que muestra cuánto pesa cada fila." loading="lazy"><figcaption>Toca un motivo para ver qué tiendas y cajeros lo usan más.</figcaption></figure></div></section>
+
+  <section id="cajeros"><div class="split"><figure class="shot"><img src="cajeros.jpg" width="1080" height="478" alt="Tabla «Por cajero» de una tienda: lo descontado, las líneas, el promedio, el porcentaje sin motivo y los regalados de cada persona." loading="lazy"></figure><div><div class="head"><h2>Por cajero</h2></div><ul class="keys"><li><span class="k">1</span><p>Cada fila es quien cobró la venta: el empleado, si la caja entra con PIN, o el usuario de la tienda si no.</p></li><li><span class="k">2</span><p>Compara el promedio y el porcentaje sin motivo entre cajeros de la misma tienda. El que se aparta mucho es al que hay que preguntarle.</p></li><li><span class="k">3</span><p>La columna «Regalados» en rojo lleva a la lista de abajo.</p></li></ul></div></div></section>
+
+  <section id="regalados"><div class="head"><h2>Productos regalados</h2></div><figure class="shot"><img src="regalados.jpg" width="1080" height="485" alt="Lista de productos regalados con fecha, tienda, cajero, producto, valor a PVP y el motivo escrito; varios dicen «Sin motivo» en rojo." loading="lazy"></figure><div style="margin-top:32px"><p>Es la lista de todo lo que salió con 100 % de descuento: fecha, tienda, cajero, producto y lo que el cajero escribió. Los que dicen «Sin motivo» en rojo son los primeros que hay que aclarar con la tienda.</p></div><p class="note" style="margin-top:24px">Al final de la página está «Motivos que no se pudieron agrupar». Si un texto se repite mucho ahí, avisa para que se agregue a un grupo.</p></section>
+
+  <section id="excel"><div class="head"><h2>Descargar Excel</h2></div><p>El Excel trae cuatro hojas: por tienda, por motivo, por cajero y la lista de regalados. Lleva los filtros que tengas puestos en ese momento.</p></section>
+
+  <section id="problemas"><div class="head"><h2>Si algo falla</h2></div><dl class="fail"><div><dt>Clave incorrecta</dt><dd>Es la clave de existencias, la misma del Checador y de Resurtido. Pídela a gerencia.</dd></div><div><dt>Un cajero sale como usuario de la tienda</dt><dd>Esa caja no usa inicio por empleado con PIN. Para saber quién dio el descuento, cada cajero debe entrar con su empleado.</dd></div><div><dt>Un motivo sale en «Otro»</dt><dd>El texto que escribió el cajero no coincide con ningún grupo. Se ve en «Motivos que no se pudieron agrupar».</dd></div></dl></section>
 </main>
 
 <footer><div class="wrap">
-  <div><h2>Listo para revisar</h2><p>Empieza por los regalados y la tienda con más % sin motivo.</p></div>
-  <a class="btn" href="../">Abrir la app</a>
+  <div><h2>Empieza por los regalados</h2><p>Después, la tienda con más descuentos sin motivo.</p></div>
+  <a class="btn" href="../">Abrir Descuentos</a>
 </div></footer>
 </body>
 </html>

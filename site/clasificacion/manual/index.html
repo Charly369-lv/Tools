@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Manual de Revisión de clasificación De Museo: cómo revisar categorías, autores y editoriales de los libros en el sistema.">
+<meta name="description" content="Manual de Revisión de clasificación De Museo: revisar la categoría, los autores y las editoriales de los libros y escribir las correcciones en el sistema.">
 <meta name="robots" content="noindex,nofollow">
 <link rel="icon" href="../../favicon-32.png" sizes="32x32">
 <title>Manual · Revisión de clasificación</title>
@@ -13,44 +13,37 @@
 <body>
 <header class="bar"><div class="wrap">
   <a href="../"><img src="../../checador/logo.png" alt="De Museo, volver a Revisión de clasificación" width="800" height="143"></a>
-  <nav aria-label="Secciones del manual"><a href="#pestanas">Pestañas</a><a href="#decidir">Decidir</a><a href="#odoo">Al sistema</a><a href="#problemas">Si algo falla</a></nav>
+  <nav aria-label="Secciones del manual"><a href="#pestanas">Pestañas</a><a href="#categorias">Categorías</a><a href="#autores">Autores</a><a href="#escribir">Escribir</a><a href="#bazar">Bazar</a><a href="#problemas">Si algo falla</a></nav>
 </div></header>
 
 <main class="wrap">
   <div class="hero">
     <div class="copy">
-      <h1>El sistema bien clasificado</h1>
-      <p class="lead">Compara la categoría de cada libro con lo que dice la pestaña Metadatos. Tú decides y la app prepara los cambios para el sistema.</p>
-      <div class="acts"><a class="btn" href="../">Abrir la app</a><a class="btn alt" href="#pestanas">Cómo se usa</a></div>
+      <h1>Cada libro en su sección</h1>
+      <p class="lead">Revisa, en los libros con existencia, que la categoría, el autor y la editorial estén bien escritos en el sistema. Tú decides cada cambio y la app lo escribe cuando confirmas.</p>
+      <div class="acts"><a class="btn" href="../">Abrir Revisión de clasificación</a><a class="btn alt" href="#pestanas">Las cuatro pestañas</a></div>
     </div>
-    <div>
-      <div class="head"><h2>Antes de empezar</h2><p class="muted">Quién la usa: gerencia.</p></div>
-      <ul class="keys"><li><span class="k">1</span><p>La <b>clave de existencias</b>.</p></li><li><span class="k">2</span><p>Mientras revisas, el sistema no cambia. Solo cambia cuando tocas <b>Escribir en el sistema…</b> y confirmas.</p></li></ul>
-    </div>
+    <figure class="shot"><a href="categorias.jpg" title="Ver la captura en grande"><img src="categorias.jpg" width="1080" height="814" alt="Revisión de clasificación, pestaña Categorías: cuadros con el conteo por situación y la tabla «Combinaciones que más se repiten»." loading="lazy"></a><figcaption>Los datos de las capturas son de ejemplo.</figcaption></figure>
   </div>
 
-  <section id="pestanas">
-    <div class="head"><h2>Las cuatro pestañas</h2></div>
-    <ul class="keys"><li><span class="k">1</span><p><b>Categorías:</b> la subcategoría del sistema contra la que sugiere Metadatos.</p></li><li><span class="k">2</span><p><b>Autores:</b> el mismo autor escrito de varias formas.</p></li><li><span class="k">3</span><p><b>Editoriales:</b> el mismo sello escrito de varias formas.</p></li><li><span class="k">4</span><p><b>Recuperar bazar:</b> la categoría que tenían los libros antes de pasar a Bazar 1, 2 o 3.</p></li></ul>
-  </section>
-  <section id="decidir">
-    <div class="head"><h2>Decidir rápido</h2></div>
-    <ol class="steps"><li><span class="n">1</span><h3>Mira las combinaciones</h3><p><b>Combinaciones que más se repiten</b> corrige muchos libros de una vez.</p></li><li><span class="n">2</span><h3>Decide</h3><p><b>Dejar la actual</b>, <b>La de Metadatos</b> u otra.</p></li><li><span class="n">3</span><h3>Usa la confianza alta</h3><p><b>Aceptar todas las sugerencias de confianza alta</b> ahorra tiempo.</p></li></ol>
-  </section>
-  <section id="odoo">
-    <div class="head"><h2>Escribir lo aprobado en el sistema</h2></div>
-    <ol class="steps"><li><span class="n">1</span><h3>Guarda tu llave</h3><p>La primera vez en cada equipo, abre <b>Llave para escribir</b> y pega la llave que te da el administrador. Sin ella la app solo revisa.</p></li><li><span class="n">2</span><h3>Revisa y confirma</h3><p><b>Escribir en el sistema…</b> te muestra cuántos productos, autores y editoriales cambian. Los libros de bazar solo se cambian si marcas la casilla.</p></li><li><span class="n">3</span><h3>Espera</h3><p>Verás el avance (enviado, en cola, escribiendo, resultado) y, al terminar, cuántos productos cambiaron o el motivo si algo falló. Si recargas la página, retoma el seguimiento. Si alguien cambió un producto mientras tanto, ese no se toca. Queda un registro para deshacer.</p></li></ol>
-  </section>
+  <section id="antes"><div class="head"><h2>Antes de empezar</h2><p class="muted">La usa gerencia.</p></div><ul class="keys"><li><span class="k">1</span><p>Necesitas la clave de existencias. Se pide una vez en cada equipo.</p></li><li><span class="k">2</span><p>Mientras revisas, el sistema no cambia. Solo cambia cuando tocas «Escribir en el sistema…» y confirmas.</p></li><li><span class="k">3</span><p>La lista se actualiza cada noche. Después de escribir cambios, espera esa actualización antes de seguir revisando: hasta entonces la app vuelve a proponer lo que ya aplicaste.</p></li></ul></section>
 
-  <section id="problemas">
-    <div class="head"><h2>Si algo falla</h2></div>
-    <dl class="fail"><div><dt>Clave incorrecta</dt><dd>Es la clave de existencias, la misma del Checador y Resurtido. Pídela a gerencia.</dd></div><div><dt>Una sugerencia no tiene sentido</dt><dd>Metadatos puede traer errores. Deja la actual o elige otra.</dd></div></dl>
-  </section>
+  <section id="pestanas"><div class="head"><h2>Las cuatro pestañas</h2></div><table><thead><tr><th>Pestaña</th><th>Qué revisa</th></tr></thead><tbody><tr><td><b>Categorías</b></td><td>La subcategoría del libro en el sistema contra la que sugiere el género de la pestaña Metadatos.</td></tr><tr><td><b>Autores</b></td><td>El mismo autor escrito de varias formas: con punto final, sin tildes, en otro orden.</td></tr><tr><td><b>Editoriales</b></td><td>El mismo sello escrito de varias formas.</td></tr><tr><td><b>Recuperar bazar</b></td><td>La subcategoría que tenían los libros antes de pasar a bazar.</td></tr></tbody></table></section>
+
+  <section id="categorias"><div class="head"><h2>Revisar categorías</h2></div><ol class="steps"><li><span class="n">1</span><h3>Empieza por las combinaciones</h3><p>«Combinaciones que más se repiten» muestra los errores que se repiten en muchos libros. Toca una fila para ver esos libros.</p></li><li><span class="n">2</span><h3>Filtra</h3><p>Toca un cuadro de arriba, como «Muy distinta», o busca por título, autor o ISBN.</p></li><li><span class="n">3</span><h3>Decide</h3><p>En «Categoría correcta» eliges la que va. La sugerencia puede estar equivocada: si la actual está bien, déjala.</p></li></ol><div style="margin-top:40px"><figure class="shot"><a href="libros.jpg" title="Ver la captura en grande"><img src="libros.jpg" width="1080" height="746" alt="Lista de libros con su categoría actual, el género en Metadatos, la sugerencia, lo vendido, la existencia y una lista para elegir la categoría correcta." loading="lazy"></a><figcaption>En la última columna eliges la categoría correcta de cada libro.</figcaption></figure></div><div style="margin-top:32px"><table><thead><tr><th>Situación</th><th>Qué quiere decir</th></tr></thead><tbody><tr><td><span class="tag r">Muy distinta</span></td><td>La categoría y el género dicen cosas de grupos diferentes. Son las primeras que hay que ver.</td></tr><tr><td><span class="tag a">Parecida</span></td><td>Son del mismo grupo, por ejemplo dos tipos de narrativa.</td></tr><tr><td><span class="tag a">Género sin equivalencia</span></td><td>La app no sabe a qué subcategoría corresponde ese género.</td></tr><tr><td><span class="tag a">Sin género en Metadatos</span></td><td>Al libro le falta ese dato.</td></tr><tr><td><span class="tag g">Coinciden</span></td><td>Está bien.</td></tr></tbody></table></div></section>
+
+  <section id="autores"><div class="head"><h2>Autores y editoriales</h2></div><figure class="shot"><a href="autores.jpg" title="Ver la captura en grande"><img src="autores.jpg" width="1080" height="557" alt="Pestaña Autores: tres autores, cada uno con las formas en que está escrito en el sistema y la forma sugerida para unificar." loading="lazy"></a></figure><div style="margin-top:32px"><ul class="keys"><li><span class="k">1</span><p>Cada grupo es un autor que aparece escrito de varias formas, con cuántos libros tiene cada una.</p></li><li><span class="k">2</span><p>La regla es MAYÚSCULAS, «APELLIDO, NOMBRE» y sin punto final. La app marca una forma como sugerida.</p></li><li><span class="k">3</span><p>Elige la forma correcta o escribe otra en «Otra».</p></li><li><span class="k">4</span><p>Editoriales funciona igual, con los sellos.</p></li></ul></div><p class="note" style="margin-top:24px">«Sin autor» y «Varios autores» son cosas distintas. No los unas.</p></section>
+
+  <section id="escribir"><div class="head"><h2>Escribir lo aprobado en el sistema</h2></div><figure class="shot"><a href="escribir.jpg" title="Ver la captura en grande"><img src="escribir.jpg" width="1080" height="128" alt="Cuadro «Escribir lo aprobado en el sistema» con los botones «Escribir en el sistema…» y «Descargar archivo»." loading="lazy"></a></figure><div style="margin-top:32px"><ol class="steps"><li><span class="n">1</span><h3>Guarda tu llave</h3><p>Solo la primera vez en cada equipo: abre «Llave para escribir» y pega la llave que te da el administrador. Sin ella la app solo revisa.</p></li><li><span class="n">2</span><h3>Revisa el resumen</h3><p>«Escribir en el sistema…» muestra cuántas categorías, autores y editoriales van a cambiar. Los libros de bazar solo cambian si marcas su casilla.</p></li><li><span class="n">3</span><h3>Confirma y espera</h3><p>Verás el avance: enviado, en cola, escribiendo y resultado. Si recargas la página, el seguimiento continúa.</p></li></ol></div><p class="note" style="margin-top:24px">Si alguien cambió un producto en el sistema mientras revisabas, ese producto no se toca. De cada escritura queda un registro que permite deshacerla.</p><p class="note">«Descargar archivo» es el respaldo manual, por si no tienes la llave.</p></section>
+
+  <section id="bazar"><div class="head"><h2>Recuperar bazar</h2></div><p>Propone, para cada libro de bazar, la subcategoría que tenía antes. La sugerencia sale del tema del libro y de su género, y dice qué tan segura es.</p><p style="margin-top:16px">Por ahora solo se revisa y se confirma. Las categorías no se devuelven en el sistema hasta que esté lista la nueva forma de marcar el bazar. Si se devuelven antes, las tiendas dejan de ver qué libros están en oferta.</p></section>
+
+  <section id="problemas"><div class="head"><h2>Si algo falla</h2></div><dl class="fail"><div><dt>Clave incorrecta</dt><dd>Es la clave de existencias, la misma del Checador y de Resurtido. Pídela a gerencia.</dd></div><div><dt>Una sugerencia no tiene sentido</dt><dd>El género puede venir mal. Deja la categoría actual o elige otra.</dd></div><div><dt>No me deja escribir</dt><dd>Falta la llave en ese equipo, o ya hay un envío esperando. Espera a que termine.</dd></div><div><dt>La app vuelve a proponer lo que ya cambié</dt><dd>Todavía no pasa la actualización de la noche. Mañana ya no aparecen.</dd></div></dl></section>
 </main>
 
 <footer><div class="wrap">
-  <div><h2>Lista para revisar</h2><p>Empieza por los más vendidos: son los que más se notan en los reportes.</p></div>
-  <a class="btn" href="../">Abrir la app</a>
+  <div><h2>Empieza por lo que más se repite</h2><p>Una combinación corregida arregla muchos libros a la vez.</p></div>
+  <a class="btn" href="../">Abrir Revisión de clasificación</a>
 </div></footer>
 </body>
 </html>

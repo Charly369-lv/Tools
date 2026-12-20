@@ -13,40 +13,33 @@
 <body>
 <header class="bar"><div class="wrap">
   <a href="../"><img src="../../checador/logo.png" alt="De Museo, volver a Revisión de cajas" width="800" height="143"></a>
-  <nav aria-label="Secciones del manual"><a href="#leer">Leer</a><a href="#excel">Excel</a><a href="#problemas">Si algo falla</a></nav>
+  <nav aria-label="Secciones del manual"><a href="#leer">Leer una caja</a><a href="#totales">Totales</a><a href="#excel">Excel</a><a href="#problemas">Si algo falla</a></nav>
 </div></header>
 
 <main class="wrap">
   <div class="hero">
     <div class="copy">
       <h1>Quién cobra y cuánto descuenta</h1>
-      <p class="lead">Ves qué usuarios y empleados cobran en cada caja y cómo se dan los descuentos manuales.</p>
-      <div class="acts"><a class="btn" href="../">Abrir la app</a><a class="btn alt" href="#leer">Cómo se usa</a></div>
+      <p class="lead">Por cada caja ves con qué usuario y empleado se cobró, quién puede autorizar y cuántos descuentos manuales se dieron en los últimos 30 días.</p>
+      <div class="acts"><a class="btn" href="../">Abrir Revisión de cajas</a><a class="btn alt" href="#leer">Cómo leer una caja</a></div>
     </div>
-    <div>
-      <div class="head"><h2>Antes de empezar</h2><p class="muted">Quién la usa: gerencia e informática.</p></div>
-      <ul class="keys"><li><span class="k">1</span><p>La <b>clave de existencias</b>.</p></li></ul>
-    </div>
+    <figure class="shot"><img src="pantalla.jpg" width="1080" height="733" alt="Revisión de cajas: arriba cuatro totales y un aviso amarillo; abajo la tarjeta de una caja con sus etiquetas, quién cobró y la tabla de descuentos." loading="lazy"><figcaption>Los datos de las capturas son de ejemplo.</figcaption></figure>
   </div>
 
-  <section id="leer">
-    <div class="head"><h2>Cómo leerla</h2></div>
-    <ul class="keys"><li><span class="k">1</span><p><b>Quién cobró:</b> usuarios y empleados por caja.</p></li><li><span class="k">2</span><p><b>Líneas con descuento:</b> cuántas, el promedio, el máximo y cuántas pasan del límite.</p></li><li><span class="k">3</span><p><b>Descontado:</b> el dinero que se fue en descuentos manuales.</p></li></ul><p class="note" style="margin-top:24px">Sirve para preparar el límite por cajero: más de 25 % solo con la clave de un supervisor.</p>
-  </section>
-  <section id="excel">
-    <div class="head"><h2>Para revisar a fondo</h2></div>
-    <ul class="keys"><li><span class="k">1</span><p><b>Descargar Excel</b> con el detalle por caja y por persona.</p></li><li><span class="k">2</span><p><b>Mostrar también cajas sin ventas</b> para ver las que no se usan.</p></li></ul>
-  </section>
+  <section id="antes"><div class="head"><h2>Antes de empezar</h2><p class="muted">La usan gerencia e informática.</p></div><ul class="keys"><li><span class="k">1</span><p>Necesitas la clave de existencias. Se pide una vez en cada equipo.</p></li><li><span class="k">2</span><p>La app solo lee el sistema. Los datos se actualizan cada noche y arriba aparece la fecha.</p></li><li><span class="k">3</span><p>Sirve para preparar el límite por cajero: un descuento de más de 25 % solo con la clave de un supervisor.</p></li></ul></section>
 
-  <section id="problemas">
-    <div class="head"><h2>Si algo falla</h2></div>
-    <dl class="fail"><div><dt>Clave incorrecta</dt><dd>Es la clave de existencias, la misma del Checador y Resurtido. Pídela a gerencia.</dd></div><div><dt>No hay cajas con ventas</dt><dd>En esos días no hubo ventas sincronizadas. Revisa la fecha de los datos.</dd></div></dl>
-  </section>
+  <section id="leer"><div class="head"><h2>Cómo leer una caja</h2></div><figure class="shot"><img src="caja-sin-empleado.jpg" width="1080" height="274" alt="Tarjeta de una caja con las etiquetas «Sin inicio por empleado» y «Un solo usuario para todo», y la tabla de descuentos manuales." loading="lazy"><figcaption>Una caja donde todos cobran con el mismo usuario. Aquí no se puede saber qué cajero dio cada descuento.</figcaption></figure><div style="margin-top:32px"><table><thead><tr><th>Parte</th><th>Qué te dice</th></tr></thead><tbody><tr><td><b>Etiquetas de colores</b></td><td>Cómo está configurada la caja: si se entra con empleado y PIN, si el descuento manual está encendido, si solo los gerentes cambian precios y qué lista de precios usa. La etiqueta roja «Un solo usuario para todo» marca las cajas donde no se sabe quién cobró.</td></tr><tr><td><b>Usuarios en las ventas</b></td><td>Con qué usuario del sistema se cobraron los tickets.</td></tr><tr><td><b>Empleados en las ventas</b></td><td>Qué empleado cobró cada ticket. Sale vacío si la caja no usa inicio por empleado.</td></tr><tr><td><b>Pueden autorizar</b></td><td>Los supervisores configurados en esa caja.</td></tr><tr><td><b>Descuentos manuales</b></td><td>Por persona: cuántas líneas llevaron descuento, el promedio, el máximo, cuántas pasaron de 25 % (en rojo) y cuánto dinero se descontó.</td></tr></tbody></table></div></section>
+
+  <section id="totales"><div class="head"><h2>Los cuatro totales de arriba</h2></div><ul class="keys"><li><span class="k">1</span><p><b>Cajas con ventas</b> en el periodo.</p></li><li><span class="k">2</span><p><b>Cajas donde se sabe qué empleado cobró.</b> Lo ideal es que sean todas.</p></li><li><span class="k">3</span><p><b>Líneas con descuento manual</b> en toda la cadena.</p></li><li><span class="k">4</span><p><b>De más del 25 %.</b> Son las que el límite por cajero va a frenar.</p></li></ul><p class="note" style="margin-top:24px">El aviso amarillo cuenta las cajas donde todas las ventas salen con un solo usuario y sin empleado. Para que el límite funcione, cada cajero debe entrar con su propio empleado y PIN. La «Guía para configurar cajeros, PIN y bazar», arriba en la app, explica cómo hacerlo.</p></section>
+
+  <section id="excel"><div class="head"><h2>Para revisar a fondo</h2></div><ul class="keys"><li><span class="k">1</span><p><b>Descargar Excel</b> baja el detalle por caja y por persona.</p></li><li><span class="k">2</span><p><b>Mostrar también cajas sin ventas</b> agrega las cajas que existen en el sistema y no se usaron. Sirve para encontrar cajas que sobran.</p></li></ul></section>
+
+  <section id="problemas"><div class="head"><h2>Si algo falla</h2></div><dl class="fail"><div><dt>Clave incorrecta</dt><dd>Es la clave de existencias, la misma del Checador y de Resurtido. Pídela a gerencia.</dd></div><div><dt>No aparece una caja</dt><dd>No tuvo ventas en el periodo. Marca «Mostrar también cajas sin ventas».</dd></div><div><dt>Un cajero no aparece con su nombre</dt><dd>En esa caja se cobra con el usuario de la tienda. Hay que encender el inicio por empleado y darle su PIN.</dd></div></dl></section>
 </main>
 
 <footer><div class="wrap">
-  <div><h2>Lista para revisar</h2><p>Mira primero los descuentos de más de 25 %.</p></div>
-  <a class="btn" href="../">Abrir la app</a>
+  <div><h2>Empieza por las etiquetas rojas</h2><p>Son las cajas donde hoy no se sabe quién cobró.</p></div>
+  <a class="btn" href="../">Abrir Revisión de cajas</a>
 </div></footer>
 </body>
 </html>

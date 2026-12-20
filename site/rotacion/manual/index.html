@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Manual de Rotación entre tiendas De Museo: qué libros mandar a otra tienda donde sí se venden.">
+<meta name="description" content="Manual de Rotación entre tiendas De Museo: mover lo que no se vende en una tienda a la tienda donde sí se vende.">
 <meta name="robots" content="noindex,nofollow">
 <link rel="icon" href="../../favicon-32.png" sizes="32x32">
 <title>Manual · Rotación entre tiendas</title>
@@ -13,40 +13,35 @@
 <body>
 <header class="bar"><div class="wrap">
   <a href="../"><img src="../../checador/logo.png" alt="De Museo, volver a Rotación entre tiendas" width="800" height="143"></a>
-  <nav aria-label="Secciones del manual"><a href="#vistas">Vistas</a><a href="#aprobar">Aprobar</a><a href="#problemas">Si algo falla</a></nav>
+  <nav aria-label="Secciones del manual"><a href="#vistas">Vistas</a><a href="#aprobar">Aprobar</a><a href="#devolver">Devolver</a><a href="#resumen">Resumen</a><a href="#problemas">Si algo falla</a></nav>
 </div></header>
 
 <main class="wrap">
   <div class="hero">
     <div class="copy">
-      <h1>Lo quieto, a donde se vende</h1>
-      <p class="lead">Lo que no se vende en una tienda se manda directo a la tienda donde sí. Se calcula cada noche y se aprueba una vez al mes.</p>
-      <div class="acts"><a class="btn" href="../">Abrir la app</a><a class="btn alt" href="#vistas">Cómo se usa</a></div>
+      <h1>Lo quieto, a donde sí se vende</h1>
+      <p class="lead">Lo que no se vende en una tienda se manda directo a la tienda donde sí se vende. Se calcula cada noche y se aprueba una vez al mes.</p>
+      <div class="acts"><a class="btn" href="../">Abrir Rotación</a><a class="btn alt" href="#vistas">Las cuatro vistas</a></div>
     </div>
-    <div>
-      <div class="head"><h2>Antes de empezar</h2><p class="muted">Quién la usa: gerencia y supervisores, una vez al mes.</p></div>
-      <ul class="keys"><li><span class="k">1</span><p>La <b>clave de existencias</b>.</p></li><li><span class="k">2</span><p>Código de supervisor y PIN.</p></li><li><span class="k">3</span><p>Despachos configurado en este equipo.</p></li></ul>
-    </div>
+    <figure class="shot"><a href="mandar.jpg" title="Ver la captura en grande"><img src="mandar.jpg" width="1080" height="759" alt="Rotación, vista «Puedo mandar»: filtros de tienda, proveedor y categoría, y los traslados propuestos a otras tiendas con un botón para aprobar cada uno." loading="lazy"></a><figcaption>Los datos de las capturas son de ejemplo.</figcaption></figure>
   </div>
 
-  <section id="vistas">
-    <div class="head"><h2>Las cuatro vistas</h2></div>
-    <ul class="keys"><li><span class="k">1</span><p><b>Puedo mandar:</b> lo que tu tienda tiene quieto y otra vende.</p></li><li><span class="k">2</span><p><b>Me pueden mandar:</b> lo que otras tiendas te pueden mandar.</p></li><li><span class="k">3</span><p><b>Devolver al CEDIS:</b> lo que no se vende en ninguna tienda.</p></li><li><span class="k">4</span><p><b>Resumen:</b> todos los traslados propuestos del mes.</p></li></ul>
-  </section>
-  <section id="aprobar">
-    <div class="head"><h2>Aprobar un traslado</h2></div>
-    <ol class="steps"><li><span class="n">1</span><h3>Filtra</h3><p>Por tienda, proveedor o categoría.</p></li><li><span class="n">2</span><h3>Revisa</h3><p>Productos, unidades y valor de cada traslado.</p></li><li><span class="n">3</span><h3>Aprueba</h3><p><b>Aprobar traslado</b> con tu código y PIN.</p></li></ol><p class="note" style="margin-top:24px">Arranque gradual: cada tienda manda a pocas tiendas y pocos productos por traslado, los de más valor primero.</p>
-  </section>
+  <section id="antes"><div class="head"><h2>Antes de empezar</h2><p class="muted">La usan gerencia y los supervisores, una vez al mes.</p></div><ul class="keys"><li><span class="k">1</span><p>Escribe la clave de existencias para abrir los datos.</p></li><li><span class="k">2</span><p>Para aprobar necesitas tu código de supervisor y tu PIN, y que Despachos ya se haya usado en ese equipo.</p></li><li><span class="k">3</span><p>El arranque es gradual: cada tienda manda a 2 tiendas como máximo y hasta 25 productos por traslado, los de más valor primero. Un traslado necesita al menos 3 unidades o Q300.</p></li></ul></section>
 
-  <section id="problemas">
-    <div class="head"><h2>Si algo falla</h2></div>
-    <dl class="fail"><div><dt>Clave incorrecta</dt><dd>Es la clave de existencias, la misma del Checador y Resurtido. Pídela a gerencia.</dd></div><div><dt>Falta conectar el servidor</dt><dd>Abre una vez Despachos en este equipo y entra con tu código. Después regresa: la conexión queda guardada.</dd></div><div><dt>Nada que rotar</dt><dd>Quita filtros. Si sigue vacío, ese mes no hay nada que valga la pena mover.</dd></div></dl>
-  </section>
+  <section id="vistas"><div class="head"><h2>Las cuatro vistas</h2></div><table><thead><tr><th>Vista</th><th>Qué muestra</th><th>Se aprueba aquí</th></tr></thead><tbody><tr><td><b>Puedo mandar</b></td><td>Lo que la tienda elegida tiene quieto y otra tienda vende.</td><td>Sí.</td></tr><tr><td><b>Me pueden mandar</b></td><td>Lo que otras tiendas le pueden mandar a la tienda elegida.</td><td>No. Es informativa: aprueba la tienda que manda.</td></tr><tr><td><b>Devolver al CEDIS</b></td><td>Lo que no se vende en ninguna tienda.</td><td>Sí. Devuélvelo solo si el CEDIS lo puede usar o liquidar.</td></tr><tr><td><b>Resumen</b></td><td>Todos los traslados propuestos del mes, con sus unidades, su valor y su estado.</td><td>No.</td></tr></tbody></table></section>
+
+  <section id="aprobar"><div class="head"><h2>Aprobar un traslado</h2></div><ol class="steps"><li><span class="n">1</span><h3>Elige la tienda</h3><p>Arriba, en «Tienda». Puedes filtrar por proveedor o categoría, o buscar un producto.</p></li><li><span class="n">2</span><h3>Lee el motivo</h3><p>Bajo cada producto dice por qué se propone. Por ejemplo: aquí no se vendió en 12 semanas y tiene 10; allá vende más de uno por semana y tiene 2.</p></li><li><span class="n">3</span><h3>Ajusta</h3><p>Cambia las unidades con − y +, o quita la marca de un producto que no quieras mandar.</p></li><li><span class="n">4</span><h3>Aprueba</h3><p>Con el botón verde «Aprobar traslado» y tu código y PIN.</p></li></ol><p class="note" style="margin-top:24px">El traslado aprobado aparece en Despachos de la tienda que manda, para empacarlo con lector y sello. La tienda que recibe lo revisa al llegar.</p><p class="note">Cuando dice «para probar», la tienda que recibe no tiene el producto y se vende en otras tiendas. Se mandan pocas unidades.</p></section>
+
+  <section id="devolver"><div class="head"><h2>Devolver al CEDIS</h2></div><figure class="shot"><a href="devolver.jpg" title="Ver la captura en grande"><img src="devolver.jpg" width="1080" height="507" alt="Vista «Devolver al CEDIS»: productos sin venta en ninguna tienda, con sus unidades y el botón «Aprobar traslado» al CEDIS." loading="lazy"></a></figure><div style="margin-top:32px"><p>Aquí salen los productos que la tienda no vendió en 12 semanas y que ninguna otra tienda necesita. Antes de aprobar, confirma con el CEDIS que los puede recibir.</p></div></section>
+
+  <section id="resumen"><div class="head"><h2>El resumen del mes</h2></div><figure class="shot"><a href="resumen.jpg" title="Ver la captura en grande"><img src="resumen.jpg" width="1080" height="540" alt="Resumen de la rotación: traslados, unidades, valor a rotar y una tabla con la tienda que manda, la que recibe y el estado de cada traslado." loading="lazy"></a></figure><div style="margin-top:32px"><p>Sirve para ver de un vistazo cuánto se va a mover en toda la cadena y qué traslados siguen pendientes de aprobar.</p></div></section>
+
+  <section id="problemas"><div class="head"><h2>Si algo falla</h2></div><dl class="fail"><div><dt>Clave incorrecta</dt><dd>Es la clave de existencias, la misma del Checador y de Resurtido. Pídela a gerencia.</dd></div><div><dt>Falta conectar el servidor</dt><dd>Abre Despachos una vez en ese equipo y entra con tu código. Después regresa: la conexión queda guardada.</dd></div><div><dt>No hay nada que rotar</dt><dd>Quita los filtros. Si sigue vacío, ese mes no hay nada que valga la pena mover.</dd></div><div><dt>Un producto que moví vuelve a salir</dt><dd>No debería: lo que entró o salió por traslado en los últimos 60 días no se propone otra vez. Avisa a gerencia.</dd></div></dl></section>
 </main>
 
 <footer><div class="wrap">
-  <div><h2>Lista para rotar</h2><p>Empieza por el Resumen para ver el mes completo.</p></div>
-  <a class="btn" href="../">Abrir la app</a>
+  <div><h2>Una vez al mes</h2><p>Aprueba primero los traslados de más valor.</p></div>
+  <a class="btn" href="../">Abrir Rotación</a>
 </div></footer>
 </body>
 </html>

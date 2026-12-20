@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Manual de Reparto de pedidos De Museo: cuánto mandar a cada tienda cuando llega un pedido de proveedor, y traslados a partir de los pedidos de las tiendas.">
+<meta name="description" content="Manual de Reparto de pedidos De Museo: repartir entre las tiendas un pedido que llegó o lo que las tiendas piden.">
 <meta name="robots" content="noindex,nofollow">
 <link rel="icon" href="../../favicon-32.png" sizes="32x32">
 <title>Manual · Reparto de pedidos</title>
@@ -13,53 +13,37 @@
 <body>
 <header class="bar"><div class="wrap">
   <a href="../"><img src="../../checador/logo.png" alt="De Museo, volver a Reparto de pedidos" width="800" height="143"></a>
-  <nav aria-label="Secciones del manual"><a href="#pedido">Un pedido</a><a href="#rondas">Rondas</a><a href="#pedidos-tiendas">Pedidos de tiendas</a><a href="#localidad">Localidad</a><a href="#problemas">Si algo falla</a></nav>
+  <nav aria-label="Secciones del manual"><a href="#modos">Modos</a><a href="#calcular">Calcular</a><a href="#rondas">Rondas</a><a href="#tiendas">Pedidos de tiendas</a><a href="#localidad">Localidad</a><a href="#problemas">Si algo falla</a></nav>
 </div></header>
 
 <main class="wrap">
   <div class="hero">
     <div class="copy">
-      <h1>Un pedido, repartido en minutos</h1>
-      <p class="lead">Subes el Excel del pedido y la app propone cuánto mandar a cada tienda. Ajustas y se crean los traslados en el sistema.</p>
-      <div class="acts"><a class="btn" href="../">Abrir la app</a><a class="btn alt" href="#pedido">Cómo se usa</a></div>
+      <h1>Un pedido, repartido entre las tiendas</h1>
+      <p class="lead">Subes el Excel del pedido que llegó y la app propone cuánto mandar a cada tienda. También junta las rondas ya repartidas y los pedidos que mandan las tiendas.</p>
+      <div class="acts"><a class="btn" href="../">Abrir Reparto de pedidos</a><a class="btn alt" href="#modos">Qué modo usar</a></div>
     </div>
-    <div>
-      <div class="head"><h2>Antes de empezar</h2><p class="muted">Quién la usa: CEDIS cuando llega mercadería de un proveedor o cuando las tiendas mandan su pedido.</p></div>
-      <ul class="keys"><li><span class="k">1</span><p>El <b>Excel del pedido</b> del proveedor, las rondas o los pedidos de las tiendas.</p></li><li><span class="k">2</span><p>La <b>clave de existencias</b>.</p></li><li><span class="k">3</span><p>Código de supervisor y PIN para crear los borradores.</p></li></ul>
-    </div>
+    <figure class="shot"><a href="revisar.jpg" title="Ver la captura en grande"><img src="revisar.jpg" width="1080" height="775" alt="Paso «Revisa y ajusta»: totales del pedido y una tabla con cada producto y las unidades que van a cada tienda." loading="lazy"></a><figcaption>Los datos de las capturas son de ejemplo.</figcaption></figure>
   </div>
 
-  <section id="pedido">
-    <div class="head"><h2>Repartir un pedido</h2></div>
-    <ol class="steps"><li><span class="n">1</span><h3>Sube el Excel</h3><p>Toca <b>Calcular el reparto de un pedido</b> y elige el archivo.</p></li><li><span class="n">2</span><h3>Revisa las reglas</h3><p>Lo que ya existe se reparte por lo que vende cada tienda. Lo nuevo, por cómo vende cada tienda a ese proveedor.</p></li><li><span class="n">3</span><h3>Ajusta</h3><p>Cambia cualquier cantidad. Elige <b>Piezas</b> o <b>Exhibidor</b> por producto.</p></li><li><span class="n">4</span><h3>Crea los borradores</h3><p><b>Crear borradores en el sistema</b>: un traslado de BOD a cada tienda.</p></li></ol><p class="note" style="margin-top:24px">Los borradores se revisan en el sistema. Con <b>Marcar como por hacer</b> aparecen en Despachos para empacar.</p>
-  </section>
-  <section id="rondas">
-    <div class="head"><h2>Rondas ya repartidas</h2></div>
-    <ul class="keys"><li><span class="k">1</span><p><b>Sube varios Excel</b> con el reparto por tienda ya lleno (uno por ronda).</p></li><li><span class="k">2</span><p><b>Si un archivo no dice la tienda,</b> elígela junto al nombre del archivo.</p></li><li><span class="k">3</span><p><b>Crea un borrador por tienda</b> juntando todas las rondas.</p></li></ul>
-  </section>
+  <section id="antes"><div class="head"><h2>Antes de empezar</h2><p class="muted">La usa el CEDIS cuando llega mercadería de un proveedor o cuando las tiendas mandan su pedido.</p></div><ul class="keys"><li><span class="k">1</span><p>Necesitas la clave de existencias. Se pide una vez en cada equipo.</p></li><li><span class="k">2</span><p>Para crear los traslados necesitas tu código de supervisor y tu PIN, y que Despachos ya se haya usado en ese equipo.</p></li><li><span class="k">3</span><p>La existencia de la Bodega Central es la del cálculo de la noche. Si acaba de entrar mercadería, confirma que la recepción ya esté validada en el sistema.</p></li></ul></section>
 
-  <section id="pedidos-tiendas">
-    <div class="head"><h2>Pedidos de tiendas</h2><p class="muted">Cuando las tiendas mandan un Excel con lo que necesitan.</p></div>
-    <ol class="steps"><li><span class="n">1</span><h3>Comparte la plantilla</h3><p>En <b>Pedidos de tiendas</b>, toca <b>Descargar plantilla para las tiendas</b> y envíala. Lleva PLU, CANTIDAD y TIENDA.</p></li><li><span class="n">2</span><h3>Sube los pedidos</h3><p>Uno o varios Excel. La tienda sale de la columna TIENDA o del nombre del archivo; si no, elígela junto al archivo.</p></li><li><span class="n">3</span><h3>Ajusta a lo que hay</h3><p>Si un producto dice <b>Falta en BOD</b>, toca <b>Ajustar a lo que hay en BOD</b>: reparte lo disponible en proporción a lo que pidió cada tienda.</p></li><li><span class="n">4</span><h3>Avisa lo que no va</h3><p><b>Descargar lo que no se puede enviar</b> da un Excel por tienda con lo que falta y el motivo. Después crea los borradores.</p></li></ol>
-    <p class="note" style="margin-top:24px">La existencia de BOD es la del último cálculo de la noche. Si acaba de entrar mercadería, revisa que la recepción esté validada antes de ajustar.</p>
-  </section>
+  <section id="modos"><div class="head"><h2>Qué modo usar</h2></div><figure class="shot"><a href="inicio.jpg" title="Ver la captura en grande"><img src="inicio.jpg" width="1080" height="319" alt="Los tres botones de arriba: «Calcular el reparto de un pedido», «Subir rondas ya repartidas» y «Pedidos de tiendas»." loading="lazy"></a></figure><div style="margin-top:32px"><div class="who"><div><b>Calcular el reparto</b><p>Llegó un pedido de un proveedor y quieres que la app proponga cuánto va a cada tienda.</p></div><div><b>Rondas ya repartidas</b><p>Ya tienes uno o varios Excel con el reparto lleno y solo falta juntarlos por tienda.</p></div><div><b>Pedidos de tiendas</b><p>Las tiendas te mandaron lo que necesitan.</p></div></div></div></section>
 
-  <section id="localidad">
-    <div class="head"><h2>Localidad en bodega</h2><p class="muted">Para saber dónde buscar cada producto en BOD.</p></div>
-    <p>Debajo de cada producto ves su localidad, por ejemplo <b>Loc. 2345 · BOD 40</b>. Es la que tiene el producto en el sistema, en el campo Localidad. Sale en los tres modos: calcular, rondas y pedidos de tiendas. El Excel de lo que no se envía también trae la columna LOCALIDAD.</p>
-    <p>Si dice <b style="color:#c42318">Sin localidad</b>, el producto no tiene localidad en el sistema. Corrígela en el sistema: la app no la cambia.</p>
-    <p class="note">La localidad se trae del sistema cada noche. Si la cambias hoy, la verás aquí mañana o después de correr la sincronización.</p>
-  </section>
+  <section id="calcular"><div class="head"><h2>Calcular el reparto de un pedido</h2></div><ol class="steps"><li><span class="n">1</span><h3>Sube el Excel</h3><p>El formato de siempre: PLU, DESCRIPCION, PRECIO, las columnas de cada tienda, TOTAL y FACTURA.</p></li><li><span class="n">2</span><h3>Elige el proveedor</h3><p>Lo nuevo se reparte según lo que cada tienda le vende a ese proveedor.</p></li><li><span class="n">3</span><h3>Revisa las reglas</h3><p>Semanas a cubrir, cuánto se queda de reserva en bodega y el mínimo por tienda para lo nuevo.</p></li><li><span class="n">4</span><h3>Ajusta</h3><p>Cambia cualquier cantidad. En cada producto eliges piezas sueltas o exhibidor.</p></li><li><span class="n">5</span><h3>Crea los traslados</h3><p>«Crear borradores en el sistema» hace un traslado de la bodega a cada tienda. «Descargar Excel lleno» te da el archivo con el reparto.</p></li></ol><div style="margin-top:40px"><figure class="shot"><a href="reglas.jpg" title="Ver la captura en grande"><img src="reglas.jpg" width="1080" height="332" alt="Paso «Reglas del reparto»: proveedor del pedido, semanas a cubrir, reservas en bodega, mínimo por tienda y las tiendas que reciben." loading="lazy"></a><figcaption>Las reglas vienen con lo recomendado. «Volver a lo recomendado» las regresa si cambiaste algo.</figcaption></figure></div><div style="margin-top:32px"><table><thead><tr><th>Etiqueta</th><th>Cómo se reparte</th></tr></thead><tbody><tr><td><span class="tag g">Recomendado</span></td><td>El producto ya existe. Cada tienda recibe lo que vende en las semanas a cubrir, menos lo que tiene y lo que va en camino.</td></tr><tr><td><span class="tag a">Nuevo</span></td><td>No tiene historia. Se reparte según lo que cada tienda le vende al proveedor.</td></tr><tr><td><span class="tag a">Sin venta</span></td><td>Ya existía y no se ha vendido en 12 semanas.</td></tr></tbody></table></div><p class="note" style="margin-top:24px">Los borradores se revisan en el sistema. Cuando se marcan como «por hacer», aparecen en Despachos para empacar.</p></section>
 
-  <section id="problemas">
-    <div class="head"><h2>Si algo falla</h2></div>
-    <dl class="fail"><div><dt>Clave incorrecta</dt><dd>Es la clave de existencias, la misma del Checador y Resurtido. Pídela a gerencia.</dd></div><div><dt>Falta conectar el servidor</dt><dd>Abre una vez Despachos en este equipo. La primera vez pide la dirección del servidor y la clave de la app (las tiene gerencia); luego entra con tu código. Después regresa: la conexión queda guardada.</dd></div><div><dt>No reconocí la tienda</dt><dd>La columna TIENDA trae un nombre que no existe. Usa los códigos de la hoja Tiendas de la plantilla.</dd></div><div><dt>Falta elegir tienda</dt><dd>Hay un archivo de ronda o de pedido sin tienda. Elígela en la lista junto al archivo.</dd></div></dl>
-  </section>
+  <section id="rondas"><div class="head"><h2>Rondas ya repartidas</h2></div><ul class="keys"><li><span class="k">1</span><p>Sube todos los Excel a la vez, uno por ronda.</p></li><li><span class="k">2</span><p>Si un archivo no dice la tienda, elígela en la lista que aparece junto a su nombre.</p></li><li><span class="k">3</span><p>La app crea un solo borrador por tienda con todas las rondas juntas.</p></li></ul></section>
+
+  <section id="tiendas"><div class="head"><h2>Pedidos de tiendas</h2></div><ol class="steps"><li><span class="n">1</span><h3>Comparte la plantilla</h3><p>«Descargar plantilla para las tiendas» da un Excel con PLU, CANTIDAD y TIENDA.</p></li><li><span class="n">2</span><h3>Sube los pedidos</h3><p>Uno o varios archivos. La tienda sale de la columna TIENDA o del nombre del archivo.</p></li><li><span class="n">3</span><h3>Ajusta a lo que hay</h3><p>Si un producto dice «Falta en BOD», toca «Ajustar a lo que hay en BOD». Reparte lo disponible en proporción a lo que pidió cada tienda.</p></li><li><span class="n">4</span><h3>Avisa lo que no va</h3><p>«Descargar lo que no se puede enviar» da un Excel por tienda con lo que falta y el motivo.</p></li><li><span class="n">5</span><h3>Crea los traslados</h3><p>Con «Crear borradores por tienda».</p></li></ol><div style="margin-top:40px"><figure class="shot"><a href="pedidos.jpg" title="Ver la captura en grande"><img src="pedidos.jpg" width="1080" height="507" alt="Pedidos de tiendas: totales, y una tabla con cada producto, su localidad en bodega y lo que pide cada tienda; un código aparece como «No existe»." loading="lazy"></a><figcaption>Bajo cada producto está su localidad en bodega y lo que hay en la Bodega Central.</figcaption></figure></div></section>
+
+  <section id="localidad"><div class="head"><h2>La localidad en bodega</h2></div><ul class="keys"><li><span class="k">1</span><p>Debajo de cada producto dice dónde buscarlo, por ejemplo «Loc. 1102 · BOD 48»: el estante y cuántos hay.</p></li><li><span class="k">2</span><p>«Sin localidad» quiere decir que al producto le falta ese dato en el sistema. Se corrige allá, y aquí se ve al día siguiente.</p></li><li><span class="k">3</span><p>El Excel de lo que no se envía también trae la localidad.</p></li></ul></section>
+
+  <section id="problemas"><div class="head"><h2>Si algo falla</h2></div><dl class="fail"><div><dt>Clave incorrecta</dt><dd>Es la clave de existencias, la misma del Checador y de Resurtido. Pídela a gerencia.</dd></div><div><dt>Falta conectar el servidor</dt><dd>Abre Despachos una vez en ese equipo y entra con tu código. Después regresa: la conexión queda guardada.</dd></div><div><dt>No se encontraron las columnas PLU y FACTURA</dt><dd>El Excel no es el del formato de siempre. Revisa los títulos de las columnas.</dd></div><div><dt>No existe</dt><dd>El código no está en el sistema. Revisa el PLU o crea el producto antes de repartir.</dd></div><div><dt>No reconocí la tienda</dt><dd>La columna TIENDA trae un nombre que no existe. Usa los códigos de la hoja «Tiendas» de la plantilla.</dd></div><div><dt>Falta elegir tienda</dt><dd>Hay un archivo sin tienda. Elígela en la lista junto al archivo.</dd></div></dl></section>
 </main>
 
 <footer><div class="wrap">
-  <div><h2>Listo para repartir</h2><p>Revisa los productos nuevos: son los que más ajuste piden.</p></div>
-  <a class="btn" href="../">Abrir la app</a>
+  <div><h2>Revisa antes de crear</h2><p>Los traslados quedan como borrador hasta que se revisan en el sistema.</p></div>
+  <a class="btn" href="../">Abrir Reparto de pedidos</a>
 </div></footer>
 </body>
 </html>

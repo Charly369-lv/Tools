@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Manual de Recepción de facturas De Museo: qué productos de una factura ya existen en el sistema y cuáles hay que crear.">
+<meta name="description" content="Manual de Recepción de facturas De Museo: saber qué productos de una factura ya existen en el sistema y cuáles hay que crear.">
 <meta name="robots" content="noindex,nofollow">
 <link rel="icon" href="../../favicon-32.png" sizes="32x32">
 <title>Manual · Recepción de facturas</title>
@@ -13,44 +13,33 @@
 <body>
 <header class="bar"><div class="wrap">
   <a href="../"><img src="../../checador/logo.png" alt="De Museo, volver a Recepción de facturas" width="800" height="143"></a>
-  <nav aria-label="Secciones del manual"><a href="#revisar">Revisar</a><a href="#amarillo">Lo amarillo</a><a href="#descargar">Descargar</a><a href="#problemas">Si algo falla</a></nav>
+  <nav aria-label="Secciones del manual"><a href="#pasos">Pasos</a><a href="#leer">Estados</a><a href="#llevar">Descargas</a><a href="#problemas">Si algo falla</a></nav>
 </div></header>
 
 <main class="wrap">
   <div class="hero">
     <div class="copy">
-      <h1>Saber qué es nuevo antes de ingresar</h1>
-      <p class="lead">Subes la factura y cada línea se busca en el sistema. Ves qué ya existe, qué hay que crear y en qué categoría.</p>
-      <div class="acts"><a class="btn" href="../">Abrir la app</a><a class="btn alt" href="#revisar">Cómo se usa</a></div>
+      <h1>Qué es nuevo en esta factura</h1>
+      <p class="lead">Subes la factura del proveedor antes de ingresarla. La app busca cada línea en el sistema, separa lo que ya existe de lo que hay que crear y propone la categoría de lo nuevo.</p>
+      <div class="acts"><a class="btn" href="../">Abrir Recepción de facturas</a><a class="btn alt" href="#pasos">Ver los pasos</a></div>
     </div>
-    <div>
-      <div class="head"><h2>Antes de empezar</h2><p class="muted">Quién la usa: CEDIS al recibir una factura de proveedor.</p></div>
-      <ul class="keys"><li><span class="k">1</span><p>La factura en <b>Excel o CSV</b>.</p></li><li><span class="k">2</span><p>El archivo no sale de tu equipo: se revisa aquí mismo.</p></li></ul>
-    </div>
+    <figure class="shot"><a href="resultado.jpg" title="Ver la captura en grande"><img src="resultado.jpg" width="1080" height="982" alt="Resultado de Recepción de facturas: aviso verde con el resumen, cuadros «Ya existen» y «Nuevos», y la tabla con cada línea y la categoría propuesta para las nuevas." loading="lazy"></a><figcaption>Los datos de las capturas son de ejemplo.</figcaption></figure>
   </div>
 
-  <section id="revisar">
-    <div class="head"><h2>Revisar una factura</h2></div>
-    <ol class="steps"><li><span class="n">1</span><h3>Sube la factura</h3><p>Elige el archivo y, si tiene varias, la hoja.</p></li><li><span class="n">2</span><h3>Indica las columnas</h3><p>Cuál es el ISBN o código, el item y el título. Cantidad y costo son opcionales.</p></li><li><span class="n">3</span><h3>Toca Revisar factura</h3><p>Cada línea sale como <b>existe</b>, <b>nuevo</b> o <b>revisar</b>.</p></li></ol>
-  </section>
-  <section id="amarillo">
-    <div class="head"><h2>Las líneas en amarillo</h2><p class="muted">Hay que mirarlas a mano.</p></div>
-    <ul class="keys"><li><span class="k">1</span><p><b>ISBN con error,</b> producto archivado en el sistema o parecido solo por título (puede ser otra edición).</p></li><li><span class="k">2</span><p><b>Elige en la lista</b> si es el mismo producto, o <b>Ninguno: es un producto nuevo</b>.</p></li><li><span class="k">3</span><p><b>La categoría</b> se propone sola para los nuevos. Cámbiala si no cuadra.</p></li></ul>
-  </section>
-  <section id="descargar">
-    <div class="head"><h2>Qué te llevas</h2></div>
-    <ul class="keys"><li><span class="k">1</span><p><b>Descargar nuevos para el sistema:</b> el Excel para crear los productos que faltan.</p></li><li><span class="k">2</span><p><b>Descargar factura revisada:</b> la factura con el estado de cada línea.</p></li></ul><p class="note" style="margin-top:24px">Precios y demás datos se completan en el sistema. El sistema es siempre la fuente de verdad.</p>
-  </section>
+  <section id="antes"><div class="head"><h2>Antes de empezar</h2><p class="muted">La usa el CEDIS al recibir una factura de proveedor.</p></div><ul class="keys"><li><span class="k">1</span><p>Ten la factura en Excel o CSV, con una columna de ISBN (código de barras) o de item.</p></li><li><span class="k">2</span><p>No pide clave.</p></li><li><span class="k">3</span><p>El archivo se lee en tu equipo y no se envía a ningún lado.</p></li><li><span class="k">4</span><p>Aquí solo se revisa. Los productos se crean en el sistema, y allá se completan los precios y los demás datos.</p></li></ul></section>
 
-  <section id="problemas">
-    <div class="head"><h2>Si algo falla</h2></div>
-    <dl class="fail"><div><dt>Nada coincide</dt><dd>Revisa que elegiste bien la columna del ISBN.</dd></div><div><dt>Sale como nuevo y sí existe</dt><dd>Puede tener otro código en el sistema. Búscalo y corrige el código de barras en el sistema.</dd></div></dl>
-  </section>
+  <section id="pasos"><div class="head"><h2>Revisar una factura</h2></div><ol class="steps"><li><span class="n">1</span><h3>Sube la factura</h3><p>Arrástrala al cuadro punteado o tócalo para elegirla. Si trae varias hojas, eliges la hoja.</p></li><li><span class="n">2</span><h3>Revisa las columnas</h3><p>ISBN, item y título. La cantidad y el costo son opcionales.</p></li><li><span class="n">3</span><h3>Toca «Revisar factura»</h3><p>Cada línea sale como «Ya existe», «Nuevo» o «Revisar».</p></li></ol><div style="margin-top:40px"><figure class="shot"><a href="columnas.jpg" title="Ver la captura en grande"><img src="columnas.jpg" width="1080" height="215" alt="Cuadro «Columnas de la factura» con una lista para el ISBN, el item, el título, la cantidad y el costo." loading="lazy"></a><figcaption>También puedes pegar o escanear una lista: un ISBN o item por línea, con «x 25» al final para la cantidad.</figcaption></figure></div></section>
+
+  <section id="leer"><div class="head"><h2>Qué significa cada estado</h2></div><table><thead><tr><th>Estado</th><th>Qué quiere decir</th><th>Qué haces</th></tr></thead><tbody><tr><td><span class="tag g">Ya existe en el sistema</span></td><td>Se encontró por ISBN o por item. Muestra el producto y su PLU.</td><td>Nada. Se ingresa normal.</td></tr><tr><td><span class="tag a">Nuevo · Crear en el sistema</span></td><td>No está en el sistema.</td><td>Revisa la categoría propuesta y cámbiala si no cuadra.</td></tr><tr><td><span class="tag a">Revisar</span></td><td>El ISBN viene con error, el producto está archivado o solo se parece por el título.</td><td>Elige en la lista si es el mismo producto o si es uno nuevo.</td></tr></tbody></table><p class="note" style="margin-top:24px">La categoría de cada producto nuevo se propone sola. Debajo dice de dónde salió la propuesta (por ejemplo, «palabras del título») y qué tan segura es. Si dice «Sin pistas», elígela a mano.</p></section>
+
+  <section id="llevar"><div class="head"><h2>Lo que te llevas</h2></div><ul class="keys"><li><span class="k">1</span><p><b>Descargar nuevos para el sistema</b> trae el Excel con los productos que faltan, para crearlos.</p></li><li><span class="k">2</span><p><b>Descargar factura revisada</b> trae la factura completa con el estado de cada línea.</p></li></ul><p class="note" style="margin-top:24px">Mientras queden líneas en «Revisar», la app te lo avisa arriba. Resuélvelas antes de descargar los nuevos.</p></section>
+
+  <section id="problemas"><div class="head"><h2>Si algo falla</h2></div><dl class="fail"><div><dt>Casi todo sale como nuevo</dt><dd>La columna del ISBN quedó mal elegida. Corrígela y vuelve a tocar «Revisar factura».</dd></div><div><dt>Sale como nuevo y sí existe</dt><dd>Puede tener otro código de barras en el sistema. Búscalo allá y corrige el código.</dd></div><div><dt>ISBN con error</dt><dd>El último dígito no cuadra. Compara con el código impreso en el producto.</dd></div></dl></section>
 </main>
 
 <footer><div class="wrap">
-  <div><h2>Lista para recibir</h2><p>Crea los nuevos en el sistema antes de ingresar la factura.</p></div>
-  <a class="btn" href="../">Abrir la app</a>
+  <div><h2>Revisa antes de ingresar</h2><p>Así no se crea dos veces un producto que ya existe.</p></div>
+  <a class="btn" href="../">Abrir Recepción de facturas</a>
 </div></footer>
 </body>
 </html>

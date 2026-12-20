@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Manual de Pilotos De Museo: cómo cargar el camión y registrar cada entrega.">
+<meta name="description" content="Manual de Pilotos De Museo: cargar el camión caja por caja y entregar en tienda.">
 <meta name="robots" content="noindex,nofollow">
 <link rel="icon" href="../../favicon-32.png" sizes="32x32">
 <title>Manual · Pilotos</title>
@@ -13,40 +13,35 @@
 <body>
 <header class="bar"><div class="wrap">
   <a href="../"><img src="../../checador/logo.png" alt="De Museo, volver a Pilotos" width="800" height="143"></a>
-  <nav aria-label="Secciones del manual"><a href="#cargar">Cargar</a><a href="#entregar">Entregar</a><a href="#problemas">Si algo falla</a></nav>
+  <nav aria-label="Secciones del manual"><a href="#cargar">Cargar</a><a href="#escanear">Escanear</a><a href="#salida">Salida</a><a href="#entregar">Entregar</a><a href="#problemas">Si algo falla</a></nav>
 </div></header>
 
 <main class="wrap">
   <div class="hero">
     <div class="copy">
-      <h1>Cada caja, contada y sellada</h1>
-      <p class="lead">Antes de salir escaneas etiqueta y sello de cada caja. En la tienda, el encargado confirma la entrega con su PIN.</p>
-      <div class="acts"><a class="btn" href="../">Abrir la app</a><a class="btn alt" href="#cargar">Cómo se usa</a></div>
+      <h1>Cada caja, revisada al subir y al entregar</h1>
+      <p class="lead">Antes de salir escaneas la etiqueta y el sello de cada caja. En la tienda, el encargado confirma la entrega con su código y su PIN.</p>
+      <div class="acts"><a class="btn" href="../">Abrir Pilotos</a><a class="btn alt" href="#cargar">Cargar el camión</a></div>
     </div>
-    <div>
-      <div class="head"><h2>Antes de empezar</h2><p class="muted">Quién la usa: pilotos, encargados del CEDIS y de tienda.</p></div>
-      <ul class="keys"><li><span class="k">1</span><p>Tu <b>gafete o código</b> de piloto.</p></li><li><span class="k">2</span><p>El equipo configurado una vez (dirección del servidor y clave).</p></li><li><span class="k">3</span><p>El encargado del CEDIS cerca para autorizar la salida.</p></li></ul>
-    </div>
+    <figure class="shot"><a href="menu.jpg" title="Ver la captura en grande"><img src="menu.jpg" width="760" height="628" alt="Menú de Pilotos con tres opciones: «Cargar el camión», «Mis entregas» y «Ver el último manifiesto»." loading="lazy"></a><figcaption>Las capturas son de un teléfono, con datos de ejemplo.</figcaption></figure>
   </div>
 
-  <section id="cargar">
-    <div class="head"><h2>Cargar el camión</h2></div>
-    <ol class="steps"><li><span class="n">1</span><h3>Entra</h3><p>Escanea tu gafete. Todo queda a tu nombre.</p></li><li><span class="n">2</span><h3>Empieza la carga</h3><p>Escribe el camión o placa y marca las tiendas de tu ruta.</p></li><li><span class="n">3</span><h3>Escanea cada caja</h3><p>Etiqueta y sello. La app avisa si no coinciden o si la caja no es de tu ruta.</p></li><li><span class="n">4</span><h3>Firma la salida</h3><p><b>Terminar carga</b>: un supervisor pone su código y PIN para autorizar la salida. Sale el manifiesto.</p></li></ol><p class="note" style="margin-top:24px">El manifiesto se puede imprimir o guardar en PDF desde <b>Ver el último manifiesto</b>.</p>
-  </section>
-  <section id="entregar">
-    <div class="head"><h2>Entregar en tienda</h2></div>
-    <ol class="steps"><li><span class="n">1</span><h3>Abre Mis entregas</h3><p>Elige la tienda donde estás.</p></li><li><span class="n">2</span><h3>Muestra las cajas</h3><p>El encargado revisa que los sellos estén intactos.</p></li><li><span class="n">3</span><h3>Confirma</h3><p>El encargado pone su código y PIN en <b>Confirmar entrega</b>.</p></li></ol>
-  </section>
+  <section id="antes"><div class="head"><h2>Antes de empezar</h2><p class="muted">La usan los pilotos. Cargar el camión es tarea del piloto, porque las cajas quedan a su cargo.</p></div><ul class="keys"><li><span class="k">1</span><p>Entra con tu gafete o tu código, y tu PIN. Todo lo que hagas queda a tu nombre.</p></li><li><span class="k">2</span><p>El teléfono se configura una sola vez, con la dirección del servidor y la clave de la app. Lo hace informática.</p></li><li><span class="k">3</span><p>Para salir necesitas a un supervisor cerca: es quien autoriza la salida.</p></li><li><span class="k">4</span><p>Después de una hora sin uso, la app cierra tu sesión.</p></li></ul></section>
 
-  <section id="problemas">
-    <div class="head"><h2>Si algo falla</h2></div>
-    <dl class="fail"><div><dt>El sello no coincide</dt><dd>No la subas. Avisa al encargado del CEDIS.</dd></div><div><dt>La caja no es de esta ruta</dt><dd>Déjala en el CEDIS. Para cancelar una caja ya escaneada, pide autorización al supervisor.</dd></div><div><dt>No hay cajas pendientes</dt><dd>El CEDIS todavía no cerró las cajas en Despachos.</dd></div></dl>
-  </section>
+  <section id="cargar"><div class="split rev"><figure class="shot"><a href="ruta.jpg" title="Ver la captura en grande"><img src="ruta.jpg" width="760" height="906" alt="Pantalla «Cargar camión»: el camión o placa y la lista de tiendas de la ruta, cada una con su número de cajas." loading="lazy"></a></figure><div><div class="head"><h2>Cargar el camión</h2></div><ol class="steps"><li><span class="n">1</span><h3>Toca «Cargar el camión»</h3><p>La app busca las cajas cerradas que están listas.</p></li><li><span class="n">2</span><h3>Escribe el camión o la placa</h3><p>Y marca las tiendas de tu ruta. Cada tienda dice cuántas cajas tiene.</p></li><li><span class="n">3</span><h3>Toca «Empezar carga»</h3><p>Se abre la pantalla para escanear.</p></li></ol></div></div></section>
+
+  <section id="escanear"><div class="split rev"><figure class="shot"><a href="cargar.jpg" title="Ver la captura en grande"><img src="cargar.jpg" width="760" height="1066" alt="Pantalla «Escanea la etiqueta»: cajas cargadas de 6, el campo para la etiqueta, el botón «Terminar carga» y el avance por tienda." loading="lazy"></a></figure><div><div class="head"><h2>Escanear cada caja</h2></div><ol class="steps"><li><span class="n">1</span><h3>Escanea la etiqueta</h3><p>La app te dice a qué tienda va la caja.</p></li><li><span class="n">2</span><h3>Escanea el sello</h3><p>Si coincide con la etiqueta, sale en verde: súbela al camión.</p></li><li><span class="n">3</span><h3>Repite con todas</h3><p>Abajo ves cuántas van y cuántas faltan en cada tienda. «Cajas que faltan» las enumera.</p></li></ol></div></div><div style="margin-top:32px"><table><thead><tr><th>Si la app dice…</th><th>Haz esto</th></tr></thead><tbody><tr><td><span class="tag r">No cargar</span></td><td>El sello no coincide con la etiqueta. No la subas y avisa al encargado del CEDIS.</td></tr><tr><td><span class="tag r">No va en este camión</span></td><td>La caja es de otra ruta. Apártala.</td></tr></tbody></table></div></section>
+
+  <section id="salida"><div class="head"><h2>Firmar la salida</h2></div><ul class="keys"><li><span class="k">1</span><p>Toca <b>Terminar carga</b>. La app dice cuántas cajas cargaste y si falta alguna de tu ruta.</p></li><li><span class="k">2</span><p>Un supervisor escanea su gafete o escribe su código, y pone su PIN. Sin eso el camión no sale.</p></li><li><span class="k">3</span><p>Al aceptar, las cajas quedan a tu cargo hasta que las entregues.</p></li><li><span class="k">4</span><p>Sale el <b>manifiesto de carga</b>, que puedes imprimir o guardar. Después lo encuentras en «Ver el último manifiesto».</p></li></ul><p class="note" style="margin-top:24px">Un pedido con varias cajas debe salir completo en el mismo camión. Si falta una caja, cárgala. Si no cabe, un supervisor puede autorizar que salga incompleto, con su código, su PIN y el motivo.</p></section>
+
+  <section id="entregar"><div class="split rev"><figure class="shot"><a href="entrega.jpg" title="Ver la captura en grande"><img src="entrega.jpg" width="760" height="774" alt="Pantalla de entrega en una tienda: cajas escaneadas de 3, el campo para escanear y la lista de cajas con su sello." loading="lazy"></a></figure><div><div class="head"><h2>Entregar en la tienda</h2></div><ol class="steps"><li><span class="n">1</span><h3>Abre «Mis entregas»</h3><p>Y toca la tienda donde estás.</p></li><li><span class="n">2</span><h3>Escanea cada caja que entregas</h3><p>La lista muestra el sello de cada una, para que el encargado vea que está intacto.</p></li><li><span class="n">3</span><h3>El encargado confirma</h3><p>Toca «El encargado confirma la entrega» y pásale el teléfono. Pone su código y su PIN.</p></li></ol></div></div><p class="note" style="margin-top:24px">Si la app dice «Esta caja no es para» esa tienda, no la entregues ahí. Revisa a qué tienda va.</p></section>
+
+  <section id="problemas"><div class="head"><h2>Si algo falla</h2></div><dl class="fail"><div><dt>No hay cajas cerradas pendientes de cargar</dt><dd>El CEDIS todavía no cerró las cajas en Despachos.</dd></div><div><dt>Esta app es solo para pilotos</dt><dd>Entraste con un código que no es de piloto. El personal del CEDIS usa Despachos.</dd></div><div><dt>No hay conexión con el servidor</dt><dd>Revisa el internet. Lo que ya escaneaste se conserva en el teléfono.</dd></div><div><dt>Esa no es una etiqueta de caja</dt><dd>Escaneaste el sello u otro código. Busca la etiqueta grande de la caja.</dd></div></dl></section>
 </main>
 
 <footer><div class="wrap">
-  <div><h2>Buen viaje</h2><p>Una caja sin escanear no sale: así nadie te carga lo que no llevaste.</p></div>
-  <a class="btn" href="../">Abrir la app</a>
+  <div><h2>Ninguna caja sin escanear</h2><p>Lo que escaneas al cargar es lo que queda a tu cargo.</p></div>
+  <a class="btn" href="../">Abrir Pilotos</a>
 </div></footer>
 </body>
 </html>

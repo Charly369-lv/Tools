@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Manual de Revisor de pedidos De Museo: qué libros de un pedido ya están en bazar.">
+<meta name="description" content="Manual del Revisor de pedidos De Museo: revisar un pedido antes de mandarlo para no comprar lo que está en bazar.">
 <meta name="robots" content="noindex,nofollow">
 <link rel="icon" href="../../favicon-32.png" sizes="32x32">
 <title>Manual · Revisor de pedidos</title>
@@ -13,40 +13,33 @@
 <body>
 <header class="bar"><div class="wrap">
   <a href="../"><img src="../../checador/logo.png" alt="De Museo, volver a Revisor de pedidos" width="800" height="143"></a>
-  <nav aria-label="Secciones del manual"><a href="#revisar">Revisar</a><a href="#descargar">Descargar</a><a href="#problemas">Si algo falla</a></nav>
+  <nav aria-label="Secciones del manual"><a href="#pasos">Pasos</a><a href="#leer">Resultados</a><a href="#descargar">Descargar</a><a href="#problemas">Si algo falla</a></nav>
 </div></header>
 
 <main class="wrap">
   <div class="hero">
     <div class="copy">
-      <h1>Lo que ya está en bazar, fuera</h1>
-      <p class="lead">Subes el pedido y ves qué libros ya están en bazar. Así no se compra otra vez lo que se está rematando.</p>
-      <div class="acts"><a class="btn" href="../">Abrir la app</a><a class="btn alt" href="#revisar">Cómo se usa</a></div>
+      <h1>No pidas lo que ya está en bazar</h1>
+      <p class="lead">Subes el pedido antes de mandarlo y cada línea te dice si el producto está a precio normal, en bazar, archivado o si es nuevo.</p>
+      <div class="acts"><a class="btn" href="../">Abrir el Revisor</a><a class="btn alt" href="#pasos">Ver los pasos</a></div>
     </div>
-    <div>
-      <div class="head"><h2>Antes de empezar</h2><p class="muted">Quién la usa: compras y gerencia antes de mandar un pedido.</p></div>
-      <ul class="keys"><li><span class="k">1</span><p>El pedido en <b>Excel o CSV</b>.</p></li><li><span class="k">2</span><p>El archivo no sale de tu equipo.</p></li></ul>
-    </div>
+    <figure class="shot"><a href="resultado.jpg" title="Ver la captura en grande"><img src="resultado.jpg" width="1080" height="955" alt="Resultado del Revisor de pedidos: aviso rojo con los productos en bazar, cuadros con el conteo por tipo y la tabla con cada línea del pedido." loading="lazy"></a><figcaption>Los datos de las capturas son de ejemplo.</figcaption></figure>
   </div>
 
-  <section id="revisar">
-    <div class="head"><h2>Revisar un pedido</h2></div>
-    <ol class="steps"><li><span class="n">1</span><h3>Sube el archivo</h3><p>Elige la hoja si tiene varias.</p></li><li><span class="n">2</span><h3>Indica las columnas</h3><p>ISBN o código, PLU (referencia) o título. Autor y cantidad son opcionales.</p></li><li><span class="n">3</span><h3>Toca Revisar pedido</h3><p>Cada línea dice si está en bazar, a qué precio, o si es nueva.</p></li></ol>
-  </section>
-  <section id="descargar">
-    <div class="head"><h2>Corregir y descargar</h2></div>
-    <ul class="keys"><li><span class="k">1</span><p><b>Amarillo:</b> se encontró solo por nombre o hay varias opciones. Elige la correcta.</p></li><li><span class="k">!</span><p><b>⚠ Se liquidó en el sistema anterior:</b> el producto ya se liquidó en el sistema anterior porque se vendió poco. Piénsalo dos veces antes de pedirlo.</p></li><li><span class="k">2</span><p><b>Descargar pedido revisado:</b> todo el pedido con la revisión.</p></li><li><span class="k">3</span><p><b>Descargar sin libros de bazar:</b> el pedido limpio, listo para mandar.</p></li></ul>
-  </section>
+  <section id="antes"><div class="head"><h2>Antes de empezar</h2><p class="muted">La usan compras y gerencia, antes de mandar un pedido a un proveedor.</p></div><ul class="keys"><li><span class="k">1</span><p>Ten el pedido en Excel o CSV. Necesita una columna con el ISBN, el PLU o el título.</p></li><li><span class="k">2</span><p>No pide clave.</p></li><li><span class="k">3</span><p>El archivo se lee en tu equipo y no se envía a ningún lado.</p></li></ul></section>
 
-  <section id="problemas">
-    <div class="head"><h2>Si algo falla</h2></div>
-    <dl class="fail"><div><dt>Nada coincide</dt><dd>Revisa la columna del ISBN. Prueba con la del título.</dd></div></dl>
-  </section>
+  <section id="pasos"><div class="head"><h2>Revisar un pedido</h2></div><ol class="steps"><li><span class="n">1</span><h3>Sube el pedido</h3><p>Arrástralo al cuadro punteado o tócalo para elegir el archivo. Si trae varias hojas, eliges la hoja.</p></li><li><span class="n">2</span><h3>Revisa las columnas</h3><p>La app reconoce sola el ISBN, el PLU, el título, el autor y la cantidad. Corrige la que haya quedado mal.</p></li><li><span class="n">3</span><h3>Toca «Revisar pedido»</h3><p>Abajo aparece el resultado, línea por línea.</p></li></ol><div style="margin-top:40px"><figure class="shot"><a href="subir.jpg" title="Ver la captura en grande"><img src="subir.jpg" width="1080" height="297" alt="Cuadro para subir el pedido: un área punteada para arrastrar el archivo y la opción de pegar una lista." loading="lazy"></a><figcaption>Si no tienes archivo, abre «O pega una lista» y escribe un ISBN, PLU o título por línea. Para la cantidad, escribe «x 5» al final.</figcaption></figure></div></section>
+
+  <section id="leer"><div class="head"><h2>Qué significa cada resultado</h2></div><table><thead><tr><th>Resultado</th><th>Qué quiere decir</th><th>Qué haces</th></tr></thead><tbody><tr><td><span class="tag g">OK · Precio normal</span></td><td>Existe en el sistema y se vende a su precio.</td><td>Se puede pedir.</td></tr><tr><td><span class="tag r">En bazar · No pedir</span></td><td>Se está rematando. Muestra el precio de bazar y el descuento.</td><td>Quítalo del pedido.</td></tr><tr><td><span class="tag a">Se liquidó en el sistema anterior</span></td><td>Ya se liquidó una vez porque se vendió poco.</td><td>Piénsalo dos veces antes de pedirlo.</td></tr><tr><td><span class="tag a">Inactivo en el sistema</span></td><td>El producto está archivado.</td><td>Averigua por qué se archivó antes de pedirlo.</td></tr><tr><td><span class="tag a">Nuevo</span></td><td>No está en el sistema.</td><td>Es un título nuevo, o el código viene mal escrito.</td></tr></tbody></table><p class="note" style="margin-top:24px">Una línea en amarillo se encontró solo por el nombre o tiene varias opciones. Elige la correcta en la lista y la revisión se actualiza.</p><p class="note">Los cuadros de arriba (Todas, En bazar, OK, Nuevos, Inactivos) sirven de filtro: toca uno para ver solo esas líneas.</p></section>
+
+  <section id="descargar"><div class="head"><h2>Descargar el pedido</h2></div><ul class="keys"><li><span class="k">1</span><p><b>Descargar pedido revisado</b> trae todo el pedido con el resultado de cada línea.</p></li><li><span class="k">2</span><p><b>Descargar sin libros de bazar</b> trae el pedido limpio, listo para mandar al proveedor.</p></li></ul></section>
+
+  <section id="problemas"><div class="head"><h2>Si algo falla</h2></div><dl class="fail"><div><dt>Casi todo sale como «Nuevo»</dt><dd>La columna del ISBN quedó mal elegida. Corrígela arriba y vuelve a tocar «Revisar pedido».</dd></div><div><dt>No se pudo leer el archivo</dt><dd>Ábrelo en Excel, guárdalo como .xlsx y súbelo otra vez.</dd></div><div><dt>El catálogo no carga</dt><dd>Revisa el internet y recarga la página. El catálogo se actualiza cada noche.</dd></div></dl></section>
 </main>
 
 <footer><div class="wrap">
-  <div><h2>Listo para revisar</h2><p>Úsalo con cada pedido grande antes de confirmarlo.</p></div>
-  <a class="btn" href="../">Abrir la app</a>
+  <div><h2>Revisa antes de mandar</h2><p>Toma un minuto y evita comprar lo que se está rematando.</p></div>
+  <a class="btn" href="../">Abrir el Revisor</a>
 </div></footer>
 </body>
 </html>

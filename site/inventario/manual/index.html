@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Manual de Inventario De Museo: cómo contar por zona y sacar el archivo para el sistema.">
+<meta name="description" content="Manual de Inventario De Museo: contar con lector, zona por zona, y sacar el archivo para el sistema.">
 <meta name="robots" content="noindex,nofollow">
 <link rel="icon" href="../../favicon-32.png" sizes="32x32">
 <title>Manual · Inventario</title>
@@ -13,44 +13,35 @@
 <body>
 <header class="bar"><div class="wrap">
   <a href="../"><img src="../../checador/logo.png" alt="De Museo, volver a Inventario" width="800" height="143"></a>
-  <nav aria-label="Secciones del manual"><a href="#contar">Contar</a><a href="#revisar">Revisar</a><a href="#exportar">Exportar</a><a href="#problemas">Si algo falla</a></nav>
+  <nav aria-label="Secciones del manual"><a href="#empezar">Empezar</a><a href="#contar">Contar</a><a href="#revisar">Revisar</a><a href="#exportar">Exportar</a><a href="#problemas">Si algo falla</a></nav>
 </div></header>
 
 <main class="wrap">
   <div class="hero">
     <div class="copy">
       <h1>Contar sin perder la cuenta</h1>
-      <p class="lead">Escaneas producto por producto, zona por zona. Al final la app te da el archivo listo para importar en el sistema.</p>
-      <div class="acts"><a class="btn" href="../">Abrir la app</a><a class="btn alt" href="#contar">Cómo se usa</a></div>
+      <p class="lead">Escaneas producto por producto, zona por zona. Al terminar, la app te da el archivo listo para importar en el sistema.</p>
+      <div class="acts"><a class="btn" href="../">Abrir Inventario</a><a class="btn alt" href="#empezar">Ver los pasos</a></div>
     </div>
-    <div>
-      <div class="head"><h2>Antes de empezar</h2><p class="muted">Quién la usa: personal de CEDIS y tiendas en un conteo.</p></div>
-      <ul class="keys"><li><span class="k">1</span><p>Un lector de códigos conectado al equipo (o la cámara).</p></li><li><span class="k">2</span><p>Saber qué <b>ubicación</b> del sistema vas a contar.</p></li><li><span class="k">3</span><p>Si cuentan dos personas lo mismo, una hace el <b>Conteo 1</b> y la otra el <b>Conteo 2</b>.</p></li></ul>
-    </div>
+    <figure class="shot"><a href="contar.jpg" title="Ver la captura en grande"><img src="contar.jpg" width="760" height="1371" alt="Pantalla de conteo: arriba la ubicación, la zona y el operador; el campo para escanear; el último producto leído en verde; los contadores y la lista de últimos escaneos." loading="lazy"></a><figcaption>Las capturas son de un teléfono, con productos de ejemplo.</figcaption></figure>
   </div>
 
-  <section id="contar">
-    <div class="head"><h2>Contar en tres pasos</h2></div>
-    <ol class="steps"><li><span class="n">1</span><h3>Elige dónde</h3><p>La <b>localidad</b> (ubicación del sistema), la <b>zona o estante</b> y tu nombre. Toca <b>Empezar a contar</b>.</p></li><li><span class="n">2</span><h3>Escanea</h3><p>Cada lectura suma 1. Para varias iguales escribe la cantidad y un asterisco, por ejemplo <code>12*</code>, y luego escanea.</p></li><li><span class="n">3</span><h3>Cambia de zona</h3><p>Toca <b>Cambiar</b> y escribe la siguiente zona. Lo contado no se pierde.</p></li></ol><p class="note" style="margin-top:24px">Sin código de barras: escribe el PLU (la referencia interna) y presiona Enter. Si te equivocas, <b>Deshacer último</b>.</p>
-  </section>
-  <section id="revisar">
-    <div class="head"><h2>Revisar antes de terminar</h2></div>
-    <ul class="keys"><li><span class="k">1</span><p><b>Por producto:</b> corrige una cantidad escribiendo el número correcto. Con 0 se quita la línea.</p></li><li><span class="k">2</span><p><b>No encontrados:</b> códigos que no existen en el sistema. No van al archivo para importar; revísalos aparte.</p></li><li><span class="k">3</span><p><b>Comparar conteos:</b> si hubo Conteo 1 y 2, ves solo las diferencias para recontar esas.</p></li></ul>
-  </section>
-  <section id="exportar">
-    <div class="head"><h2>Sacar el archivo para el sistema</h2></div>
-    <ol class="steps"><li><span class="n">1</span><h3>Terminar el conteo</h3><p>Toca <b>Revisar</b> y luego <b>Exportar</b>.</p></li><li><span class="n">2</span><h3>Descarga los dos archivos</h3><p><b>Archivo para importar</b> (va al sistema) y <b>Detalle por zona</b> (para tu control).</p></li><li><span class="n">3</span><h3>Importa en el sistema</h3><p>Sube el archivo en el ajuste de inventario de esa ubicación.</p></li></ol><p class="note" style="margin-top:24px">Lo contado se guarda en este equipo aunque cierres la página. <b>Reiniciar conteo</b> lo borra todo: exporta primero.</p>
-  </section>
+  <section id="antes"><div class="head"><h2>Antes de empezar</h2><p class="muted">La usa el personal del CEDIS y de las tiendas en un conteo.</p></div><ul class="keys"><li><span class="k">1</span><p>Necesitas un lector de códigos de barras conectado al teléfono, la tableta o la computadora.</p></li><li><span class="k">2</span><p>Ten claro qué ubicación del sistema vas a contar.</p></li><li><span class="k">3</span><p>Si dos personas cuentan lo mismo para comparar, una hace el Conteo 1 y la otra el Conteo 2.</p></li><li><span class="k">4</span><p>Lo contado se guarda en ese equipo aunque cierres la página.</p></li></ul></section>
 
-  <section id="problemas">
-    <div class="head"><h2>Si algo falla</h2></div>
-    <dl class="fail"><div><dt>El código no aparece</dt><dd>Queda en <b>No encontrados</b>. Búscalo por PLU o avisa para darlo de alta.</dd></div><div><dt>Conté en otro equipo</dt><dd>En <b>Comparar conteos</b> carga el CSV que descargó el otro equipo.</dd></div><div><dt>Se borró el conteo</dt><dd>Solo pasa con Reiniciar o si se borran los datos del navegador. Exporta al terminar cada zona grande.</dd></div></dl>
-  </section>
+  <section id="empezar"><div class="split rev"><figure class="shot"><a href="inicio.jpg" title="Ver la captura en grande"><img src="inicio.jpg" width="760" height="793" alt="Pantalla «¿Dónde vas a contar?» con la localidad, la zona o estante, el nombre del operador y el número de conteo." loading="lazy"></a></figure><div><div class="head"><h2>Empezar</h2></div><ol class="steps"><li><span class="n">1</span><h3>Elige la localidad</h3><p>Es la ubicación del sistema que vas a contar.</p></li><li><span class="n">2</span><h3>Escribe la zona</h3><p>El pasillo, el estante o la vitrina. Sirve para saber dónde se contó cada cosa.</p></li><li><span class="n">3</span><h3>Escribe tu nombre</h3><p>Y marca si es el Conteo 1 o el Conteo 2.</p></li><li><span class="n">4</span><h3>Toca «Empezar a contar»</h3><p>Se abre la pantalla para escanear.</p></li></ol></div></div></section>
+
+  <section id="contar"><div class="head"><h2>Contar</h2></div><table><thead><tr><th>Para…</th><th>Haz esto</th></tr></thead><tbody><tr><td>Contar un producto</td><td>Escanéalo. Cada lectura suma 1 y el cuadro verde te muestra qué leyó.</td></tr><tr><td>Contar varios iguales</td><td>Escribe la cantidad y un asterisco, y luego escanea. Por ejemplo <b>12*</b> y el código suma 12.</td></tr><tr><td>Un producto sin código de barras</td><td>Toca «Mostrar teclado», escribe el PLU y presiona Enter.</td></tr><tr><td>Corregir la última lectura</td><td>Toca «Deshacer último».</td></tr><tr><td>Pasar a otra zona</td><td>Toca «Cambiar», arriba, y escribe la zona nueva. Lo contado no se pierde.</td></tr></tbody></table><p class="note" style="margin-top:24px">Si el campo deja de recibir lecturas, aparece el aviso «Toca aquí para seguir escaneando». Tócalo y sigue.</p><p class="note">Un código que no existe en el sistema sale en rojo como «No encontrado». Aparta ese producto para revisarlo después.</p></section>
+
+  <section id="revisar"><div class="split rev"><figure class="shot"><a href="revisar.jpg" title="Ver la captura en grande"><img src="revisar.jpg" width="760" height="828" alt="Revisión del conteo, pestaña «Por producto»: cada producto con su zona, su PLU, la cantidad y un botón Quitar." loading="lazy"></a></figure><div><div class="head"><h2>Revisar antes de terminar</h2></div><ul class="keys"><li><span class="k">1</span><p><b>Por producto:</b> corrige una cantidad escribiendo el número correcto. «Quitar» borra la línea.</p></li><li><span class="k">2</span><p><b>No encontrados:</b> los códigos que no están en el sistema. No van en el archivo para importar, pero sí en el detalle.</p></li><li><span class="k">3</span><p><b>Comparar conteos:</b> si hubo Conteo 1 y Conteo 2, muestra solo las diferencias para recontarlas. Si el otro conteo se hizo en otro equipo, carga aquí su archivo.</p></li><li><span class="k">4</span><p>«Volver a escanear» te regresa al conteo.</p></li></ul></div></div></section>
+
+  <section id="exportar"><div class="split rev"><figure class="shot"><a href="exportar.jpg" title="Ver la captura en grande"><img src="exportar.jpg" width="760" height="882" alt="Pestaña Exportar con dos botones: «Descargar archivo para importar» y «Descargar detalle»." loading="lazy"></a></figure><div><div class="head"><h2>Sacar el archivo para el sistema</h2></div><ol class="steps"><li><span class="n">1</span><h3>Abre «Exportar»</h3><p>Desde «Revisar», la última pestaña.</p></li><li><span class="n">2</span><h3>Descarga el archivo para importar</h3><p>Trae ubicación, producto y cantidad contada. Suma todas las zonas de la localidad.</p></li><li><span class="n">3</span><h3>Descarga el detalle</h3><p>Trae zona, operador y los no encontrados. Guárdalo para tu control y para comparar conteos.</p></li><li><span class="n">4</span><h3>Importa en el sistema</h3><p>En Inventario, Operaciones, Inventario físico, Importar.</p></li></ol></div></div><p class="note" style="margin-top:24px">«Reiniciar conteo» borra todo lo contado en ese equipo. Si no has exportado, la app te avisa y te ofrece exportar primero.</p></section>
+
+  <section id="problemas"><div class="head"><h2>Si algo falla</h2></div><dl class="fail"><div><dt>No encontrado</dt><dd>El código no está en el sistema. Prueba con el PLU. Si tampoco aparece, avisa para darlo de alta.</dd></div><div><dt>Este navegador no está guardando el conteo</dt><dd>No cierres ni recargues la página hasta exportar.</dd></div><div><dt>Conté en otro equipo</dt><dd>En «Comparar conteos», carga el archivo que descargó el otro equipo.</dd></div><div><dt>Se borró el conteo</dt><dd>Solo pasa con «Reiniciar conteo» o si se borran los datos del navegador. Exporta al terminar cada zona grande.</dd></div></dl></section>
 </main>
 
 <footer><div class="wrap">
-  <div><h2>Listo para contar</h2><p>Empieza por la zona más ordenada para agarrar ritmo.</p></div>
-  <a class="btn" href="../">Abrir la app</a>
+  <div><h2>Exporta al terminar</h2><p>El archivo para importar es lo que entra al sistema.</p></div>
+  <a class="btn" href="../">Abrir Inventario</a>
 </div></footer>
 </body>
 </html>
