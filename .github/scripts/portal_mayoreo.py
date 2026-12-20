@@ -266,6 +266,25 @@ def main():
                     return st, filas
 
                 st, filas = estado_trabajos()
+                print("   Marco de trabajos:", "encontrado" if st else "no encontrado", "· marcos:", len(pag.frames))
+                for f in pag.frames:
+                    try:
+                        trs = f.locator("tr").all()
+                        con = [tr for tr in trs if re.search(r"\d{6,}", tr.inner_text() or "")]
+                        if not con:
+                            continue
+                        print("     marco", lugar(f.url), "· filas:", len(trs), "· con número largo:", len(con))
+                        for tr in con[:8]:
+                            celdas = tr.locator("td").all()
+                            if len(celdas) > 14:
+                                continue
+                            forma = []
+                            for c in celdas:
+                                t = " ".join((c.inner_text() or "").split())
+                                forma.append(t if re.fullmatch(r"[A-Za-z ]{0,12}", t) and t in ("Done", "Active", "Waiting", "Error", "Failed", "Formatting", "Retrieved", "Saved", "Running", "Submitted", "") else (seguro(t) if not re.search(r"\d{4,}", t) else re.sub(r"\d", "9", t)[:22]))
+                            print("       fila:", " | ".join(forma), "· enlaces:", tr.locator("a, [onclick]").count())
+                    except Exception:
+                        pass
                 print("   Trabajos ya en la lista:", len(filas), "·", ", ".join(f"{seguro(v[1])}={v[0]}" for v in filas.values()))
                 ya = {v[1].strip() for v in filas.values()}
                 # Enviar los reportes que todavía no tienen trabajo
@@ -282,7 +301,7 @@ def main():
                 nombres = [reps.nth(k).inner_text().strip() for k in range(reps.count())]
                 enviados = 0
                 for k, nombre in enumerate(nombres):
-                    if nombre in ya:
+                    if nombre in ya or os.environ.get("P_ENVIAR") != "si":
                         continue
                     try:
                         reps.nth(k).click(button="right")
