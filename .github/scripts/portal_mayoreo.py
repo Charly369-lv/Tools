@@ -323,7 +323,22 @@ def main():
                         idx = list(filas).index(n)
                         sp = st.locator(f'span[onclick="GetFile({idx})"]')
                         print("   Enlaces del trabajo:", sp.count())
-                        sp.first.click(timeout=8000, force=True)
+                        vistos = []
+                        oye = lambda r: vistos.append((r.status, r.url.split("?")[0].split("/")[-1][:40], (r.headers.get("content-type") or "")[:30], r))
+                        ctx.on("response", oye)
+                        sp.nth(1).click(timeout=8000)
+                        pag.wait_for_timeout(7000)
+                        ctx.remove_listener("response", oye)
+                        for stt, nom, ct, r in vistos[:12]:
+                            print("     respuesta:", stt, nom, ct)
+                            if "status" not in nom.lower() and ("text" in ct or "octet" in ct or "json" in ct):
+                                try:
+                                    cuerpo = r.text()
+                                    if len(cuerpo) < 1500:
+                                        print("     contenido:", oculta(" / ".join(x.strip() for x in re.sub(r"<[^>]+>", " ", cuerpo).splitlines() if x.strip()))[:700])
+                                except Exception:
+                                    pass
+                        print("     marcos ahora:", ", ".join(lugar(f.url).split("/")[-1][:30] for f in pag.frames))
                     except Exception as e:
                         print("   No se pudo abrir el error (", type(e).__name__, ")", oculta(str(e).splitlines()[0])[:200])
                     pag.wait_for_timeout(6000)
