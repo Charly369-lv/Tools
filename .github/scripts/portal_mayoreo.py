@@ -319,9 +319,12 @@ def main():
                         continue
                     antes_p = len(ctx.pages)
                     try:
-                        st.locator("tr").filter(has_text=n).last.locator("span[onclick]").first.click(timeout=8000)
+                        idx = list(filas).index(n)
+                        sp = st.locator(f'span[onclick="GetFile({idx})"]')
+                        print("   Enlaces del trabajo:", sp.count())
+                        sp.first.click(timeout=8000, force=True)
                     except Exception as e:
-                        print("   No se pudo abrir el error (", type(e).__name__, ")")
+                        print("   No se pudo abrir el error (", type(e).__name__, ")", oculta(str(e).splitlines()[0])[:200])
                     pag.wait_for_timeout(6000)
                     for a in avisos:
                         print("   Motivo (aviso):", oculta(a)[:400])
@@ -338,7 +341,7 @@ def main():
                     for f in pag.frames:
                         try:
                             t = f.inner_text("body") or ""
-                            for linea in [l.strip() for l in t.splitlines() if re.search(r"(?i)error|invalid|not authorized|access|permission", l)][:6]:
+                            for linea in [l.strip() for l in t.splitlines() if re.search(r"(?i)error|invalid|not authorized|access|permission", l) and "typeof" not in l][:6]:
                                 print("   En pantalla:", lugar(f.url), "·", oculta(linea)[:300])
                         except Exception:
                             pass
