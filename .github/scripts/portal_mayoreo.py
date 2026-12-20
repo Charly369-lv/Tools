@@ -314,6 +314,7 @@ def main():
                 def al_dialogo(d):
                     avisos.append(d.message); d.dismiss()
                 pag.on("dialog", al_dialogo)
+                st, filas = estado_trabajos()
                 for n, v in list(filas.items())[:2]:
                     if "error" not in v[0].lower():
                         continue
