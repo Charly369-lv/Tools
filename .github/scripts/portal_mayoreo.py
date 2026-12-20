@@ -156,30 +156,69 @@ def intenta(cr, etiqueta, fn, espera=5000):
     foto(cr, etiqueta)
 
 
+def doble(cr, nombre_marco, texto, exacto=True):
+    f = nm(cr, nombre_marco)
+    e = f.get_by_text(texto, exact=exacto).last
+    try:
+        e.dblclick(timeout=5000)
+    except Exception as ex:
+        D("   (doble clic directo falló:", type(ex).__name__, "→ evento)")
+        e.dispatch_event("dblclick")
+
+
+def html_de(cr, nombre_marco, texto):
+    f = nm(cr, nombre_marco)
+    e = f.get_by_text(texto, exact=True).last
+    D("HTML de", texto, ":", e.evaluate("x => (x.parentElement.parentElement || x.parentElement).outerHTML.slice(0, 1200)"))
+
+
+def fuente(cr, nombre_marco, funciones):
+    f = nm(cr, nombre_marco)
+    for fn in funciones:
+        try:
+            D("FUENTE", fn, "en", nombre_marco, ":", " ".join(f.evaluate("() => { let w = window; for (let k = 0; k < 4; k++) { if (typeof w['%s'] === 'function') return 'nivel ' + k + ': ' + w['%s'].toString(); w = w.parent; } return 'no hallada'; }" % (fn, fn)).split())[:3500])
+        except Exception as ex:
+            D("FUENTE", fn, "falló", type(ex).__name__)
+
+
 def pasos(cr):
     menu = nm(cr, "menu")
+    clic_izq = lambda ancla, texto: marco(cr, "Bot_Wiz_Left", ancla).get_by_text(texto, exact=True).first.evaluate("x => x.click()")
     # Paso 1: país
-    izq = marco(cr, "Bot_Wiz_Left", "Country Selection")
-    izq.get_by_text("Country", exact=True).first.evaluate("x => x.click()")
+    clic_izq("Country Selection", "Country")
     cr.wait_for_timeout(5000)
-    foto(cr, "paso 1: clic en Country")
-    intenta(cr, "paso 1: abrir Country", lambda: nm(cr, "F290_frame").evaluate("() => Expand('68F290','68','',1)"), 7000)
-    # Paso 2: columnas (solo mirar)
+    nm(cr, "F290_frame").evaluate("() => Expand('68F290','68','',1)")
+    cr.wait_for_timeout(6000)
+    foto(cr, "paso 1 listo para elegir")
+    fuente(cr, "F290_frame", ["adF", "Expand"])
+    intenta(cr, "paso 1: clic en Is Like", lambda: nm(cr, "F290_frame").locator("#68comma12F290").first.click(timeout=5000), 8000)
+    # Paso 2: columnas
     intenta(cr, "paso 2: menú", lambda: menu.evaluate("() => setMenu(2)"))
-    intenta(cr, "paso 2: Report Columns", lambda: marco(cr, "Bot_Wiz_Left", "Report Columns").get_by_text("Report Columns", exact=True).first.evaluate("x => x.click()"))
+    intenta(cr, "paso 2: Report Columns", lambda: clic_izq("Report Columns", "Report Columns"))
     f2 = "F2000010_frame"
     intenta(cr, "paso 2: abrir POS", lambda: nm(cr, f2).evaluate("() => Expand('K1_SalesPOS_SDF2000010','K1_SalesPOS_SD','',1)"), 7000)
-    intenta(cr, "paso 2: abrir Item", lambda: nm(cr, f2).evaluate("() => Expand('K1_ITM_SDF2000010','K1_ITM_SD','',1)"), 7000)
-    intenta(cr, "paso 2: abrir Tienda", lambda: nm(cr, f2).evaluate("() => Expand('K1_Store_NEW_SDF2000010','K1_Store_NEW_SD','',1)"), 7000)
-    # Paso 5: fechas (solo mirar)
+    try:
+        html_de(cr, f2, "• POS Qty")
+    except Exception as ex:
+        D("HTML falló", type(ex).__name__, str(ex)[:200])
+    intenta(cr, "paso 2: doble clic en POS Qty", lambda: doble(cr, f2, "• POS Qty"), 6000)
+    # Paso 5: fechas
     intenta(cr, "paso 5: menú", lambda: menu.evaluate("() => setMenu(5)"))
-    intenta(cr, "paso 5: Time Range 1", lambda: marco(cr, "Bot_Wiz_Left", "Time Range 1").get_by_text("Time Range 1", exact=True).first.evaluate("x => x.click()"), 7000)
-    # Paso 3 y 4 (solo mirar)
-    intenta(cr, "paso 3: menú", lambda: menu.evaluate("() => setMenu(3)"))
-    intenta(cr, "paso 3: Filters", lambda: marco(cr, "Bot_Wiz_Left", "Acct Depts").get_by_text("Filters", exact=True).first.evaluate("x => x.click()"), 7000)
+    intenta(cr, "paso 5: Time Range 1", lambda: clic_izq("Time Range 1", "Time Range 1"), 6000)
+    intenta(cr, "paso 5: abrir Fuzzy", lambda: nm(cr, "F1000010_frame").evaluate("() => Expand('FuzzyF1000010','Fuzzy','',1)"), 7000)
+    # Paso 4: tiendas
     intenta(cr, "paso 4: menú", lambda: menu.evaluate("() => setMenu(4)"))
-    intenta(cr, "paso 4: Stores", lambda: marco(cr, "Bot_Wiz_Left", "Store Groups").get_by_text("Stores", exact=True).first.evaluate("x => x.click()"), 7000)
+    intenta(cr, "paso 4: Stores", lambda: clic_izq("Store Groups", "Stores"), 6000)
+    intenta(cr, "paso 4: abrir tipos", lambda: nm(cr, "F101025_frame").evaluate("() => Expand('DSS0F101025','DSS0','',1)"), 7000)
+    # Paso 3: departamento
+    intenta(cr, "paso 3: menú", lambda: menu.evaluate("() => setMenu(3)"))
+    intenta(cr, "paso 3: Filters", lambda: clic_izq("Acct Depts", "Filters"), 6000)
+    f3 = next((f.name for f in cr.frames if f.name.endswith("_frame") and "Vendor Nbr (6-digit)" in (f.inner_text("body") or "")), None)
+    D("marco del paso 3:", f3)
+    intenta(cr, "paso 3: abrir proveedor", lambda: doble(cr, f3, "Vendor Nbr (6-digit)"), 7000)
+    # Paso 7
     intenta(cr, "paso 7: menú", lambda: menu.evaluate("() => setMenu(7)"), 7000)
+    foto(cr, "final completo", todo=True)
 
 
 def main():
