@@ -189,7 +189,7 @@ def derecho(cr, paso_texto):
 REPORTE = {
     "titulo": "Bot ventas 52 semanas",
     "carpetas": ["Business Unit Information", "Store Information", "Supplier Information", "Time Selection"],
-    "columnas": ["• Country Code", "• Store Nbr", "• Item Nbr", "• POS Qty", "• POS Sales"],
+    "columnas": ["• Country Code", "• Store Nbr", "• Item Nbr", "• Vendor Stk Nbr", "• UPC", "• WM Week", "• POS Qty", "• POS Sales"],
     "tiempo": "• Time Range 1 Last 52 Weeks",
     "enviar": os.environ.get("P_ENVIAR_NUEVO") == "si",
 }
@@ -255,29 +255,11 @@ def pasos(cr, cfg=REPORTE):
     clic_izq("Acct Depts", "Acct Depts")
     cr.wait_for_timeout(7000)
     f3 = nm(cr, "F1010124_frame")
-    padres = f3.evaluate("() => [...document.querySelectorAll('div.parent[ondblclick]')].map(d => d.getAttribute('ondblclick'))")
-    D("DEPTOS carpetas:", len(padres))
-    for oc in padres:
-        try:
-            f3.evaluate("(c) => eval(c)", oc)
-        except Exception as ex:
-            D("FALLO abrir depto", oc[:60], type(ex).__name__)
-        cr.wait_for_timeout(1300)
-    cr.wait_for_timeout(5000)
-    hojas = f3.evaluate("() => [...document.querySelectorAll('div.child a')].map(a => (a.innerText || '').trim()).filter(Boolean)")
-    D("DEPTOS hojas:", len(hojas), "·", " ; ".join(hojas)[:3000])
-    D("DEPTOS html hoja:", f3.evaluate("() => { const a = [...document.querySelectorAll('div.child a')].find(a => (a.innerText || '').trim()); return a ? a.parentElement.outerHTML.slice(0, 700) : 'no'; }"))
-    n_ok = 0
-    for a in f3.locator("div.child a").all():
-        try:
-            if (a.inner_text() or "").strip():
-                a.dispatch_event("dblclick")
-                n_ok += 1
-                cr.wait_for_timeout(250)
-        except Exception as ex:
-            D("FALLO depto", type(ex).__name__)
-    cr.wait_for_timeout(4000)
-    D("DEPTOS elegidos:", n_ok)
+    f3.evaluate("() => Expand('D3commaD53commaD73F1010124','D3commaD53commaD73','',1)")
+    cr.wait_for_timeout(7000)
+    for dep in ("03 STATIONERY AND BOOKS", "53 CARDS / BOOKS / MAGAZINES", "73 BOOKS/MAGAZINES/SUB DEPARTMENT"):
+        doble(cr, "F1010124_frame", dep)
+        cr.wait_for_timeout(2500)
     # Paso 7
     menu.evaluate("() => setMenu(7)")
     cr.wait_for_timeout(8000)
@@ -333,8 +315,10 @@ def esperar_y_bajar(pag, ctx):
                 bajadas[-1].save_as(ruta)
                 lineas = open(ruta, encoding="latin-1").read().splitlines()
                 D("ARCHIVO:", bajadas[-1].suggested_filename, "·", os.path.getsize(ruta), "bytes ·", len(lineas), "líneas")
-                for l in lineas[:25]:
-                    D("   |", l[:300])
+                D("ARCHIVO_COMPLETO_INICIO")
+                for l in lineas[:400000]:
+                    D(l)
+                D("ARCHIVO_COMPLETO_FIN")
                 print("   Reporte de prueba: bajado,", len(lineas), "líneas")
             for p in ctx.pages[antes_p:]:
                 try:

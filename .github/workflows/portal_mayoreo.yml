@@ -37,4 +37,5 @@ jobs:
           P_MODO: entrar
           P_ENVIAR: "no"
           P_PLANTILLA: si
+          P_ENVIAR_NUEVO: si
         run: python .github/scripts/portal_mayoreo.py
