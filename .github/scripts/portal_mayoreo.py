@@ -292,7 +292,7 @@ def main():
                     avisos0.append(d.message); print("   Aviso del portal:", oculta(d.message)[:300]); d.dismiss()
                 pag.on("dialog", aviso0)
                 for k, nombre in enumerate(nombres):
-                    if nombre in ya or os.environ.get("P_ENVIAR") != "si":
+                    if nombre in ya or os.environ.get("P_ENVIAR") != "si" or enviados >= 1 or k != 0:
                         continue
                     try:
                         reps.nth(k).click(button="right")
@@ -324,7 +324,7 @@ def main():
                 pag.remove_listener("dialog", aviso0)
                 pag.on("dialog", al_dialogo)
                 st, filas = estado_trabajos()
-                for n, v in list(filas.items())[:2]:
+                for n, v in list(filas.items())[:0]:
                     if "error" not in v[0].lower():
                         continue
                     antes_p = len(ctx.pages)
