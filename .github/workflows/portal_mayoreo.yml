@@ -36,4 +36,5 @@ jobs:
           P_TOKEN: ${{ secrets.MAYOREO_PORTAL_TOKEN }}
           P_MODO: entrar
           P_ENVIAR: "no"
+          P_PLANTILLA: si
         run: python .github/scripts/portal_mayoreo.py

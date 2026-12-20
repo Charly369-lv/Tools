@@ -238,6 +238,42 @@ def main():
                         print("   Marco", lugar(f.url).split("/")[-1][:40], "· enlaces:", " | ".join(dict.fromkeys(seguro2(t) for t in enl))[:900])
                 except Exception:
                     pass
+            # Abrir la plantilla de ventas por tienda y describir su formulario (sin enviar nada)
+            if os.environ.get("P_PLANTILLA") == "si":
+                try:
+                    fq = next(f for f in pag.frames if "Homepage_Questions_List" in f.url)
+                    with pag.expect_popup(timeout=30000) as ep:
+                        fq.get_by_text("Store Detail", exact=False).first.click()
+                    cr = ep.value
+                    cr.wait_for_load_state("domcontentloaded", timeout=40000)
+                    cr.wait_for_timeout(9000)
+                    print("   Plantilla:", lugar(cr.url), "· marcos:", len(cr.frames))
+                    for f in cr.frames:
+                        try:
+                            d = f.evaluate("""() => {
+                                const t = e => (e.innerText || e.value || e.title || e.alt || '').trim().replace(/\\s+/g, ' ').slice(0, 40);
+                                const ev = e => ['onclick', 'onchange', 'ondblclick'].map(a => e.getAttribute(a) ? a + '=' + e.getAttribute(a).slice(0, 60) : '').filter(Boolean).join(' ');
+                                return {
+                                    sel: [...document.querySelectorAll('select')].map(x => [x.name || x.id, x.multiple ? 'multi' : 'uno', x.options.length, [...x.options].slice(0, 12).map(o => o.text.trim().slice(0, 28)).join(' / '), ev(x)]),
+                                    inp: [...document.querySelectorAll('input:not([type=hidden]), textarea, button')].map(x => [x.tagName, x.type || '', x.name || x.id, t(x), ev(x)]),
+                                    clk: [...document.querySelectorAll('a, [onclick]')].filter(e => !['INPUT', 'SELECT', 'BUTTON'].includes(e.tagName)).map(e => [e.tagName, e.id || e.className || '', t(e), ev(e)]).filter(x => x[2]).slice(0, 80),
+                                    txt: (document.body.innerText || '').split('\\n').map(l => l.trim()).filter(Boolean).slice(0, 40)
+                                };
+                            }""")
+                            print("   · marco", lugar(f.url).split("/")[-1][:50], "· listas", len(d["sel"]), "· campos", len(d["inp"]), "· clicables", len(d["clk"]))
+                            for x in d["sel"]:
+                                print("       lista:", " | ".join(seguro2(str(v)) for v in x)[:420])
+                            for x in d["inp"][:60]:
+                                print("       campo:", " | ".join(seguro2(str(v)) for v in x)[:200])
+                            for x in d["clk"]:
+                                print("       clic:", " | ".join(seguro2(str(v)) for v in x)[:200])
+                            for l in d["txt"]:
+                                print("       texto:", seguro2(l)[:140])
+                        except Exception as e:
+                            print("   · marco sin leer (", type(e).__name__, ")")
+                    cr.close()
+                except Exception as e:
+                    print("   No se abrió la plantilla (", type(e).__name__, ")", seguro2(str(e).splitlines()[0])[:160])
             arbol = None
             for f in pag.frames:
                 try:
