@@ -299,17 +299,17 @@ const OPCIONES = {
   sp: ["Enviar sin pedido (devolución, traslado o urgente)", () => iniciarSP()],
   apr: ["Aprobar envíos sin pedido", () => listaAprobar()],
   ind: ["Indicadores por operador", () => indicadores()],
-  car: ["Cargar camión (revisar etiqueta y sello)", () => iniciarCarga()],
+  car: ["Cargar camión: solo de respaldo (la carga la hace el piloto en su app)", () => iniciarCarga()],
   ent: ["Mis entregas", () => misEntregas()],
   lle: ["Llegada del piloto (checklist de cajas)", () => llegadaPiloto()],
-  man: ["Reimprimir el último manifiesto de carga", () => { const m = lsGet("despacho-ultimo-manifiesto", null); m ? pantallaManifiesto(m) : (FLASH = { t: "err", h: "No hay manifiesto guardado en este equipo" }, menu()); }],
+  man: ["Reimprimir el último manifiesto de carga (si se cargó desde este equipo)", () => { const m = lsGet("despacho-ultimo-manifiesto", null); m ? pantallaManifiesto(m) : (FLASH = { t: "err", h: "No hay manifiesto guardado en este equipo" }, menu()); }],
   gaf: ["Imprimir gafetes de operadores", () => gafetes()],
   aud: ["Auditar cajas (revisión al azar antes de cargar)", () => listaAuditar()],
   con: ["Consultar un documento (cajas, sellos y contenido)", () => consultaDoc()],
 };
 function menu() {
   if (OP.rol === "PILOTO") return misEntregas();
-  const ks = OP.rol === "TIENDA" ? ["lle", "rec", "empT", "sp"] : OP.rol === "SUPERVISOR" ? ["ola", "emp", "aud", "car", "man", "lle", "rec", "sp", "apr", "con", "ind", "gaf"] : ["ola", "emp", "dev", "sp", "con"];   // operador: auditar, cargar camión y el manifiesto son del supervisor y del piloto
+  const ks = OP.rol === "TIENDA" ? ["lle", "rec", "empT", "sp"] : OP.rol === "SUPERVISOR" ? ["ola", "emp", "aud", "apr", "lle", "rec", "sp", "con", "ind", "gaf", "car", "man"] : ["ola", "emp", "dev", "sp", "con"];   // operador: auditar, cargar camión y el manifiesto son del supervisor y del piloto
   const sp = lsGet("despacho-sp-actual", null);
   const olaG = OP.rol !== "TIENDA" ? lsGet("despacho-ola", null) : null;
   app.innerHTML = `<section class="card"><h1>¿Qué vas a hacer?</h1>
@@ -1015,6 +1015,7 @@ async function iniciarCarga() {
     const por = {}; cs.forEach(c => { por[c.tienda] = (por[c.tienda] || 0) + 1; });
     const ts = Object.keys(por).sort();
     app.innerHTML = `<section class="card"><div class="row between"><h1>Cargar camión</h1><button type="button" class="ghost sm" id="cVol">Menú</button></div>
+      <p class="notice">La carga es tarea del piloto, desde su app: desde que firma la salida, las cajas quedan a su cargo. Usa esta pantalla solo de respaldo, por ejemplo si falla su teléfono.</p>
       <p class="muted">Antes de subir cada caja se escanea su etiqueta y su sello. La app confirma que coinciden y que la caja va en la ruta de este camión.</p>
       <label class="f">Camión, placa o piloto<input id="cCam" placeholder="Ej.: P-123ABC · Juan" autocomplete="off"></label>
       <h3>Tiendas de esta ruta</h3>
