@@ -165,6 +165,20 @@ def main():
             aviso("La entrada no pasó (sigue pidiendo clave). Un solo intento; no se repite para no bloquear la cuenta.")
             return 1
 
+        if "verification" in pag.url or "verific" in cuerpo:
+            print("   La página pide una verificación. Lo que muestra:")
+            for i, e in enumerate(pag.locator("input, button, select, a").all()):
+                try:
+                    if e.is_visible():
+                        d = e.evaluate("x => [x.tagName, x.type || '', x.placeholder || '', x.getAttribute('aria-label') || '', (x.innerText || '').slice(0, 40)]")
+                        print("     campo", i, "·", " | ".join(str(v) for v in d))
+                except Exception:
+                    pass
+            for linea in (pag.inner_text("body") or "").splitlines():
+                if linea.strip():
+                    print("     texto:", re.sub(r"\S+@\S+", "(correo)", linea.strip())[:140])
+            aviso("La entrada pasó, pero el portal pide verificar el correo de la cuenta antes de seguir.")
+            return 0
         origen = "{0.scheme}://{0.netloc}".format(urlparse(pag.url))
         pag.goto(origen + "/decision_support/", timeout=90000)
         espera()
