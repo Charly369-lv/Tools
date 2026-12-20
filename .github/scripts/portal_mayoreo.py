@@ -257,7 +257,7 @@ def main():
                     pag.wait_for_timeout(6000)
                     st, filas = None, {}
                     for f in pag.frames:
-                        if "status_get_data" not in f.url:
+                        if "ReportStatus_Table2" not in f.url:
                             continue
                         st = f
                         for tr in f.locator("tr").all():
@@ -382,7 +382,7 @@ def main():
                     for n in listos:
                         antes = len(bajadas)
                         try:
-                            st.get_by_text(n, exact=True).first.click(timeout=8000)
+                            st.locator(f'span[onclick="GetFile({list(filas).index(n)})"]').nth(1).click(timeout=8000)
                         except Exception as e:
                             print("   No se pudo abrir el trabajo (", type(e).__name__, ")"); hechos.add(n); continue
                         for _ in range(30):
