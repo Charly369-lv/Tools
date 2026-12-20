@@ -38,11 +38,3 @@ jobs:
           P_ENVIAR: "no"
           P_PLANTILLA: si
         run: python .github/scripts/portal_mayoreo.py
-      - name: Guardar el diagnóstico cifrado
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: diagnostico
-          path: diag.bin
-          if-no-files-found: ignore
-          retention-days: 1

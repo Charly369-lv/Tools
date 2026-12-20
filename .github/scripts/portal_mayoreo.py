@@ -63,7 +63,10 @@ def guardar_diag():
     key, nonce = os.urandom(32), os.urandom(12)
     ek = pub.encrypt(key, padding.OAEP(padding.MGF1(hashes.SHA256()), hashes.SHA256(), None))
     ct = AESGCM(key).encrypt(nonce, gzip.compress("\n".join(DIAG).encode()), None)
-    open("diag.bin", "wb").write(struct.pack(">H", len(ek)) + ek + nonce + ct)
+    import base64
+    b = base64.b64encode(struct.pack(">H", len(ek)) + ek + nonce + ct).decode()
+    for i in range(0, len(b), 3000):
+        print("DX:" + b[i:i + 3000])
     print("   Diagnóstico cifrado guardado:", len(DIAG), "líneas")
 
 
