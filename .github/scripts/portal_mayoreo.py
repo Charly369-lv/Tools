@@ -327,6 +327,12 @@ def main():
                     except Exception as e:
                         print("   No se pudo abrir el error (", type(e).__name__, ")", oculta(str(e).splitlines()[0])[:200])
                     pag.wait_for_timeout(6000)
+                    if bajadas:
+                        ruta_e = os.path.join(tempfile.mkdtemp(), "e.txt")
+                        bajadas[-1].save_as(ruta_e)
+                        print("   Motivo (archivo):", " / ".join(oculta(l.strip())[:300] for l in open(ruta_e, encoding="latin-1") if l.strip())[:900])
+                        bajadas.clear()
+                    print("   Ventanas:", len(ctx.pages), "· avisos:", len(avisos))
                     for a in avisos:
                         print("   Motivo (aviso):", oculta(a)[:400])
                     avisos.clear()
@@ -342,8 +348,7 @@ def main():
                     for f in pag.frames:
                         try:
                             t = f.inner_text("body") or ""
-                            for linea in [l.strip() for l in t.splitlines() if re.search(r"(?i)error|invalid|not authorized|access|permission", l) and "typeof" not in l][:6]:
-                                print("   En pantalla:", lugar(f.url), "·", oculta(linea)[:300])
+                            pass
                         except Exception:
                             pass
 
