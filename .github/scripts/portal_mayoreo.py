@@ -75,6 +75,25 @@ def main():
             aviso("No apareció el formulario de entrada. No se intentó entrar.")
             return 1
 
+        # Qué campos y botones hay (solo su tipo y rótulo, no su contenido)
+        import re
+        def describe():
+            for i, e in enumerate(pag.locator("input, button, select").all()):
+                try:
+                    if not e.is_visible():
+                        continue
+                    d = e.evaluate("x => [x.tagName, x.type || '', x.id || '', x.name || '', x.placeholder || '', x.getAttribute('aria-label') || '', (x.tagName === 'BUTTON' ? x.innerText : '').slice(0, 30)]")
+                    print("     campo", i, "·", " | ".join(str(v) for v in d))
+                except Exception:
+                    pass
+            for linea in (pag.inner_text("body") or "").splitlines():
+                if re.search(r"token|error|inv[aá]lid|incorrect", linea, re.I):
+                    print("     texto:", re.sub(r"\S+@\S+", "(correo)", linea.strip())[:120])
+        describe()
+        if os.environ.get("P_MODO", "mirar") == "mirar":
+            aviso("Solo se miró la página de entrada. No se intentó entrar.")
+            return 0
+
         textos = pag.locator("input[type=text], input[type=email], input:not([type])")
         textos.first.fill(USUARIO)
         claves.first.fill(CLAVE)
@@ -88,6 +107,7 @@ def main():
                   if w in cuerpo]
         print("   Sigue pidiendo clave:", "sí" if sigue else "no", "· palabras en pantalla:", ", ".join(pistas) or "ninguna")
         if sigue:
+            describe()
             aviso("La entrada no pasó (sigue pidiendo clave). Un solo intento; no se repite para no bloquear la cuenta.")
             return 1
 
