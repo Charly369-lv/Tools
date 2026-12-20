@@ -675,7 +675,7 @@ REGLA_NOMBRE = """for r in records:
         if a and a.upper() not in ('SIN AUTOR', 'S/V'):
             n += ' — ' + a
         s = (r.brand_id.name or '').strip()
-        if s and s.upper() not in ('S/M', 'SM', 'BAZ', 'S/E') and 'LIQ' not in s.upper():
+        if s and s.upper() not in ('S/M', 'SM', 'BAZ', 'S/E', 'DESCATALOGADO') and 'LIQ' not in s.upper():
             n += ' [%s]' % s
         for lg in ('es_GT', 'en_US'):
             rl = r.with_context(lang=lg)
@@ -778,7 +778,8 @@ MARCAS_NOMBRE = [
     (re.compile(r"^\s*BAZ\s+"), ""),
     (re.compile(r"\s*\bLIQ\b\.?"), " "),
     (re.compile(r"\s*\bLIQUIDACION\b(?!ES)"), " "),
-    (re.compile(r"\s*(?<!\[)\bDESCATALOGADO\b(?!\])"), " "),   # entre corchetes es el sello: no se toca
+    (re.compile(r"\s*\[\s*DESCATALOGADO\s*\]"), " "),          # sello viejo al final del nombre del libro
+    (re.compile(r"\s*\bDESCATALOGADO\b"), " "),
 ]
 NO_ES_MARCA = {"GENERACION", "MUNDIAL", "WAR", "BALL", "PLAN", "CLASE"}
 
