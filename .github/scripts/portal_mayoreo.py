@@ -45,6 +45,8 @@ def main():
         de_quien = str(datos.get("loginId", "")).strip().lower()
         print("Token: es de este usuario:", "sí" if de_quien == USUARIO.lower() else "NO", "· vencido:", "sí" if datos.get("exp", 0) < time.time() else "no",
               "· generado hace", round((time.time() - datos.get("iat", 0)) / 3600, 1), "horas")
+        import hashlib
+        print("Token: huella para compararlo sin mostrarlo:", hashlib.sha256(TOKEN.encode()).hexdigest()[:8])
     except Exception as e:
         print("Token: no se pudo leer su contenido (", type(e).__name__, ")")
     if not all(tiene.values()):
