@@ -59,7 +59,7 @@ def main():
 
     with sync_playwright() as pw:
         nav = pw.chromium.launch()
-        ctx = nav.new_context(locale="es-GT", accept_downloads=True)
+        ctx = nav.new_context(locale="es-GT", accept_downloads=True, viewport={"width": 1600, "height": 1300})
 
         # El token viaja solo a los servidores del portal, nunca a terceros
         def con_token(route):
@@ -241,10 +241,21 @@ def main():
             # Abrir la plantilla de ventas por tienda y describir su formulario (sin enviar nada)
             if os.environ.get("P_PLANTILLA") == "si":
                 try:
-                    fq = next(f for f in pag.frames if "Homepage_Questions_List" in f.url)
-                    with pag.expect_popup(timeout=30000) as ep:
-                        fq.get_by_text("Store Detail", exact=False).first.click()
-                    cr = ep.value
+                    cr = None
+                    for fq in [f for f in pag.frames if "Questions_List" in f.url]:
+                        cand = fq.get_by_text("Store Detail", exact=False)
+                        for k in range(cand.count()):
+                            e = cand.nth(k)
+                            print("     candidato en", lugar(fq.url).split("/")[-1][:30], "· visible:", e.is_visible(), "·", e.evaluate("x => x.tagName + ' ' + (x.getAttribute('onclick') || x.getAttribute('href') || (x.parentElement.getAttribute('onclick') || '')).slice(0, 90)"))
+                            if cr is None and e.is_visible():
+                                try:
+                                    with pag.expect_popup(timeout=15000) as ep:
+                                        e.click(timeout=5000)
+                                    cr = ep.value
+                                except Exception as ex:
+                                    print("     sin ventana (", type(ex).__name__, ") · páginas:", len(ctx.pages), "· marcos:", ", ".join(lugar(f.url).split("/")[-1][:28] for f in pag.frames))
+                    if cr is None:
+                        raise RuntimeError("no hubo ventana")
                     cr.wait_for_load_state("domcontentloaded", timeout=40000)
                     cr.wait_for_timeout(9000)
                     print("   Plantilla:", lugar(cr.url), "· marcos:", len(cr.frames))
