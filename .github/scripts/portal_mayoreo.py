@@ -182,7 +182,7 @@ REPORTES = {
     },
     # Lo que hay hoy en cada tienda
     "piso": {
-        "carpetas": ["Business Unit Information", "Store Information", "Supplier Information", "Inventory"],
+        "carpetas": ["Business Unit Information", "Store Information", "Supplier Information", "Inventory", "Store Specific", "Item Codes and Flags"],
         "columnas": COMUN_COLS + ["• Store Name", "• Item Nbr", "• Vendor Stk Nbr", "• UPC", "• Item Desc 1",
                                   "• Curr Str On Hand Qty", "• Curr Str In Transit Qty", "• Curr Str In Whse Qty", "• Curr Str On Order Qty", "• Unit Retail"],
         "tiempo": "• Time Range 1 Last Week",
@@ -425,7 +425,7 @@ def armar(ventas, piso, cols_piso):
             "c": ["tienda", "item", "upc", "plu", "desc", "oh", "ec", "precio", "dias", "vs", "u13", "u52", "pri"], "f": filas}
 
 
-def datos(pag, ctx):
+def bajar_datos(pag, ctx):
     import json, gzip
     ctx.on("page", lambda p: p.on("download", BAJADAS.append))
     res, cols = {}, {}
@@ -667,7 +667,7 @@ def main():
             # Asistente de reportes: los detalles van a un diagnóstico cifrado, no al registro
             if os.environ.get("P_PLANTILLA") == "si":
                 try:
-                    datos(pag, ctx)
+                    bajar_datos(pag, ctx)
                 except Exception as e:
                     D("ERROR", type(e).__name__, str(e)[:600])
                     print("   La descarga se detuvo (", type(e).__name__, ")")
