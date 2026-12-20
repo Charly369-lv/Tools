@@ -1,0 +1,37 @@
+name: Datos de mayoreo (prueba de conexión)
+
+# Entra al portal del cliente con la cuenta automática y dice qué encontró. No baja datos todavía.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/scripts/portal_mayoreo.py", ".github/workflows/portal_mayoreo.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portal-mayoreo
+  cancel-in-progress: false
+
+jobs:
+  probar:
+    name: Probar la conexión
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Preparar el navegador
+        run: |
+          pip install --quiet playwright
+          python -m playwright install --with-deps chromium > /dev/null
+      - name: Entrar y revisar
+        env:
+          P_URL: ${{ secrets.MAYOREO_PORTAL_URL }}
+          P_USUARIO: ${{ secrets.MAYOREO_PORTAL_USUARIO }}
+          P_CLAVE: ${{ secrets.MAYOREO_PORTAL_CLAVE }}
+          P_TOKEN: ${{ secrets.MAYOREO_PORTAL_TOKEN }}
+        run: python .github/scripts/portal_mayoreo.py

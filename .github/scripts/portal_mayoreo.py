@@ -1,0 +1,124 @@
+"""
+Datos de mayoreo desde el portal del cliente (prueba de conexión).
+
+Entra con la cuenta automática, abre la sección de reportes y dice qué encontró.
+Todavía no corre ni baja ningún reporte: solo comprueba que la entrada funciona.
+
+El registro de esta corrida es público: aquí solo se imprimen pasos, conteos y sí/no.
+Nunca direcciones completas, títulos de página, nombres ni datos.
+
+Secretos: MAYOREO_PORTAL_URL (dirección de entrada), MAYOREO_PORTAL_USUARIO,
+MAYOREO_PORTAL_CLAVE y MAYOREO_PORTAL_TOKEN (se renueva cada 60 días).
+"""
+import os
+import sys
+from urllib.parse import urlparse
+
+BASE = os.environ.get("P_URL", "").strip()
+USUARIO = os.environ.get("P_USUARIO", "").strip()
+CLAVE = os.environ.get("P_CLAVE", "")
+TOKEN = os.environ.get("P_TOKEN", "").strip()
+
+HOSTS = {}
+
+
+def lugar(url):
+    """Dirección sin nombres: h0, h1… según el orden en que aparece cada servidor, y la ruta sin parámetros."""
+    p = urlparse(url)
+    if p.netloc not in HOSTS:
+        HOSTS[p.netloc] = f"h{len(HOSTS)}"
+    return f"{HOSTS[p.netloc]}:{p.path or '/'}"
+
+
+def aviso(texto):
+    print(f"::notice::{texto}")
+
+
+def main():
+    tiene = {"dirección": bool(BASE), "usuario": bool(USUARIO), "clave": bool(CLAVE), "token": bool(TOKEN)}
+    print("Secretos presentes:", ", ".join(f"{k}={'sí' if v else 'NO'}" for k, v in tiene.items()))
+    if not all(tiene.values()):
+        aviso("Faltan secretos: " + ", ".join(k for k, v in tiene.items() if not v) + ". No se intentó entrar.")
+        return 0
+
+    from playwright.sync_api import sync_playwright
+
+    dominio = ".".join(urlparse(BASE).netloc.split(".")[-2:])
+
+    with sync_playwright() as pw:
+        nav = pw.chromium.launch()
+        ctx = nav.new_context(locale="es-GT", accept_downloads=True)
+
+        # El token viaja solo a los servidores del portal, nunca a terceros
+        def con_token(route):
+            req = route.request
+            if urlparse(req.url).netloc.endswith(dominio):
+                route.continue_(headers={**req.headers, "x-bot-token": TOKEN})
+            else:
+                route.continue_()
+
+        ctx.route("**/*", con_token)
+        pag = ctx.new_page()
+
+        def espera():
+            try:
+                pag.wait_for_load_state("networkidle", timeout=45000)
+            except Exception:
+                pass
+
+        pag.goto(BASE, timeout=90000)
+        espera()
+        print("1. Página de entrada:", lugar(pag.url))
+        claves = pag.locator("input[type=password]")
+        print("   Campos de clave:", claves.count())
+        if claves.count() == 0:
+            aviso("No apareció el formulario de entrada. No se intentó entrar.")
+            return 1
+
+        textos = pag.locator("input[type=text], input[type=email], input:not([type])")
+        textos.first.fill(USUARIO)
+        claves.first.fill(CLAVE)
+        claves.first.press("Enter")
+        pag.wait_for_timeout(8000)
+        espera()
+        print("2. Después de entrar:", lugar(pag.url))
+        sigue = pag.locator("input[type=password]").count()
+        cuerpo = (pag.inner_text("body") or "").lower() if pag.locator("body").count() else ""
+        pistas = [w for w in ("incorrect", "invalid", "inválid", "no válid", "token", "verific", "código", "code", "locked", "bloque", "expired", "venc", "terms", "términos", "acept")
+                  if w in cuerpo]
+        print("   Sigue pidiendo clave:", "sí" if sigue else "no", "· palabras en pantalla:", ", ".join(pistas) or "ninguna")
+        if sigue:
+            aviso("La entrada no pasó (sigue pidiendo clave). Un solo intento; no se repite para no bloquear la cuenta.")
+            return 1
+
+        origen = "{0.scheme}://{0.netloc}".format(urlparse(pag.url))
+        pag.goto(origen + "/decision_support/", timeout=90000)
+        espera()
+        pag.wait_for_timeout(4000)
+        print("3. Sección de reportes:", lugar(pag.url), "· marcos:", len(pag.frames))
+
+        def marco_con(texto):
+            for f in pag.frames:
+                try:
+                    if f.get_by_text(texto, exact=False).count():
+                        return f
+                except Exception:
+                    pass
+            return None
+
+        print("   Asistente de reportes visible:", "sí" if marco_con("Report Wizard") else "no")
+        m = marco_con("My Reports")
+        print("   Enlace a mis reportes:", "sí" if m else "no")
+        if m:
+            m.get_by_text("My Reports", exact=False).first.click()
+            pag.wait_for_timeout(6000)
+            for nombre in ("Ventas", "Inventario", "Forecast", "Fill Rate"):
+                n = sum(f.get_by_text(nombre, exact=False).count() for f in pag.frames)
+                print(f"   Reportes guardados con «{nombre}»:", n)
+        aviso("Prueba de conexión terminada. Ver los pasos en el registro.")
+        nav.close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
