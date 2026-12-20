@@ -227,12 +227,14 @@ def pasos(cr):
     # Paso 3: departamento (mirar)
     intenta(cr, "paso 3: menú", lambda: menu.evaluate("() => setMenu(3)"))
     intenta(cr, "paso 3: Acct Depts", lambda: clic_izq("Acct Depts", "Acct Depts"), 7000)
+    intenta(cr, "paso 3: abrir depto", lambda: nm(cr, "F1010124_frame").evaluate("() => Expand('D3commaD53commaD73F1010124','D3commaD53commaD73','',1)"), 7000)
     # Paso 7
     intenta(cr, "paso 7: menú", lambda: menu.evaluate("() => setMenu(7)"), 8000)
     try:
         sw = nm(cr, "SubmitWindow")
         D("ENVÍO url:", sw.url[-200:], "· html:", sw.evaluate("() => document.documentElement.outerHTML.length"))
-        D("ENVÍO html:", sw.evaluate("() => document.body ? document.body.innerHTML.slice(0, 7000) : ''"))
+        D("ENVÍO html:", sw.evaluate("() => document.body ? document.body.innerHTML.replace(/value=\"\\/w[^\"]*\"/, 'value=VS').slice(0, 9000) : ''"))
+        D("ENVÍO visibles:", sw.evaluate("() => [...document.querySelectorAll('input, select, button, a, [onclick]')].filter(e => e.type !== 'hidden').map(e => e.tagName + '|' + (e.type || '') + '|' + (e.name || e.id) + '|' + (e.value || e.innerText || '').slice(0, 40) + '|' + (e.getAttribute('onclick') || '').slice(0, 80)).join('\\n')"))
     except Exception as ex:
         D("ENVÍO falló", type(ex).__name__, str(ex)[:300])
 
