@@ -37,6 +37,16 @@ def aviso(texto):
 def main():
     tiene = {"dirección": bool(BASE), "usuario": bool(USUARIO), "clave": bool(CLAVE), "token": bool(TOKEN)}
     print("Secretos presentes:", ", ".join(f"{k}={'sí' if v else 'NO'}" for k, v in tiene.items()))
+    # El token dice a qué cuenta pertenece y cuándo vence: se comprueba sin mostrarlo y sin entrar al portal
+    try:
+        import base64, json, time
+        cuerpo = TOKEN.split(".")[1]
+        datos = json.loads(base64.urlsafe_b64decode(cuerpo + "=" * (-len(cuerpo) % 4)))
+        de_quien = str(datos.get("loginId", "")).strip().lower()
+        print("Token: es de este usuario:", "sí" if de_quien == USUARIO.lower() else "NO", "· vencido:", "sí" if datos.get("exp", 0) < time.time() else "no",
+              "· generado hace", round((time.time() - datos.get("iat", 0)) / 3600, 1), "horas")
+    except Exception as e:
+        print("Token: no se pudo leer su contenido (", type(e).__name__, ")")
     if not all(tiene.values()):
         aviso("Faltan secretos: " + ", ".join(k for k, v in tiene.items() if not v) + ". No se intentó entrar.")
         return 0
