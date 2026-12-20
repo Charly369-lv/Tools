@@ -195,14 +195,14 @@ def pasos(cr):
     nm(cr, "F290_frame").evaluate("() => Expand('68F290','68','',1)")
     cr.wait_for_timeout(6000)
     foto(cr, "paso 1 listo para elegir")
-    intenta(cr, "paso 1: clic en Is Like", lambda: nm(cr, "F290_frame").get_by_text("• Is Like", exact=True).first.click(timeout=5000), 8000)
-    try:
-        d = derecho(cr, "Selected Country Selection")
-        D("EDITOR país:", d.evaluate("() => ['controlmask', 'tableAdd', 'lDescDiv'].map(i => { const e = document.getElementById(i); return i + ' => ' + (e ? e.outerHTML.slice(0, 2500) : 'no existe'); }).join('\\n')"))
-        D("CUERPO derecho:", d.evaluate("() => document.body.innerHTML.length"), d.evaluate("() => document.body.innerHTML.slice(0, 6000)"))
-    except Exception as ex:
-        D("EDITOR falló", type(ex).__name__, str(ex)[:300])
-    fuente(cr, "F290_frame", ["buildFilter", "showFilter"])
+    intenta(cr, "paso 1: clic en Is Like", lambda: nm(cr, "F290_frame").get_by_text("• Is Like", exact=True).first.click(timeout=5000), 5000)
+    der = next(f for f in cr.frames if f.name == "right" and f.locator("#matchValue").count())
+    def pais():
+        der.locator("#matchValue").fill("GT")
+        der.locator("#matchValue").press("Enter")
+    intenta(cr, "paso 1: GT + Enter", pais, 3000)
+    intenta(cr, "paso 1: botón And", lambda: der.locator("[name=btnAnd], #btnAnd").first.click(timeout=5000), 4000)
+    D("HTML botón And:", der.evaluate("() => { const b = document.getElementsByName('btnAnd')[0] || document.getElementById('btnAnd'); return b ? b.outerHTML : 'no'; }"))
     # Paso 2: columnas
     intenta(cr, "paso 2: menú", lambda: menu.evaluate("() => setMenu(2)"))
     intenta(cr, "paso 2: Report Columns", lambda: clic_izq("Report Columns", "Report Columns"))
@@ -224,6 +224,9 @@ def pasos(cr):
     intenta(cr, "paso 4: Stores", lambda: clic_izq("Store Groups", "Stores"), 6000)
     intenta(cr, "paso 4: abrir tipos", lambda: nm(cr, "F101025_frame").evaluate("() => Expand('DSS0F101025','DSS0','',1)"), 7000)
     intenta(cr, "paso 4: All Stores", lambda: doble(cr, "F101025_frame", "• All Stores"), 4000)
+    # Paso 3: departamento (mirar)
+    intenta(cr, "paso 3: menú", lambda: menu.evaluate("() => setMenu(3)"))
+    intenta(cr, "paso 3: Acct Depts", lambda: clic_izq("Acct Depts", "Acct Depts"), 7000)
     # Paso 7
     intenta(cr, "paso 7: menú", lambda: menu.evaluate("() => setMenu(7)"), 8000)
     try:
