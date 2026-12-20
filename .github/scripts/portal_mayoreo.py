@@ -183,11 +183,12 @@ REPORTES = {
         "columnas": COMUN_COLS + ["• Item Nbr", "• Vendor Stk Nbr", "• UPC", "• WM Week", "• POS Qty"],
         "tiempo": "• Time Range 1 Last 52 Weeks",
     },
-    # Lo que hay hoy en cada tienda
+    # Lo que hay hoy en cada tienda (sin columnas de bodega, tránsito ni pedidos: hacen que el reporte se quede en fila)
     "piso": {
-        "carpetas": ["Business Unit Information", "Store Information", "Supplier Information", "Inventory", "Store Inventory", "Store On Hand", "Store In Transit", "Store In Whse", "Store On Order", "Store Unique Modulars"],
-        "columnas": COMUN_COLS + ["• Store Name", "• Item Nbr", "• Vendor Stk Nbr", "• UPC", "• Item Desc 1", "• Unit Retail"],
-        "patrones": [r"Curr Str On Hand Qty$", r"Curr Str In Transit Qty$", r"Curr Str In Whse Qty$", r"Curr Str On Order Qty$", r"Curr Traited Store", r"Curr Valid Store"],
+        "titulo": "Bot existencias",
+        "carpetas": ["Business Unit Information", "Store Information", "Supplier Information", "Inventory", "Store Inventory", "Store On Hand"],
+        "columnas": COMUN_COLS + ["• Store Name", "• Item Nbr", "• Vendor Stk Nbr", "• UPC", "• Item Desc 1",
+                                  "• Curr Str On Hand Qty", "• Curr Traited Store/Item Comb.", "• Curr Valid Store/Item Comb.", "• Unit Retail"],
         "tiempo": "• Time Range 1 Last Week",
     },
 }
@@ -293,7 +294,11 @@ def construir(cr, nombre, cfg):
         except Exception as ex:
             D("FALLO columna", col, type(ex).__name__)
         cr.wait_for_timeout(2000)
-    if (cfg.get("patrones") or cfg.get("despues_de")) and not any("On Hand" in c for c in puestas):
+    if any("On Hand" in c for c in cfg["columnas"]) or cfg.get("patrones") or cfg.get("despues_de"):
+        if not any("On Hand" in c for c in puestas):
+            D("SIN columna de existencia; no se envía", nombre)
+            return None, puestas
+    if False:
         D("SIN columna de existencia; no se envía", nombre)
         return None, puestas
     # Paso 5: fechas
@@ -334,7 +339,7 @@ def construir(cr, nombre, cfg):
     sw = nm(cr, "SubmitWindow")
     pf = sw.parent_frame
     D("RESUMEN", nombre, ":", " / ".join((sw.inner_text("body") or "").split("\n"))[:1500])
-    pf.locator("#title").fill("Bot " + nombre)
+    pf.locator("#title").fill(cfg.get("titulo", "Bot " + nombre))
     pf.locator("#rdoTransTextFile").check()
     cr.wait_for_timeout(1500)
     pf.locator("#subnow").click(timeout=8000)
@@ -521,14 +526,14 @@ def bajar_datos(pag, ctx):
     st, filas = leer_estado(pag)
     for nombre in solo:
         for c in filas:
-            if c[3] != "Bot " + nombre or re.search("error|fail|cancel", c[2].lower()):
+            if c[3] != (REPORTES.get(nombre) or REPORTES_PRUEBA[nombre]).get("titulo", "Bot " + nombre) or re.search("error|fail|cancel", c[2].lower()):
                 continue
             try:
                 edad = (ahora - datetime.datetime.strptime(c[4], "%Y-%m-%d %H:%M:%S")).total_seconds() / 3600
             except ValueError:
                 continue
             en_curso = not re.search("done|retriev", c[2].lower())
-            if en_curso or -2 < edad < 14:
+            if en_curso or (c[2].lower().startswith("done") and -2 < edad < 14):
                 trabajos[nombre] = c[1]
                 D("APROVECHA", nombre, c[1], c[2], "· horas", round(edad, 1))
                 guardar_diag()
