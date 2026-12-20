@@ -245,7 +245,6 @@ def pasos(cr):
     except Exception as ex:
         D("RESUMEN falló", type(ex).__name__)
     D("Ventanas tras enviar:", [p.url[-80:] for p in cr.context.pages])
-    intenta(cr, "paso 7: Save", lambda: pf.locator("#btnsave").click(timeout=8000), 9000)
     D("Ventanas tras guardar:", [p.url[-80:] for p in cr.context.pages])
     for p in cr.context.pages[2:]:
         try:
