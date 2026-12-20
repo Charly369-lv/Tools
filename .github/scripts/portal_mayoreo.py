@@ -254,37 +254,24 @@ def main():
                 def estado_trabajos():
                     """Lee la lista de trabajos: {número: (estado, título)}. Solo estructura; nada de datos."""
                     m.get_by_text("Status", exact=True).first.click()
-                    pag.wait_for_timeout(5000)
-                    st = marco_con("Request Title")
-                    filas = {}
-                    if st:
-                        for tr in st.locator("tr").all():
-                            t = " ".join((tr.inner_text() or "").split())
-                            mm = re.match(r"^(\d{6,})\s*(Done|Active|Waiting|Error|Failed|Cancelled|Formatting|Retrieved)?\s*(.*?)\s+\d{4}-\d{2}-\d{2}", t)
-                            if mm:
-                                filas[mm.group(1)] = (mm.group(2) or "?", mm.group(3))
+                    pag.wait_for_timeout(6000)
+                    st, filas = None, {}
+                    for f in pag.frames:
+                        if "status_get_data" not in f.url:
+                            continue
+                        st = f
+                        for tr in f.locator("tr").all():
+                            c = [" ".join((x.inner_text() or "").split()) for x in tr.locator("td").all()]
+                            if 5 <= len(c) <= 14 and re.fullmatch(r"\d{6,}", c[1]):
+                                filas[c[1]] = (c[2], c[3])
                     return st, filas
 
                 st, filas = estado_trabajos()
-                print("   Marco de trabajos:", "encontrado" if st else "no encontrado", "· marcos:", len(pag.frames))
-                for f in pag.frames:
-                    try:
-                        trs = f.locator("tr").all()
-                        con = [tr for tr in trs if re.search(r"\d{6,}", tr.inner_text() or "")]
-                        if not con:
-                            continue
-                        print("     marco", lugar(f.url), "· filas:", len(trs), "· con número largo:", len(con))
-                        for tr in con[:8]:
-                            celdas = tr.locator("td").all()
-                            if len(celdas) > 14:
-                                continue
-                            forma = []
-                            for c in celdas:
-                                t = " ".join((c.inner_text() or "").split())
-                                forma.append(t if re.fullmatch(r"[A-Za-z ]{0,12}", t) and t in ("Done", "Active", "Waiting", "Error", "Failed", "Formatting", "Retrieved", "Saved", "Running", "Submitted", "") else (seguro(t) if not re.search(r"\d{4,}", t) else re.sub(r"\d", "9", t)[:22]))
-                            print("       fila:", " | ".join(forma), "· enlaces:", tr.locator("a, [onclick]").count())
-                    except Exception:
-                        pass
+                if st and filas:
+                    tr = st.locator("tr").filter(has_text=next(iter(filas))).last
+                    for e in tr.locator("a, [onclick], input, img").all()[:10]:
+                        d = e.evaluate("x => [x.tagName, x.type || '', (x.getAttribute('onclick') || '').replace(/\\d{4,}/g, '#').slice(0, 90), (x.getAttribute('href') || '').replace(/\\d{4,}/g, '#').slice(0, 60), (x.getAttribute('src') || '').split('/').pop(), (x.title || x.alt || '').slice(0, 30)]")
+                        print("       en la fila:", " | ".join(str(v) for v in d))
                 print("   Trabajos ya en la lista:", len(filas), "·", ", ".join(f"{seguro(v[1])}={v[0]}" for v in filas.values()))
                 ya = {v[1].strip() for v in filas.values()}
                 # Enviar los reportes que todavía no tienen trabajo
@@ -327,11 +314,11 @@ def main():
                 hechos = set()
                 for vuelta in range(60):
                     st, filas = estado_trabajos()
-                    listos = [n for n, v in filas.items() if v[0] == "Done" and n not in hechos]
+                    listos = [n for n, v in filas.items() if "done" in v[0].lower() and n not in hechos]
                     for n in listos:
                         antes = len(bajadas)
                         try:
-                            st.get_by_text(n, exact=True).first.click()
+                            st.get_by_text(n, exact=True).first.click(timeout=8000)
                         except Exception as e:
                             print("   No se pudo abrir el trabajo (", type(e).__name__, ")"); hechos.add(n); continue
                         for _ in range(30):
@@ -365,7 +352,7 @@ def main():
                             except Exception:
                                 pass
                         hechos.add(n)
-                    pendientes = [n for n, v in filas.items() if v[0] in ("Active", "Waiting", "Formatting", "?")]
+                    pendientes = [n for n, v in filas.items() if n not in hechos and not re.search("error|fail|cancel", v[0].lower())]
                     if vuelta % 3 == 0:
                         print(f"   Espera {vuelta}: listos {len(hechos)} · pendientes {len(pendientes)} · estados:", dict(collections.Counter(v[0] for v in filas.values())))
                     if not pendientes:
