@@ -93,6 +93,8 @@ def foto(cr, etiqueta, todo=False):
             d = f.evaluate(JS_FOTO)
         except Exception as e:
             continue
+        if not isinstance(d, dict):
+            continue
         firma = json.dumps(d, sort_keys=True)
         clave = (id(cr), i)
         if not todo and FOTOS.get(clave) == firma:
