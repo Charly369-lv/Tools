@@ -78,8 +78,39 @@ def main():
             except Exception:
                 pass
 
+        # Antes de entrar: a qué servidores llama la página de entrada y qué direcciones de entrada trae su código
+        vistos, codigo = {}, []
+        def mira(r):
+            h = urlparse(r.url).netloc
+            vistos[h] = vistos.get(h, 0) + 1
+            if r.request.resource_type == "script" or r.url.split("?")[0].endswith(".js"):
+                try:
+                    codigo.append(r.text())
+                except Exception:
+                    pass
+        pag.on("response", mira)
         pag.goto(BASE, timeout=90000)
         espera()
+        pag.remove_listener("response", mira)
+        import re as _re
+        print("0. Servidores que usa la página de entrada:", len(vistos), "· del portal:", sum(1 for h in vistos if h.endswith(dominio)), "· otros:", sum(1 for h in vistos if not h.endswith(dominio)))
+        for h in vistos:
+            if not h.endswith(dominio):
+                print("     otro servidor · etiquetas:", h.count(".") + 1, "· misma marca sin guion:", "sí" if dominio.split(".")[0].replace("-", "") in h.replace("-", "") else "no")
+        rutas = set()
+        for t in codigo:
+            for m in _re.finditer(r"[\"'`]((?:https?:)?//[^\"'`\s]{4,120}|/[A-Za-z0-9_\-/\.]{3,80})[\"'`]", t):
+                u = m.group(1)
+                if _re.search(r"login|signin|sign-in|authn|authenticat|bot", u, _re.I):
+                    if u.startswith("/") and not u.startswith("//"):
+                        rutas.add("misma página:" + u)
+                    else:
+                        p = urlparse(u if u.startswith("http") else "https:" + u)
+                        rutas.add(("portal" if p.netloc.endswith(dominio) else "OTRO servidor") + ":" + p.path)
+        print("   Direcciones de entrada en el código:", len(rutas))
+        for r_ in sorted(rutas)[:25]:
+            print("     ", r_)
+        print("   El código menciona el token de bot:", "sí" if any("bot-token" in t.lower() or "bottoken" in t.lower() for t in codigo) else "no")
         print("1. Página de entrada:", lugar(pag.url))
         claves = pag.locator("input[type=password]")
         print("   Campos de clave:", claves.count())
