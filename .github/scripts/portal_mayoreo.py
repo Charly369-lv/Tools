@@ -228,12 +228,18 @@ def pasos(cr):
     intenta(cr, "paso 3: menú", lambda: menu.evaluate("() => setMenu(3)"))
     intenta(cr, "paso 3: Acct Depts", lambda: clic_izq("Acct Depts", "Acct Depts"), 7000)
     intenta(cr, "paso 3: abrir depto", lambda: nm(cr, "F1010124_frame").evaluate("() => Expand('D3commaD53commaD73F1010124','D3commaD53commaD73','',1)"), 7000)
+    for dep in ("03 STATIONERY AND BOOKS", "53 CARDS / BOOKS / MAGAZINES", "73 BOOKS/MAGAZINES/SUB DEPARTMENT"):
+        intenta(cr, "paso 3: depto " + dep[:2], lambda d=dep: doble(cr, "F1010124_frame", d), 2500)
     # Paso 7
     intenta(cr, "paso 7: menú", lambda: menu.evaluate("() => setMenu(7)"), 8000)
     try:
         sw = nm(cr, "SubmitWindow")
         D("ENVÍO url:", sw.url[-200:], "· html:", sw.evaluate("() => document.documentElement.outerHTML.length"))
         D("ENVÍO html:", sw.evaluate("() => document.body ? document.body.innerHTML.replace(/value=\"\\/w[^\"]*\"/, 'value=VS').slice(0, 9000) : ''"))
+        pf = sw.parent_frame
+        D("PADRE envío:", pf.name, pf.url[-120:])
+        D("PADRE html:", pf.evaluate("() => document.body.innerHTML.replace(/<iframe[\\s\\S]*?<\\/iframe>/gi, '[iframe]').slice(0, 12000)"))
+        D("PADRE funciones:", pf.evaluate("() => Object.keys(window).filter(k => typeof window[k] === 'function' && !/^(on|webkit)/.test(k)).slice(0, 200).join(', ')"))
         D("ENVÍO visibles:", sw.evaluate("() => [...document.querySelectorAll('input, select, button, a, [onclick]')].filter(e => e.type !== 'hidden').map(e => e.tagName + '|' + (e.type || '') + '|' + (e.name || e.id) + '|' + (e.value || e.innerText || '').slice(0, 40) + '|' + (e.getAttribute('onclick') || '').slice(0, 80)).join('\\n')"))
     except Exception as ex:
         D("ENVÍO falló", type(ex).__name__, str(ex)[:300])
