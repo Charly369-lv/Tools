@@ -121,11 +121,19 @@ td.n, th.n { text-align: right; }
 .meta { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; }
 .meta b { font-size: 14px; }
 footer { font-size: 12px; color: var(--muted); text-align: center; padding-bottom: 24px; }
+.man-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 14px 6px 10px; margin-left: auto; border: 1.5px solid rgba(242,189,60,.75); border-radius: 999px;
+  color: #fff; text-decoration: none; font-weight: 700; font-size: 14px; background: rgba(255,255,255,.06); white-space: nowrap; transition: background .15s, border-color .15s, transform .15s; }
+.man-btn svg { width: 20px; height: 20px; flex: none; color: #f2bd3c; }
+.man-btn:hover { background: rgba(242,189,60,.16); border-color: #f2bd3c; transform: translateY(-1px); }
+.man-btn:focus-visible { outline: 3px solid #f2bd3c; outline-offset: 3px; }
+.mast .inner:has(> .man-btn), .mast .wrap:has(> .man-btn) { display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap; }
+@media (prefers-reduced-motion: reduce) { .man-btn { transition: none; } .man-btn:hover { transform: none; } }
 </style>
 </head>
 <body>
 <header class="mast pad"><div class="inner">
   <a href="../cedis/" aria-label="Volver al índice del CEDIS"><img src="../checador/logo.png" alt="De Museo"></a>
+  <a class="man-btn" href="manual/" title="Cómo usar el tablero"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M8 7.5h8M8 11h6"/></svg>Manual</a>
   <div class="who" id="who" hidden><span id="quien"></span><span class="demo" id="marcaDemo" hidden>Datos de ejemplo</span><button class="ghost sm" id="salir">Salir</button></div>
 </div></header>
 
@@ -247,7 +255,7 @@ function ejemplo() {
   // Cada tarea va en el paso de Despachos donde se hace, en el mismo orden que la app
   const toca = [
     { paso: 1, p: "r", cat: "LIB", q: "Editorial ejemplo A", por: "8 de los más vendidos agotados · 6 tiendas · 940 piezas listas en bodega", app: "resurtido/", btn: "Resurtido" },
-    { paso: 1, p: "a", cat: "ARO", q: "Inciensos Satya", por: "Se está acabando en 4 tiendas · 310 piezas en bodega", app: "resurtido/", btn: "Resurtido" },
+    { paso: 1, p: "a", cat: "ARO", q: "Marca de inciensos ejemplo", por: "Se está acabando en 4 tiendas · 310 piezas en bodega", app: "resurtido/", btn: "Resurtido" },
     { paso: 1, p: "a", cat: "LIB", q: "Editorial ejemplo B", por: "3 productos que se venden agotados · 3 tiendas", app: "resurtido/", btn: "Resurtido" },
     { paso: 2, p: "r", cat: "ARO", q: "BOD/INT/106730 → Interplaza Xela", por: "Asignado a Ana Pérez ayer · todavía sin recolectar", app: "despacho/", btn: "Despachos" },
     { paso: 2, p: "r", cat: "LIB", q: "BOD/INT/106721 → Miraflores", por: "Aprobado hace 3 días · 412 uds. · asignado a Pedro Ajú", app: "despacho/", btn: "Despachos" },

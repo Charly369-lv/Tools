@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Manual de Preventas De Museo: qué pedir de la preventa de una editorial y cuánto.">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="../../favicon-32.png" sizes="32x32">
+<title>Manual · Preventas</title>
+<link rel="stylesheet" href="../../fuentes/fuentes.css">
+<link rel="stylesheet" href="../../estilo/manual.css">
+</head>
+<body>
+<header class="bar"><div class="wrap">
+  <a href="../"><img src="../../checador/logo.png" alt="De Museo, volver a Preventas" width="800" height="143"></a>
+  <nav aria-label="Secciones del manual"><a href="#pasos">Pasos</a><a href="#decision">Decisiones</a><a href="#avisos">Avisos</a><a href="#pedido">El pedido</a><a href="#mexico">México</a><a href="#ajustes">Ajustes</a><a href="#problemas">Si algo falla</a></nav>
+</div></header>
+
+<main class="wrap">
+  <div class="hero">
+    <div class="copy">
+      <h1>Qué pedir de una preventa</h1>
+      <p class="lead">Subes el Excel de la editorial y la app compara cada título con lo que De Museo ha vendido. Te propone qué pedir y cuántas unidades para toda la cadena.</p>
+      <div class="acts"><a class="btn" href="../">Abrir Preventas</a><a class="btn alt" href="#pasos">Ver los pasos</a></div>
+    </div>
+    <figure class="shot"><img src="tabla.jpg" width="1080" height="910" alt="Tabla de la recomendación: cada título con su decisión, el motivo, el precio y la cantidad a pedir."><figcaption>Los títulos y las cifras de las capturas son de ejemplo.</figcaption></figure>
+  </div>
+
+  <section id="antes">
+    <div class="head"><h2>Antes de empezar</h2><p class="muted">La usan gerencia y compras.</p></div>
+    <ul class="keys">
+      <li><span class="k">1</span><p>Necesitas la clave de existencias, la misma del Checador y de Resurtido. Se pide una sola vez en cada equipo.</p></li>
+      <li><span class="k">2</span><p>El archivo de la editorial puede ser Excel o CSV. Basta con que traiga el título. Con ISBN y autor la recomendación mejora mucho, porque la app reconoce el mismo libro y los demás libros del autor.</p></li>
+      <li><span class="k">3</span><p>Las ventas son las de las tiendas en los últimos 3, 12 y 24 meses, sin bazar ni devoluciones. Se actualizan cada noche y arriba aparece la fecha de la última actualización.</p></li>
+      <li><span class="k">4</span><p>El archivo que subes se lee en tu equipo y no se envía a ningún lado.</p></li>
+    </ul>
+  </section>
+
+  <section id="pasos">
+    <div class="head"><h2>Tres pasos</h2></div>
+    <ol class="steps">
+      <li><span class="n">1</span><h3>Sube el archivo</h3><p>Arrástralo al cuadro punteado o toca el cuadro para elegirlo. Si el Excel tiene varias hojas, eliges la hoja a la derecha.</p></li>
+      <li><span class="n">2</span><h3>Revisa las columnas</h3><p>La app reconoce sola las columnas de ISBN, título, autor, sello, precio, colección, fecha y formato. Corrige la que haya quedado mal.</p></li>
+      <li><span class="n">3</span><h3>Toca «Ver recomendación»</h3><p>Abajo aparecen los avisos, el resumen por decisión y la tabla con todos los títulos.</p></li>
+    </ol>
+    <figure class="shot" style="margin-top:40px"><img src="columnas.jpg" width="1080" height="321" alt="Cuadro «Columnas del archivo» con una lista para cada dato: ISBN, título, autor, sello, precio, colección, fecha de venta y formato."><figcaption>Si el formato dice tapa dura o bolsillo, elige esa columna. La app la usa para decidir qué se pide aquí y qué se pide en México.</figcaption></figure>
+  </section>
+
+  <section id="decision">
+    <div class="head"><h2>Qué significa cada decisión</h2><p class="muted">La columna «Por qué» dice en qué se basó: el mismo ISBN, la misma obra en otra edición, el autor, la serie o el tema.</p></div>
+    <table>
+      <thead><tr><th>Decisión</th><th>Cuándo sale</th><th>Qué haces</th></tr></thead>
+      <tbody>
+        <tr><td><span class="tag g">Pedir</span></td><td>Por lo vendido, hacen falta tres unidades o más para los meses que quieres cubrir.</td><td>Revisa la cantidad y cámbiala si conoces algo que la app no sabe.</td></tr>
+        <tr><td><span class="tag a">Probar</span></td><td>Hay poca venta que lo respalde, o es una novedad sin historial de un tema que sí se vende.</td><td>Va con la cantidad de prueba, que al inicio es 2.</td></tr>
+        <tr><td><span class="tag a">Pedir en México</span></td><td>Se vendería, pero no es edición especial, tapa dura ni bolsillo.</td><td>Pídelo a la editorial en México. La cantidad queda en 0 y el texto dice para cuántas unidades hay demanda.</td></tr>
+        <tr><td><span class="tag a">Revisar</span></td><td>No hay ventas del autor ni de la serie, y el tema no ayuda.</td><td>Decides tú. Si lo quieres, escribe la cantidad.</td></tr>
+        <tr><td><span class="tag g">Ya hay</span></td><td>La existencia alcanza para más meses de los que quieres cubrir.</td><td>Nada.</td></tr>
+        <tr><td><span class="tag r">No pedir</span></td><td>No se ha vendido en dos años, el autor o el tema venden poco, o la edición viene en catalán, gallego o euskera.</td><td>Nada, salvo que tengas un encargo.</td></tr>
+        <tr><td><span class="tag a">Material</span></td><td>Expositores y material de tienda.</td><td>Pídelo solo si el título que acompaña va fuerte.</td></tr>
+      </tbody>
+    </table>
+    <p class="note" style="margin-top:24px">«Misma obra en otra edición» quiere decir que ya vendemos ese libro con otro ISBN, casi siempre el de México. En una preventa de España la app pide una cuarta parte, como edición especial, y deja la edición normal para México.</p>
+  </section>
+
+  <section id="avisos" class="split">
+    <figure class="shot"><img src="avisos.jpg" width="1080" height="489" alt="Lista de avisos: una serie con un título anterior agotado, autores entre los más vendidos, un libro agotado que regresa y un expositor."><figcaption>Los avisos en rojo van primero. «Ver» te lleva al título en la tabla.</figcaption></figure>
+    <div>
+      <div class="head"><h2>Los avisos</h2><p class="muted">Léelos antes de pedir.</p></div>
+      <table>
+        <tbody>
+          <tr><td><b>Serie</b></td><td>Llega un título de una serie que vendemos. Si un título anterior está agotado, lo dice, para que lo pidas también.</td></tr>
+          <tr><td><b>Serie completa</b></td><td>Vienen tres tomos o más de una serie sin historial. Decide si la tomas entera o solo el primero.</td></tr>
+          <tr><td><b>Autor top</b></td><td>El autor está entre los 50 que más vendemos.</td></tr>
+          <tr><td><b>En alza</b></td><td>El autor vende más en los últimos tres meses que en el resto del año.</td></tr>
+          <tr><td><b>Campaña</b></td><td>Vienen cinco títulos o más del mismo autor. Revisa cuáles ya tenemos.</td></tr>
+          <tr><td><b>Agotado</b></td><td>Lo vendíamos bien y hoy está en cero.</td></tr>
+          <tr><td><b>Expositor</b></td><td>Viene un expositor de un título que la app recomienda pedir fuerte.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="pedido">
+    <div class="head"><h2>Ajustar y descargar el pedido</h2></div>
+    <ul class="keys">
+      <li><span class="k">1</span><p>Toca un cuadro del resumen (Pedir, Probar, Revisar…) para ver solo esos títulos. «Toda la preventa» los muestra todos otra vez.</p></li>
+      <li><span class="k">2</span><p>Busca por título, autor, sello o ISBN en la casilla que está sobre la tabla.</p></li>
+      <li><span class="k">3</span><p>Cambia la cantidad en la columna «Pedir». Las cantidades son para toda la cadena.</p></li>
+      <li><span class="k">4</span><p><b>Descargar pedido</b> baja un Excel con los títulos que tienen cantidad, tal como la dejaste. Lo que conviene pedir en México va en otra hoja del mismo archivo. <b>Descargar análisis completo</b> trae todos los títulos con su decisión y su motivo.</p></li>
+    </ul>
+    <p class="note" style="margin-top:24px">Al final de la página está lo que más vendemos por tema en los últimos 12 meses, sin bazar, y cuánto vende al año un título típico de cada tema. Sirve para juzgar las novedades que salen en «Revisar».</p>
+  </section>
+
+  <section id="mexico">
+    <div class="head"><h2>Comparar con los precios de México</h2><p class="muted">Está en el cuadro «¿Sale más barato en México?». Necesitas tu usuario del catálogo de libros de México.</p></div>
+    <ol class="steps">
+      <li><span class="n">1</span><h3>Guarda el favorito</h3><p>Solo la primera vez: arrastra el botón amarillo a la barra de favoritos del navegador.</p></li>
+      <li><span class="n">2</span><h3>Copia y busca</h3><p>Toca «Copiar la lista de títulos», abre el catálogo de México con tu usuario, toca el favorito y pega la lista. Tarda unos tres segundos por título.</p></li>
+      <li><span class="n">3</span><h3>Sube el resultado</h3><p>Al terminar se descarga un archivo. Súbelo en el paso 4 del cuadro y cada título dirá si existe en México, a qué precio y con qué editorial.</p></li>
+    </ol>
+  </section>
+
+  <section id="ajustes">
+    <div class="head"><h2>Ajustes de la recomendación</h2><p class="muted">Están en el cuadro de las columnas, bajo «Ajustes de la recomendación». Después de cambiarlos, toca otra vez «Ver recomendación».</p></div>
+    <table>
+      <thead><tr><th>Ajuste</th><th>Al inicio</th><th>Para qué sirve</th></tr></thead>
+      <tbody>
+        <tr><td>Meses de venta a cubrir</td><td class="num">3</td><td>Cuánto debe durar lo que pidas.</td></tr>
+        <tr><td>Empuje de lanzamiento</td><td class="num">1.5</td><td>Una novedad vende más que el promedio del autor. Súbelo si la editorial trae campaña.</td></tr>
+        <tr><td>Cantidad de prueba</td><td class="num">2</td><td>Lo que se pide de un título en «Probar».</td></tr>
+        <tr><td>Máximo por título</td><td class="num">60</td><td>Tope para que ningún título se dispare.</td></tr>
+        <tr><td>Descuento de la editorial</td><td class="num">0 %</td><td>Se resta en el total del resumen y en el subtotal del pedido.</td></tr>
+        <tr><td>Preventa de España</td><td>Marcada</td><td>Deja aquí solo ediciones especiales, tapa dura y bolsillo. Quítala si la preventa es de México o de otro país.</td></tr>
+        <tr><td>Pesos mexicanos por euro, IVA de España</td><td class="num">20 y 4 %</td><td>Para comparar el precio de España con el de México.</td></tr>
+        <tr><td>Descartar catalán, gallego y euskera</td><td>Marcada</td><td>Manda esas ediciones a «No pedir».</td></tr>
+        <tr><td>Usar el tema, buscar el tema en internet</td><td>Marcadas</td><td>Para las novedades sin historial. De la búsqueda en internet solo sale el ISBN.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="problemas">
+    <div class="head"><h2>Si algo falla</h2></div>
+    <dl class="fail">
+      <div><dt>Clave incorrecta</dt><dd>Es la clave de existencias. Pídela a gerencia.</dd></div>
+      <div><dt>Todavía no están las ventas del sistema</dt><dd>Las ventas se preparan cada noche. Si el mensaje sigue al día siguiente, avisa a gerencia.</dd></div>
+      <div><dt>Elige la columna del título</dt><dd>La app no encontró el título. Elígelo en la lista «Título» y vuelve a tocar «Ver recomendación».</dd></div>
+      <div><dt>No se pudo leer el archivo</dt><dd>Abre el archivo en Excel, guárdalo como .xlsx y súbelo otra vez.</dd></div>
+      <div><dt>Todo sale en «Pedir en México»</dt><dd>La casilla «Preventa de España» está marcada y la preventa es de otro país. Quítala en los ajustes.</dd></div>
+    </dl>
+  </section>
+</main>
+
+<footer><div class="wrap">
+  <div><h2>Empieza con la próxima preventa</h2><p>Sube el archivo de la editorial tal como te llegó.</p></div>
+  <a class="btn" href="../">Abrir Preventas</a>
+</div></footer>
+</body>
+</html>
