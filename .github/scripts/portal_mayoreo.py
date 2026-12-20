@@ -177,6 +177,16 @@ def main():
             for linea in (pag.inner_text("body") or "").splitlines():
                 if linea.strip():
                     print("     texto:", re.sub(r"\S+@\S+", "(correo)", linea.strip())[:140])
+            if os.environ.get("P_REENVIAR") == "si":
+                try:
+                    pag.get_by_text("Solicitar de nuevo", exact=False).last.click()
+                    pag.wait_for_timeout(6000)
+                    print("   Se pidió de nuevo el correo de verificación. Ahora la página dice:")
+                    for linea in (pag.inner_text("body") or "").splitlines():
+                        if linea.strip():
+                            print("     texto:", re.sub(r"\S+@\S+", "(correo)", linea.strip())[:140])
+                except Exception as e:
+                    print("   No se pudo pedir de nuevo el correo (", type(e).__name__, ")")
             aviso("La entrada pasó, pero el portal pide verificar el correo de la cuenta antes de seguir.")
             return 0
         origen = "{0.scheme}://{0.netloc}".format(urlparse(pag.url))
