@@ -3,9 +3,8 @@ name: Datos de mayoreo
 # Entra al portal del cliente con la cuenta automática, baja ventas e inventario por tienda y los deja cifrados para la página.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: [".github/scripts/portal_mayoreo.py", ".github/workflows/portal_mayoreo.yml"]
+  schedule:
+    - cron: "10 7 * * *"
 
 permissions:
   contents: write
@@ -37,7 +36,6 @@ jobs:
           P_MODO: entrar
           P_ENVIAR: "no"
           P_PLANTILLA: si
-          P_SOLO: ventas
           PYTHONUNBUFFERED: "1"
           CLAVE_EXISTENCIAS: ${{ secrets.CLAVE_EXISTENCIAS }}
         run: python .github/scripts/portal_mayoreo.py

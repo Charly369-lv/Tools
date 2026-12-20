@@ -67,8 +67,9 @@ def guardar_diag():
     ct = AESGCM(key).encrypt(nonce, gzip.compress("\n".join(DIAG).encode()), None)
     import base64
     b = base64.b64encode(struct.pack(">H", len(ek)) + ek + nonce + ct).decode()
+    print("DXI", flush=True)
     for i in range(0, len(b), 3000):
-        print("DX:" + b[i:i + 3000])
+        print("DX:" + b[i:i + 3000], flush=True)
     print("   Diagnóstico cifrado guardado:", len(DIAG), "líneas")
 
 
@@ -471,9 +472,14 @@ def guardar_cifrado(paquete, ruta):
 def bajar_datos(pag, ctx):
     import json, gzip, time, datetime
     ctx.on("page", lambda p: p.on("download", BAJADAS.append))
-    limite = time.time() + 24 * 60
+    limite = time.time() + 12 * 60
     ahora = datetime.datetime.utcnow() - datetime.timedelta(hours=6)
-    solo = [x for x in os.environ.get("P_SOLO", "").split(",") if x] or list(REPORTES)
+    solo = [x for x in os.environ.get("P_SOLO", "").split(",") if x]
+    if not solo:
+        solo = ["piso"]
+        if ahora.weekday() in (5, 6) or not os.path.exists("site/mayoreo/ritmo.enc"):
+            solo.insert(0, "ventas")
+    construidos = set()
     res, cols, trabajos = {}, {}, {}
     # Si ya hay un trabajo reciente de un reporte (terminado o en curso), se aprovecha en vez de pedirlo otra vez
     st, filas = leer_estado(pag)
@@ -485,9 +491,11 @@ def bajar_datos(pag, ctx):
                 edad = (ahora - datetime.datetime.strptime(c[4], "%Y-%m-%d %H:%M:%S")).total_seconds() / 3600
             except ValueError:
                 continue
-            if -2 < edad < 14:
+            en_curso = not re.search("done|retriev", c[2].lower())
+            if en_curso or -2 < edad < 14:
                 trabajos[nombre] = c[1]
                 D("APROVECHA", nombre, c[1], c[2], "· horas", round(edad, 1))
+                guardar_diag()
             break
     for nombre in solo:
         cfg = REPORTES[nombre]
@@ -498,6 +506,7 @@ def bajar_datos(pag, ctx):
         trabajos[nombre], puestas = construir(cr, nombre, cfg)
         cr.close()
         cols[nombre] = puestas
+        construidos.add(nombre)
         D("COLUMNAS puestas", nombre, ":", puestas)
         print("   Reporte", nombre, ":", "pedido" if trabajos[nombre] else "no se pudo pedir", flush=True)
         guardar_diag()
@@ -534,6 +543,8 @@ def bajar_datos(pag, ctx):
                 print("   Reporte", nombre, ":", "bajado" if r else "no se pudo bajar", flush=True)
                 st, filas = leer_estado(pag)
         vuelta += 1
+        if vuelta % 10 == 0:
+            guardar_diag()
         pag.wait_for_timeout(12000)
     for nombre in solo:
         if nombre not in res and nombre not in fallidos:
@@ -545,7 +556,10 @@ def bajar_datos(pag, ctx):
             print("   Ritmo de venta guardado:", len(ritmo["f"]), "filas", flush=True)
         else:
             print("   El ritmo de venta llegó incompleto; no se guarda", flush=True)
-    if not res.get("ventas") or not res.get("piso"):
+    if not res.get("piso") or "piso" not in construidos:
+        return False
+    if not res.get("ventas"):
+        print("   Hay inventario pero faltan las ventas de esta semana; se publica en la próxima corrida", flush=True)
         return False
     esperadas = len(cols["piso"])
     D("COLUMNAS piso puestas:", cols["piso"])
