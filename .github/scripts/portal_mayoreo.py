@@ -240,18 +240,36 @@ def main():
                             pass
                 fuentes = sorted({(im.get_attribute("src") or "").split("/")[-1].split("?")[0] for im in arbol.locator("img").all()})
                 print("   Imágenes del árbol:", ", ".join(fuentes)[:300])
-                info = arbol.evaluate("""() => {
-                    const out = [];
-                    for (const e of document.querySelectorAll('a, span, div, td')) {
-                        if (e.children.length > 1) continue;
-                        const t = (e.innerText || '').trim();
-                        if (!t || t.length > 60) continue;
-                        out.push([e.tagName, e.className || '', e.id ? 'id' : '', Object.keys(e.attributes).map(k => e.attributes[k].name).filter(n => n.startsWith('on')).join('+'), t]);
-                    }
-                    return out.slice(0, 80);
-                }""")
-                for tag, cls, tid, ev, t in info:
-                    print("     nodo", tag, "| clase:", cls[:30], "| eventos:", ev or "-", "|", seguro(t))
+                reps = arbol.locator("span[oncontextmenu]")
+                print("   Reportes que ve el bot:", reps.count())
+                for k in range(reps.count()):
+                    e = reps.nth(k)
+                    print("     reporte", seguro(e.inner_text()), "| al clic derecho:", (e.get_attribute("oncontextmenu") or "")[:160])
+                if reps.count():
+                    reps.first.click(button="right")
+                    pag.wait_for_timeout(1500)
+                    menu = arbol.evaluate("""() => [...document.querySelectorAll('[onclick]')].filter(e => e.offsetParent !== null && (e.innerText || '').trim().length < 20)
+                        .map(e => [(e.innerText || '').trim(), e.getAttribute('onclick').slice(0, 160)])""")
+                    for t, oc in menu:
+                        print("     menú:", t, "→", oc)
+                    try:
+                        with pag.expect_popup(timeout=20000) as espera_pop:
+                            arbol.get_by_text("Submit", exact=True).first.click()
+                        pop = espera_pop.value
+                        pop.wait_for_load_state("domcontentloaded", timeout=30000)
+                        pop.wait_for_timeout(5000)
+                        print("   Ventana de envío:", lugar(pop.url), "· marcos:", len(pop.frames))
+                        for f in pop.frames:
+                            for e in f.locator("input, select, button, textarea").all():
+                                try:
+                                    d = e.evaluate("x => [x.tagName, x.type || '', x.name || '', x.id || '', (x.tagName === 'SELECT' ? [...x.options].map(o => o.text + (o.selected ? '*' : '')).join('/') : (x.type === 'text' || x.type === 'hidden' ? '(valor de ' + (x.value || '').length + ')' : x.value || x.innerText || '')).slice(0, 120), x.checked ? 'marcado' : '']")
+                                    print("     control", " | ".join(str(v) for v in d))
+                                except Exception:
+                                    pass
+                            for linea in [l.strip() for l in (f.inner_text("body") or "").splitlines() if l.strip()][:40]:
+                                print("     texto:", re.sub(r"\\S+@\\S+", "(correo)", linea)[:120])
+                    except Exception as e:
+                        print("   No se abrió la ventana de envío (", type(e).__name__, ")")
         aviso("Prueba de conexión terminada. Ver los pasos en el registro.")
         nav.close()
     return 0
