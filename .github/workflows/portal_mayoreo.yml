@@ -37,16 +37,16 @@ jobs:
           P_MODO: entrar
           P_ENVIAR: "no"
           P_PLANTILLA: si
-          P_SOLO: piso
+          P_SOLO: ventas
           PYTHONUNBUFFERED: "1"
           CLAVE_EXISTENCIAS: ${{ secrets.CLAVE_EXISTENCIAS }}
         run: python .github/scripts/portal_mayoreo.py
       - name: Guardar los datos
         run: |
-          [ -s site/mayoreo/tiendas.enc ] || { echo "Sin datos nuevos"; exit 0; }
+          [ -s site/mayoreo/tiendas.enc ] || [ -s site/mayoreo/ritmo.enc ] || { echo "Sin datos nuevos"; exit 0; }
           git config user.name "Actualizador"
           git config user.email "actions@users.noreply.github.com"
-          git add site/mayoreo/tiendas.enc
+          git add site/mayoreo/tiendas.enc site/mayoreo/ritmo.enc 2>/dev/null || git add site/mayoreo/ritmo.enc 2>/dev/null || git add site/mayoreo/tiendas.enc
           git commit -m "Actualización de datos" || { echo "Sin cambios"; exit 0; }
           git pull --rebase -q || true
           git push

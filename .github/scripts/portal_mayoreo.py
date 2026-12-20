@@ -430,6 +430,44 @@ def armar(ventas, piso, cols_piso):
             "c": ["tienda", "item", "upc", "plu", "desc", "oh", "ec", "precio", "dias", "vs", "u13", "u52", "pri", "tra", "val"], "f": filas}
 
 
+def armar_ritmo(ventas):
+    """Ritmo de venta por tienda y artículo (solo unidades y fechas), para cuando aún no hay inventario."""
+    import datetime, collections
+    hoy = (datetime.datetime.utcnow() - datetime.timedelta(hours=6)).date()
+    fin = hoy - datetime.timedelta(days=(hoy.weekday() - 4) % 7 or 7)
+    semanas = sorted({f[5].strip().split(".")[0] for f in ventas if len(f) > 6})
+    fin_sem = {w: fin - datetime.timedelta(days=7 * (len(semanas) - 1 - k)) for k, w in enumerate(semanas)}
+    u13s, p13s = set(semanas[-13:]), set(semanas[-26:-13])
+    V = collections.OrderedDict()
+    for f in ventas:
+        if len(f) < 7:
+            continue
+        w, q = f[5].strip().split(".")[0], num(f[6])
+        if q <= 0:
+            continue
+        e = V.setdefault((f[1].strip(), f[2].strip()), [f[4].strip(), f[3].strip(), 0, 0, 0, "", "9"])
+        e[4] += q
+        if w in u13s:
+            e[2] += q
+        if w in p13s:
+            e[3] += q
+        e[5], e[6] = max(e[5], w), min(e[6], w)
+    filas = [[t, it, e[0], e[1], round(e[2]), round(e[3]), round(e[4]), fin_sem[e[5]].isoformat(), fin_sem[e[6]].isoformat()] for (t, it), e in V.items()]
+    return {"v": 1, "gen": datetime.datetime.utcnow().isoformat(timespec="seconds") + "Z", "al": hoy.isoformat(), "hasta": fin.isoformat(), "semanas": len(semanas),
+            "c": ["tienda", "item", "upc", "plu", "u13", "p13", "u52", "ult", "pri"], "f": filas}
+
+
+def guardar_cifrado(paquete, ruta):
+    import json, gzip
+    clave = os.environ.get("CLAVE_EXISTENCIAS", "")
+    if not clave:
+        print("   Falta la clave para guardar los datos")
+        return False
+    os.makedirs(os.path.dirname(ruta), exist_ok=True)
+    json.dump(cifrar_dato(gzip.compress(json.dumps(paquete, ensure_ascii=False, separators=(",", ":")).encode("utf-8")), clave), open(ruta, "w"))
+    return True
+
+
 def bajar_datos(pag, ctx):
     import json, gzip, time, datetime
     ctx.on("page", lambda p: p.on("download", BAJADAS.append))
@@ -500,6 +538,13 @@ def bajar_datos(pag, ctx):
     for nombre in solo:
         if nombre not in res and nombre not in fallidos:
             print("   Reporte", nombre, ": sigue en proceso; se recoge en la próxima corrida", flush=True)
+    if res.get("ventas"):
+        ritmo = armar_ritmo(res["ventas"])
+        D("RITMO:", len(ritmo["f"]), "filas · hasta", ritmo["hasta"], "· semanas", ritmo["semanas"], "· muestra", ritmo["f"][:3])
+        if len(ritmo["f"]) >= 500 and ritmo["semanas"] >= 20 and guardar_cifrado(ritmo, "site/mayoreo/ritmo.enc"):
+            print("   Ritmo de venta guardado:", len(ritmo["f"]), "filas", flush=True)
+        else:
+            print("   El ritmo de venta llegó incompleto; no se guarda", flush=True)
     if not res.get("ventas") or not res.get("piso"):
         return False
     esperadas = len(cols["piso"])

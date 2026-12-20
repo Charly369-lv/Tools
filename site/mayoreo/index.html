@@ -255,6 +255,16 @@ body .mast :is(a, button, input, select, textarea, summary, [tabindex]):focus-vi
     </section>
   </section>
 
+  <!-- Ritmo de venta por tienda -->
+  <section class="card" id="rt" hidden>
+    <div class="row" style="justify-content:space-between">
+      <h2>Qué vende cada tienda</h2>
+      <select id="rtSel" aria-label="Tienda"></select>
+    </div>
+    <p class="muted" id="rtNota"></p>
+    <div id="rtBody"></div>
+  </section>
+
   <!-- Ventas en porcentaje -->
   <section class="card" id="vt" hidden>
     <div class="row" style="justify-content:space-between">
@@ -341,6 +351,7 @@ async function abrirExistencias(clave, silencioso) {
     abrirVentas(clave);
     abrirLlegadas(clave);
     abrirTiendas(clave);
+    abrirRitmo(clave);
   } catch (e) {
     if (!silencioso) { $("stErr").textContent = e.message === "clave" ? "Clave incorrecta. Revísala e intenta de nuevo." : "No se pudieron abrir las existencias en este navegador."; $("stErr").hidden = false; }
     $("claveForm").hidden = false;
@@ -395,6 +406,55 @@ function cargarAuto() {
   if (e) { e.hidden = false; e.textContent = `Datos automáticos de ${Object.keys(AUTO.t).length} tiendas al ${fechaCorta(AUTO.al)}, con ventas hasta el ${fechaCorta(AUTO.hasta)}. Ya no hace falta subir reportes; si subes el inventario de una tienda, ese manda.`; }
   pintarTiendas(); recalcular();
 }
+// ---------------------------------------------------------------- ritmo de venta por tienda (ritmo.enc): qué vende y qué se enfrió, aunque no haya inventario
+let RIT = null, RITX = new Map(), RTT = "";
+async function abrirRitmo(clave) {
+  try {
+    const r = await fetch("ritmo.enc?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) return;
+    const s = await r.json();
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(clave), "PBKDF2", false, ["deriveKey"]);
+    const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64(s.s), iterations: s.it, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    const plano = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(s.iv) }, key, b64(s.d));
+    RIT = JSON.parse(await new Response(new Blob([plano]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+    const c = {}; RIT.c.forEach((n, k) => c[n] = k);
+    RIT.x = RIT.f.map(f => ({ tienda: String(f[c.tienda]), item: String(f[c.item]), upc: f[c.upc], plu: String(f[c.plu] || ""), u13: f[c.u13] || 0, p13: f[c.p13] || 0, u52: f[c.u52] || 0, ult: f[c.ult] || "", pri: f[c.pri] || "" }));
+    RITX = new Map(RIT.x.map(x => [x.tienda + "|" + x.item, x]));
+    if (WMR.length) { WM = unir(WMR); recalcular(); }
+    pintarRitmo();
+  } catch (e) { RIT = null; }
+}
+function nombreTienda(t) {
+  const w = WM.find(r => r.tienda === t && r.nombre);
+  return (w && w.nombre) || (AUTO && AUTO.t && AUTO.t[t]) || (MEM[t] && MEM[t].n) || "Tienda " + t;
+}
+function tituloRitmo(x) {
+  if (APX.length) { const id = identificar({ item: x.item, upc: x.upc, desc: "", precio: "" }); if (id && id.a) return { t: id.a.titulo, tema: id.a.tema || "" }; }
+  return { t: x.plu ? "PLU " + x.plu : "Artículo " + x.item, tema: "" };
+}
+function pintarRitmo() {
+  const sec = $("rt"); if (!sec) return;
+  if (!RIT) { sec.hidden = true; return; }
+  sec.hidden = false;
+  const tot = new Map();
+  for (const x of RIT.x) tot.set(x.tienda, (tot.get(x.tienda) || 0) + x.u13);
+  const ts = [...tot.entries()].sort((a, b) => b[1] - a[1]);
+  if (!RTT || !tot.has(RTT)) RTT = ts.length ? ts[0][0] : "";
+  $("rtSel").innerHTML = ts.map(([t, u]) => `<option value="${esc(t)}" ${t === RTT ? "selected" : ""}>${esc(nombreTienda(t))} · ${u} uds. en 13 semanas</option>`).join("");
+  $("rtNota").textContent = `Lo que la tienda vendió al cliente, con ventas hasta el ${fechaCorta(RIT.hasta)} (${RIT.semanas} semanas de historia). ${APX.length ? "" : "Sube la lista de aprobados para ver los títulos en vez del PLU."}`;
+  const filas = RIT.x.filter(x => x.tienda === RTT);
+  const vende = filas.filter(x => x.u13 > 0).sort((a, b) => b.u13 - a.u13).slice(0, 20);
+  const frio = filas.filter(x => x.u13 === 0 && x.u52 >= 3 && x.ult && diasEntre(x.ult, RIT.hasta) <= 273).sort((a, b) => b.u52 - a.u52).slice(0, 20);
+  const flecha = x => x.p13 === 0 ? '<span class="small-t">nuevo</span>' : x.u13 > x.p13 * 1.15 ? "▲ sube" : x.u13 < x.p13 * 0.85 ? "▼ baja" : "= igual";
+  const tabla = (cab, fs) => `<div class="tbl" style="max-height:none"><table><thead><tr>${cab.map((h, i) => `<th${i ? ' class="n"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>${fs || '<tr><td colspan="4" class="small-t">Nada por ahora.</td></tr>'}</tbody></table></div>`;
+  $("rtBody").innerHTML =
+    `<h3>Lo que más vende</h3>` + tabla(["Título", "Últimas 13 semanas", "Por semana", "Contra las 13 anteriores"],
+      vende.map(x => { const n = tituloRitmo(x); return `<tr><td>${esc(n.t)}${n.tema ? ` <span class="small-t">${esc(n.tema)}</span>` : ""}</td><td class="n">${x.u13}</td><td class="n">${(x.u13 / 13).toLocaleString("es-GT", { maximumFractionDigits: 1 })}</td><td class="n">${flecha(x)}</td></tr>`; }).join("")) +
+    `<h3 style="margin-top:18px">Se enfrió: vendía y lleva 13 semanas sin vender</h3>` + tabla(["Título", "Vendió en el año", "Última venta", ""],
+      frio.map(x => { const n = tituloRitmo(x); return `<tr><td>${esc(n.t)}${n.tema ? ` <span class="small-t">${esc(n.tema)}</span>` : ""}</td><td class="n">${x.u52}</td><td class="n">${x.ult ? fechaCorta(x.ult) : "—"}</td><td></td></tr>`; }).join("")) +
+    `<p class="small-t">«Se enfrió» puede ser que el título se agotó en la tienda o que ya no se mueve: revisa si hay en piso antes de decidir.</p>`;
+}
+document.addEventListener("change", e => { if (e.target && e.target.id === "rtSel") { RTT = e.target.value; pintarRitmo(); } });
 // ---------------------------------------------------------------- ventas en porcentaje (ventas.enc)
 let VT = null, VTAB = "anios";
 async function abrirVentas(clave) {
@@ -548,6 +608,7 @@ function pintarAprobados() {
   $("apStatus").textContent = `${APX.length.toLocaleString("es-GT")} títulos aprobados (${APR.nombre}, cargado el ${APR.fecha}). Para cambiarla, sube otra.`;
   $("apStatus").className = "status ok"; $("s2").classList.add("done");
   $("apDrop").querySelector("b").textContent = "Subir otra lista de aprobados";
+  if (typeof pintarRitmo === "function" && RIT) pintarRitmo();
 }
 
 // ---------------------------------------------------------------- 3. reportes de tiendas
@@ -595,6 +656,12 @@ function unir(filas) {
     if (e.dias == null && r.dias != null && r.clase === "reco") { e.dias = r.dias; e.ult = e.ult || r.ult; }
     if (!e.nombre && r.nombre) e.nombre = r.nombre;
   }
+  if (RITX.size) for (const e of m.values()) {
+    if (e.auto) continue;
+    const x = RITX.get(e.tienda + "|" + e.item); if (!x) continue;
+    if (e.vs == null) { e.vs = Math.round(x.u13 / 13 * 100) / 100; e.sinDato = false; }
+    if (e.dias == null && x.ult) { e.dias = Math.max(0, diasEntre(x.ult, isoHoy())); e.ult = e.ult || x.ult; e.sinDato = false; }
+  }
   return [...m.values()];
 }
 // Memoria por tienda: cuándo se vio cada artículo por primera vez en el inventario completo.
@@ -635,6 +702,7 @@ function pintarTiendas() {
   $("wmStatus").textContent = `${ts.length} ${ts.length === 1 ? "tienda cargada" : "tiendas cargadas"}. Marca las que vas a surtir hoy: ${ELT.size ? ELT.size + (ELT.size === 1 ? " elegida." : " elegidas.") : "ninguna elegida todavía."}`;
   $("wmStatus").className = "status ok"; $("s3").classList.add("done");
   $("wmStores").innerHTML = ts.map(t => `<label class="${ELT.has(t.tienda) ? "on" : ""}"><input type="checkbox" data-tienda="${esc(t.tienda)}" ${ELT.has(t.tienda) ? "checked" : ""}>${esc(t.nombre || "Tienda " + t.tienda)} <span class="small-t">${t.n} art. · ${t.u} uds.</span></label>`).join("");
+  if (RIT) pintarRitmo();
 }
 $("wmClear").addEventListener("click", () => { WM = []; WMR = []; ELT.clear(); pintarTiendas(); recalcular(); cargarAuto(); });
 $("wmStores").addEventListener("change", e => { const c = e.target.closest("input[data-tienda]"); if (!c) return; c.checked ? ELT.add(c.dataset.tienda) : ELT.delete(c.dataset.tienda); pintarTiendas(); recalcular(); });
