@@ -242,7 +242,12 @@ def main():
             if os.environ.get("P_PLANTILLA") == "si":
                 try:
                     cr = None
-                    for fq in [f for f in pag.frames if "Questions_List" in f.url]:
+                    for fq in [f for f in pag.frames if "Homepage_Questions_List" in f.url]:
+                        try:
+                            fq.get_by_text("Sales and Margin", exact=True).first.click(timeout=5000)
+                            pag.wait_for_timeout(2500)
+                        except Exception as ex:
+                            print("     no se abrió la categoría (", type(ex).__name__, ")")
                         cand = fq.get_by_text("Store Detail", exact=False)
                         for k in range(cand.count()):
                             e = cand.nth(k)
