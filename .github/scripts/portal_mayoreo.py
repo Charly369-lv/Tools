@@ -59,6 +59,8 @@ def main():
 
         ctx.route("**/*", con_token)
         pag = ctx.new_page()
+        # Respuestas con error del portal (solo servidor abreviado, ruta y número)
+        pag.on("response", lambda r: print("     respuesta", r.status, lugar(r.url), "· con token:", "sí" if "x-bot-token" in r.request.headers else "no") if r.status >= 400 and urlparse(r.url).netloc.endswith(dominio) else None)
 
         def espera():
             try:
@@ -97,7 +99,8 @@ def main():
         textos = pag.locator("input[type=text], input[type=email], input:not([type])")
         textos.first.fill(USUARIO)
         claves.first.fill(CLAVE)
-        claves.first.press("Enter")
+        print("   Largo del token guardado:", len(TOKEN), "· partes:", TOKEN.count(".") + 1, "· con espacios o saltos:", "sí" if any(c.isspace() for c in os.environ.get("P_TOKEN", "")) else "no")
+        pag.locator("button[type=submit]").first.click()
         pag.wait_for_timeout(8000)
         espera()
         print("2. Después de entrar:", lugar(pag.url))

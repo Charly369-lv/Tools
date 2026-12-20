@@ -34,5 +34,5 @@ jobs:
           P_USUARIO: ${{ secrets.MAYOREO_PORTAL_USUARIO }}
           P_CLAVE: ${{ secrets.MAYOREO_PORTAL_CLAVE }}
           P_TOKEN: ${{ secrets.MAYOREO_PORTAL_TOKEN }}
-          P_MODO: mirar
+          P_MODO: entrar
         run: python .github/scripts/portal_mayoreo.py
