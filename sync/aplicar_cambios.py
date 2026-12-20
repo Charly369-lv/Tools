@@ -772,6 +772,70 @@ def aplicar_editoriales(o, w, cambios, cfg):
     RESUMEN.append(f"Editoriales: {total:,} productos {'cambiados' if w.aplicar else 'por cambiar'}")
 
 
+# ---- marcas viejas en los dos idiomas (solo el nombre; nunca la categoría ni Metadatos)
+MARCAS_NOMBRE = [
+    (re.compile(r"^\s*(BAZ\s+)?Z\s+(?=\S)"), ""),
+    (re.compile(r"^\s*BAZ\s+"), ""),
+    (re.compile(r"\s*\bLIQ\b\.?"), " "),
+    (re.compile(r"\s*\bLIQUIDACION\b(?!ES)"), " "),
+    (re.compile(r"\s*(?<!\[)\bDESCATALOGADO\b(?!\])"), " "),   # entre corchetes es el sello: no se toca
+]
+NO_ES_MARCA = {"GENERACION", "MUNDIAL", "WAR", "BALL", "PLAN", "CLASE"}
+
+
+def sin_marcas_nombre(s):
+    """Quita la marca vieja de liquidación del nombre. La Z se quita al inicio y también cuando va
+    como 2.ª o 3.ª palabra detrás del sello o del código (p. ej. «2HA Z B28538…», «26CB CA160 Z …»).
+    No toca títulos como «GENERACION Z —», «DE LA A A LA Z» ni el código «M A Z 0»."""
+    t = s or ""
+    for rx, rep in MARCAS_NOMBRE:
+        t = rx.sub(rep, t)
+    tk = t.split()
+    for i in (1, 2):
+        if len(tk) > i + 1 and tk[i] == "Z" and tk[i + 1] != "—":
+            if tk[i - 1].upper() in NO_ES_MARCA or len(tk[0]) > 6:
+                continue
+            if i == 2 and tk[0] == "M" and tk[1] == "A":
+                continue
+            del tk[i]
+            break
+    return " ".join(tk)
+
+
+def marcas_idiomas(o, w):
+    """Limpia las marcas viejas del nombre en español y en inglés, cada idioma con su propio texto."""
+    ids = o.call("product.template", "search", [[]])
+    n = {"es_GT": 0, "en_US": 0}
+    fallos = 0
+    ej = []
+    for i in range(0, len(ids), 4000):
+        lote = ids[i:i + 4000]
+        for lang in ("es_GT", "en_US"):
+            for p in o.call("product.template", "read", [lote], {"fields": ["name"], "context": {"lang": lang}}):
+                v = p.get("name") or ""
+                nv = sin_marcas_nombre(v)
+                if not nv or nv == v or nv == limpio(v):
+                    continue
+                if w.productos >= w.maximo:
+                    raise SystemExit(f"Se alcanzó el tope de {w.maximo:,} productos por corrida.")
+                w.registro.append({"modelo": "product.template", "id": p["id"], "idioma": lang, "antes": {"name": v}, "despues": {"name": nv}})
+                try:
+                    if w.aplicar:
+                        o.call("product.template", "write", [[p["id"]]], {"vals": {"name": nv}, "context": {"lang": lang}})
+                    n[lang] += 1
+                    if lang == "es_GT":
+                        w.productos += 1
+                        if len(ej) < 15:
+                            ej.append(f"{v!r} → {nv!r}")
+                except Exception as e:
+                    fallos += 1
+                    print(f"  No se pudo #{p['id']}: {str(e)[:200]}")
+    print(f"Marcas viejas: {n['es_GT']:,} nombres visibles y {n['en_US']:,} ocultos {'limpiados' if w.aplicar else 'por limpiar'}; {fallos:,} con falla")
+    for e in ej:
+        print("    ", e)
+    RESUMEN.append(f"Marcas viejas: {n['es_GT']:,} visibles, {n['en_US']:,} ocultos (fallas {fallos:,})")
+
+
 def huella_nombres(es, en):
     return hashlib.sha1(((es or "") + "\x00" + (en or "")).encode("utf-8")).hexdigest()[:10]
 
@@ -932,6 +996,8 @@ def main():
         probar_regla(o, w)
     if c.get("nombre_es"):
         nombre_es(o, w)
+    if c.get("marcas_idiomas"):   # primero las marcas: así el emparejado ya trabaja sobre nombres limpios
+        marcas_idiomas(o, w)
     if c.get("nombre_idiomas"):
         nombre_idiomas(o, w, c["nombre_idiomas"])
     if c.get("limpiar_marcas"):
