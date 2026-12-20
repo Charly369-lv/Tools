@@ -167,7 +167,7 @@ body .mast :is(a, button, input, select, textarea, summary, [tabindex]):focus-vi
     if (desde === "tienda") { var a = document.currentScript.previousElementSibling; a.href = "../tienda/"; a.title = "Volver a Tienda"; a.setAttribute("aria-label", "Volver a las herramientas de Tienda"); }
   })();
   </script>
-  <div class="mast-der"><a class="man-top" href="manual/">Manual</a>
+  <div class="mast-der"><a class="man-top" href="manual/">Manual</a><script>try { if (sessionStorage.getItem("despacho-desde") === "tienda") document.currentScript.previousElementSibling.href = "manual/tienda.html"; } catch (e) {}</script>
   <div class="who" id="who" hidden><span id="whoTxt"></span><button type="button" class="ghost sm" id="btnInicio">Inicio</button><button type="button" class="ghost sm" id="btnSalir">Cambiar operador</button></div></div>
 </div></header>
 
@@ -286,6 +286,7 @@ function inicio() {
   if (!CFG) return pantallaConfig();
   if (!OP) return pantallaLogin();
   $("who").hidden = false;
+  { const mt = document.querySelector(".man-top"); if (mt) mt.href = OP.rol === "TIENDA" ? "manual/tienda.html" : "manual/"; }
   $("whoTxt").innerHTML = `<b>${esc(OP.nombre)}</b> · ${esc(OP.rol === "TIENDA" ? "Tienda " + OP.tienda : OP.rol === "SUPERVISOR" ? "Supervisor" : OP.rol === "PILOTO" ? "Piloto" : "CEDIS")}`;
   return menu();
 }
