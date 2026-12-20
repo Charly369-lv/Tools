@@ -112,6 +112,12 @@ def main():
         crudo = os.environ.get("P_TOKEN", "")
         print("   Token guardado: largo", len(TOKEN), "· partes:", TOKEN.count(".") + 1, "· espacios o saltos al inicio o al final:", len(crudo) - len(TOKEN), "· en medio:", sum(c.isspace() for c in TOKEN))
         print("   Usuario y clave: espacios sobrantes:", len(os.environ.get("P_USUARIO", "")) - len(USUARIO), "y", len(CLAVE) - len(CLAVE.strip()))
+        # Durante la entrada se anota cada envío al portal: método, servidor abreviado, ruta, si llevó el token y la respuesta
+        def anota(r):
+            q = r.request
+            if q.method != "GET" or r.status >= 400:
+                print("     envío", q.method, lugar(r.url), "· del portal:", "sí" if urlparse(r.url).netloc.endswith(dominio) else "NO", "· con token:", "sí" if "x-bot-token" in q.headers else "no", "· respuesta", r.status)
+        pag.on("response", anota)
         claves.first.press("Enter")
         pag.wait_for_timeout(8000)
         espera()
