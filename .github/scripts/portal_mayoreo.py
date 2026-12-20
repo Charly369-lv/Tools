@@ -34,6 +34,8 @@ def aviso(texto):
     print(f"::notice::{texto}")
 
 
+import re
+
 DIAG = []
 LLAVE_DIAG = """-----BEGIN PUBLIC KEY-----
 MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAy2hQz2AreNn/JHjfaT8J
@@ -176,7 +178,7 @@ COMUN_COLS = ["• Country Code", "• Store Nbr"]
 REPORTES = {
     # Ventas semana por semana del último año (unidades)
     "ventas": {
-        "carpetas": ["Supplier Information", "Time Selection"],
+        "carpetas": ["Business Unit Information", "Store Information", "Supplier Information", "Time Selection"],
         "columnas": COMUN_COLS + ["• Item Nbr", "• Vendor Stk Nbr", "• UPC", "• WM Week", "• POS Qty"],
         "tiempo": "• Time Range 1 Last 52 Weeks",
     },
