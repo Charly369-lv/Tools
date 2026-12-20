@@ -183,6 +183,7 @@ body .mast :is(a, button, input, select, textarea, summary, [tabindex]):focus-vi
     <div class="step-b">
       <h3>Existencias de las tiendas</h3>
       <p class="status" id="wmStatus">Aún no hay reportes de tiendas.</p>
+      <p class="status ok" id="wmAuto" hidden></p>
       <div class="stores" id="wmStores"></div>
       <label class="drop" id="wmDrop"><b>Sube uno o varios reportes de tiendas</b><span class="muted">CSV o Excel con Tienda, Item Nbr, Descripción, On hand, En camino y Días sin venta. Puedes subir juntos el inventario de las tiendas de hoy y las dos listas de toda la cadena (agotados que venden y 90 días sin venta): la página las une.</span><input type="file" id="wmFile" accept=".xlsx,.xls,.csv,.txt" multiple hidden></label>
       <div class="row" id="wmTools" hidden><button type="button" class="ghost small" id="wmTodas">Elegir todas</button><button type="button" class="ghost small" id="wmNinguna">Ninguna</button><button type="button" class="ghost small" id="wmClear">Quitar todos los reportes</button></div>
@@ -339,6 +340,7 @@ async function abrirExistencias(clave, silencioso) {
     recalcular();
     abrirVentas(clave);
     abrirLlegadas(clave);
+    abrirTiendas(clave);
   } catch (e) {
     if (!silencioso) { $("stErr").textContent = e.message === "clave" ? "Clave incorrecta. Revísala e intenta de nuevo." : "No se pudieron abrir las existencias en este navegador."; $("stErr").hidden = false; }
     $("claveForm").hidden = false;
@@ -357,6 +359,41 @@ async function abrirLlegadas(clave) {
     LLEG = JSON.parse(await new Response(new Blob([plano]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
     recalcular();
   } catch (e) { LLEG = null; }
+}
+// ---------------------------------------------------------------- existencias y ritmo de venta por tienda, automáticos (tiendas.enc)
+let AUTO = null;
+async function abrirTiendas(clave) {
+  try {
+    const r = await fetch("tiendas.enc?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) return;
+    const s = await r.json();
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(clave), "PBKDF2", false, ["deriveKey"]);
+    const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64(s.s), iterations: s.it, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    const plano = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(s.iv) }, key, b64(s.d));
+    AUTO = JSON.parse(await new Response(new Blob([plano]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+    cargarAuto();
+  } catch (e) { AUTO = null; }
+}
+// Convierte los datos automáticos en el mismo formato que un inventario completo subido a mano.
+// Si después se sube a mano el inventario de una tienda, ese reemplaza al automático de esa tienda.
+function cargarAuto() {
+  if (!AUTO || !AUTO.f) return;
+  const c = {}; AUTO.c.forEach((n, k) => c[n] = k);
+  const al = AUTO.al, menos = (iso, d) => { const x = new Date(iso + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() - d); return x.toISOString().slice(0, 10); };
+  const nuevos = AUTO.f.map(f => {
+    const dias = f[c.dias] == null ? 364 : f[c.dias];
+    const vs = f[c.vs] > 0 ? f[c.vs] : (f[c.u13] > 0 ? Math.round(f[c.u13] / 13 * 100) / 100 : 0);
+    return { tienda: String(f[c.tienda]), nombre: AUTO.t[f[c.tienda]] || "", item: String(f[c.item]), desc: f[c.desc] || "", upc: f[c.upc], precio: f[c.precio] || "",
+      oh: f[c.oh] || 0, ec: f[c.ec] || 0, ult: f[c.dias] == null ? "" : menos(al, dias), dias, al, parcial: false, clase: "inv", sinDato: false, vs, auto: true,
+      u13: f[c.u13] || 0, u52: f[c.u52] || 0, tra: c.tra == null ? null : f[c.tra], val: c.val == null ? null : f[c.val] };
+  });
+  const manual = new Set(WMR.filter(x => x.clase === "inv" && !x.auto).map(x => x.tienda));
+  WMR = WMR.filter(x => !x.auto).concat(nuevos.filter(x => !manual.has(x.tienda)));
+  recordar(nuevos);
+  WM = unir(WMR);
+  const e = $("wmAuto");
+  if (e) { e.hidden = false; e.textContent = `Datos automáticos de ${Object.keys(AUTO.t).length} tiendas al ${fechaCorta(AUTO.al)}, con ventas hasta el ${fechaCorta(AUTO.hasta)}. Ya no hace falta subir reportes; si subes el inventario de una tienda, ese manda.`; }
+  pintarTiendas(); recalcular();
 }
 // ---------------------------------------------------------------- ventas en porcentaje (ventas.enc)
 let VT = null, VTAB = "anios";
@@ -599,7 +636,7 @@ function pintarTiendas() {
   $("wmStatus").className = "status ok"; $("s3").classList.add("done");
   $("wmStores").innerHTML = ts.map(t => `<label class="${ELT.has(t.tienda) ? "on" : ""}"><input type="checkbox" data-tienda="${esc(t.tienda)}" ${ELT.has(t.tienda) ? "checked" : ""}>${esc(t.nombre || "Tienda " + t.tienda)} <span class="small-t">${t.n} art. · ${t.u} uds.</span></label>`).join("");
 }
-$("wmClear").addEventListener("click", () => { WM = []; WMR = []; ELT.clear(); pintarTiendas(); recalcular(); });
+$("wmClear").addEventListener("click", () => { WM = []; WMR = []; ELT.clear(); pintarTiendas(); recalcular(); cargarAuto(); });
 $("wmStores").addEventListener("change", e => { const c = e.target.closest("input[data-tienda]"); if (!c) return; c.checked ? ELT.add(c.dataset.tienda) : ELT.delete(c.dataset.tienda); pintarTiendas(); recalcular(); });
 $("wmTodas").addEventListener("click", () => { tiendas().forEach(t => ELT.add(t.tienda)); pintarTiendas(); recalcular(); });
 $("wmNinguna").addEventListener("click", () => { ELT.clear(); pintarTiendas(); recalcular(); });

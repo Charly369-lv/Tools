@@ -308,62 +308,49 @@ def construir(cr, nombre, cfg):
     return (m.group(1) if m else None), puestas
 
 
-def bajar(pag, ctx, trabajo, nombre):
-    """Espera a que termine el trabajo y devuelve sus filas."""
+def leer_estado(pag):
+    """Lista de trabajos del portal, del más nuevo al más viejo."""
+    pag.get_by_text("Status", exact=True).first.click()
+    pag.wait_for_timeout(6000)
+    st = next((f for f in pag.frames if "ReportStatus_Table2" in f.url), None)
+    filas = []
+    if st:
+        for tr in st.locator("tr").all():
+            c = [" ".join((x.inner_text() or "").split()) for x in tr.locator("td").all()]
+            if 5 <= len(c) <= 14 and c[1].isdigit():
+                filas.append(c)
+    return st, filas
+
+
+def bajar_archivo(pag, ctx, st, pos, nombre):
     import tempfile
-    for vuelta in range(60):
-        pag.get_by_text("Status", exact=True).first.click()
-        pag.wait_for_timeout(6000)
-        st = next((f for f in pag.frames if "ReportStatus_Table2" in f.url), None)
-        filas = []
-        if st:
-            for tr in st.locator("tr").all():
-                c = [" ".join((x.inner_text() or "").split()) for x in tr.locator("td").all()]
-                if 5 <= len(c) <= 14 and c[1].isdigit():
-                    filas.append(c)
-        pos = next((k for k, c in enumerate(filas) if c[1] == trabajo), None)
-        if pos is None:
-            pag.wait_for_timeout(12000)
-            continue
-        estado = filas[pos][2].lower()
-        if vuelta % 4 == 0:
-            D("ESTADO", nombre, vuelta, filas[pos][2])
-        if "error" in estado:
-            antes_p = len(ctx.pages)
-            st.locator(f'span[onclick="GetFile({pos})"]').nth(1).click(timeout=8000)
-            pag.wait_for_timeout(8000)
-            for p in ctx.pages[antes_p:]:
-                try:
-                    D("MOTIVO", nombre, ":", " / ".join(x.strip() for x in (p.inner_text("body") or "").splitlines() if x.strip())[:600])
-                    p.close()
-                except Exception:
-                    pass
-            return None
-        if "done" in estado or "retriev" in estado:
-            antes_b, antes_p = len(BAJADAS), len(ctx.pages)
-            st.locator(f'span[onclick="GetFile({pos})"]').nth(1).click(timeout=8000)
-            for _ in range(90):
-                pag.wait_for_timeout(1000)
-                if len(BAJADAS) > antes_b:
-                    break
-            if len(BAJADAS) == antes_b:
-                D("SIN DESCARGA", nombre)
-                return None
-            ruta = os.path.join(tempfile.mkdtemp(), "r.txt")
-            BAJADAS[-1].save_as(ruta)
-            for p in ctx.pages[antes_p:]:
-                try:
-                    p.close()
-                except Exception:
-                    pass
-            filas_txt = [l.rstrip("\r\n").split("\t") for l in open(ruta, encoding="latin-1") if l.strip()]
-            D("BAJADO", nombre, ":", len(filas_txt), "filas ·", os.path.getsize(ruta), "bytes · columnas", sorted({len(f) for f in filas_txt}))
-            for f in filas_txt[:6]:
-                D("   |", " ¦ ".join(x.strip() for x in f)[:400])
-            return filas_txt
-        pag.wait_for_timeout(12000)
-    D("ESPERA agotada", nombre)
-    return None
+    antes_b, antes_p = len(BAJADAS), len(ctx.pages)
+    st.locator(f'span[onclick="GetFile({pos})"]').nth(1).click(timeout=8000)
+    for _ in range(120):
+        pag.wait_for_timeout(1000)
+        if len(BAJADAS) > antes_b:
+            break
+    if len(BAJADAS) == antes_b:
+        D("SIN DESCARGA", nombre)
+        for p in ctx.pages[antes_p:]:
+            try:
+                D("VENTANA", nombre, ":", " / ".join(x.strip() for x in (p.inner_text("body") or "").splitlines() if x.strip())[:600])
+                p.close()
+            except Exception:
+                pass
+        return None
+    ruta = os.path.join(tempfile.mkdtemp(), "r.txt")
+    BAJADAS[-1].save_as(ruta)
+    for p in ctx.pages[antes_p:]:
+        try:
+            p.close()
+        except Exception:
+            pass
+    filas_txt = [l.rstrip("\r\n").split("\t") for l in open(ruta, encoding="latin-1") if l.strip()]
+    D("BAJADO", nombre, ":", len(filas_txt), "filas ·", os.path.getsize(ruta), "bytes · columnas", sorted({len(f) for f in filas_txt}))
+    for f in filas_txt[:6]:
+        D("   |", " ¦ ".join(x.strip() for x in f)[:400])
+    return filas_txt
 
 
 def cifrar_dato(datos, clave):
@@ -444,15 +431,75 @@ def armar(ventas, piso, cols_piso):
 
 
 def bajar_datos(pag, ctx):
-    import json, gzip
+    import json, gzip, time, datetime
     ctx.on("page", lambda p: p.on("download", BAJADAS.append))
-    res, cols = {}, {}
-    for nombre, cfg in REPORTES.items():
+    limite = time.time() + 24 * 60
+    ahora = datetime.datetime.utcnow() - datetime.timedelta(hours=6)
+    solo = [x for x in os.environ.get("P_SOLO", "").split(",") if x] or list(REPORTES)
+    res, cols, trabajos = {}, {}, {}
+    # Si ya hay un trabajo reciente de un reporte (terminado o en curso), se aprovecha en vez de pedirlo otra vez
+    st, filas = leer_estado(pag)
+    for nombre in solo:
+        for c in filas:
+            if c[3] != "Bot " + nombre or re.search("error|fail|cancel", c[2].lower()):
+                continue
+            try:
+                edad = (ahora - datetime.datetime.strptime(c[4], "%Y-%m-%d %H:%M:%S")).total_seconds() / 3600
+            except ValueError:
+                continue
+            if -2 < edad < 14:
+                trabajos[nombre] = c[1]
+                D("APROVECHA", nombre, c[1], c[2], "· horas", round(edad, 1))
+            break
+    for nombre in solo:
+        cfg = REPORTES[nombre]
+        cols[nombre] = cfg["columnas"] + cfg.get("fijas", [])
+        if nombre in trabajos:
+            continue
         cr = abrir_asistente(pag)
-        trabajo, cols[nombre] = construir(cr, nombre, cfg)
+        trabajos[nombre], puestas = construir(cr, nombre, cfg)
         cr.close()
-        res[nombre] = bajar(pag, ctx, trabajo, nombre) if trabajo else None
-        print("   Reporte", nombre, ":", "bajado" if res[nombre] else "no se pudo bajar")
+        cols[nombre] = puestas
+        D("COLUMNAS puestas", nombre, ":", puestas)
+        print("   Reporte", nombre, ":", "pedido" if trabajos[nombre] else "no se pudo pedir", flush=True)
+        guardar_diag()
+    fallidos = set()
+    vuelta = 0
+    while time.time() < limite and any(n not in res and n not in fallidos and trabajos.get(n) for n in solo):
+        st, filas = leer_estado(pag)
+        for nombre in solo:
+            if nombre in res or nombre in fallidos or not trabajos.get(nombre):
+                continue
+            pos = next((k for k, c in enumerate(filas) if c[1] == trabajos[nombre]), None)
+            if pos is None:
+                continue
+            estado = filas[pos][2].lower()
+            if vuelta % 5 == 0:
+                D("ESTADO", nombre, vuelta, filas[pos][2], filas[pos][5] if len(filas[pos]) > 5 else "")
+            if "error" in estado:
+                antes_p = len(ctx.pages)
+                st.locator(f'span[onclick="GetFile({pos})"]').nth(1).click(timeout=8000)
+                pag.wait_for_timeout(8000)
+                for p in ctx.pages[antes_p:]:
+                    try:
+                        D("MOTIVO", nombre, ":", " / ".join(x.strip() for x in (p.inner_text("body") or "").splitlines() if x.strip())[:600])
+                        p.close()
+                    except Exception:
+                        pass
+                fallidos.add(nombre)
+            elif "done" in estado or "retriev" in estado:
+                r = bajar_archivo(pag, ctx, st, pos, nombre)
+                if r:
+                    res[nombre] = r
+                else:
+                    fallidos.add(nombre)
+                print("   Reporte", nombre, ":", "bajado" if r else "no se pudo bajar", flush=True)
+                st, filas = leer_estado(pag)
+        vuelta += 1
+        pag.wait_for_timeout(12000)
+    for nombre in solo:
+        if nombre not in res and nombre not in fallidos:
+            print("   Reporte", nombre, ": sigue en proceso; se recoge en la próxima corrida", flush=True)
     if not res.get("ventas") or not res.get("piso"):
         return False
     esperadas = len(cols["piso"])

@@ -37,6 +37,8 @@ jobs:
           P_MODO: entrar
           P_ENVIAR: "no"
           P_PLANTILLA: si
+          P_SOLO: piso
+          PYTHONUNBUFFERED: "1"
           CLAVE_EXISTENCIAS: ${{ secrets.CLAVE_EXISTENCIAS }}
         run: python .github/scripts/portal_mayoreo.py
       - name: Guardar los datos
