@@ -603,12 +603,13 @@ def explorar(pag, ctx):
             for cat in fq.locator("a, span, div").all()[:400]:
                 pass
             D("CATEGORÍAS:", " ; ".join(x.strip() for x in (fq.inner_text("body") or "").splitlines() if x.strip())[:3000])
-            heads = fq.evaluate("() => [...document.querySelectorAll('[onclick]')].map(e => (e.innerText || '').trim()).filter(t => t && t.length < 60)")
-            for h in heads:
+            for h in ["Supply Chain", "Scorecard And Summaries", "Sales and Margin", "Price Management"]:
                 try:
-                    fq.get_by_text(h, exact=True).first.evaluate("x => x.click()"); pag.wait_for_timeout(700)
-                except Exception:
-                    pass
+                    fq.get_by_text(h, exact=True).first.click(timeout=5000); pag.wait_for_timeout(2500)
+                    D("CATEGORÍA", h, ":", " ; ".join(x.strip() for x in (fq.inner_text("body") or "").splitlines() if x.strip())[:5000])
+                    fq.get_by_text(h, exact=True).first.click(timeout=5000); pag.wait_for_timeout(1500)
+                except Exception as e:
+                    D("FALLO categoría", h, type(e).__name__)
             D("PLANTILLAS:", " ; ".join(x.strip() for x in (fq.inner_text("body") or "").splitlines() if x.strip())[:12000])
         # otras aplicaciones del asistente
         sel = next((f for f in pag.frames if f.locator("select").count()), None)
@@ -620,6 +621,11 @@ def explorar(pag, ctx):
     try:
         pag.goto(pag.url.split("/decision_support")[0] + "/rl_portal/", wait_until="domcontentloaded"); pag.wait_for_timeout(8000)
         D("PORTAL:", " ; ".join(x.strip() for x in (pag.inner_text("body") or "").splitlines() if x.strip())[:5000])
+        try:
+            pag.goto(pag.url.split("#")[0] + "#/app-list", wait_until="domcontentloaded"); pag.wait_for_timeout(8000)
+            D("APPS:", " ; ".join(x.strip() for x in (pag.inner_text("body") or "").splitlines() if x.strip())[:8000])
+        except Exception as e:
+            D("FALLO apps", type(e).__name__)
         D("ENLACES:", " ; ".join(sorted({(a.inner_text() or "").strip() + "=" + (a.get_attribute("href") or "")[:80] for a in pag.locator("a").all() if (a.inner_text() or "").strip()}))[:8000])
     except Exception as e:
         D("FALLO portal", type(e).__name__)
