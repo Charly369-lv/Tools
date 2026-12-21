@@ -200,6 +200,13 @@ REPORTES_PRUEBA = {
         "columnas": COMUN_COLS[:1] + ["• Item Nbr", "• Vendor Stk Nbr", "• UPC", "• Item Desc 1", "• Item Status", "• Create Date", "• Status Chg Date", "• Order book Flag", "• Corp Cancel When Out Flag", "• Curr Str On Hand Qty"],
         "tiempo": "• Time Range 1 Last Week",
     },
+    "mirar columnas": {
+        "titulo": "Bot mirar",
+        "carpetas": ["Business Unit Information", "Store Information", "Store Unique Modulars", "Store Dept Information", "Item Information", "Variant Information"],
+        "columnas": COMUN_COLS[:1],
+        "despues_de": "zzz no existe",
+        "tiempo": "• Time Range 1 Last Week",
+    },
     "piso corto": {
         "carpetas": ["Business Unit Information", "Store Information", "Inventory", "Store Inventory", "Store On Hand"],
         "columnas": COMUN_COLS + ["• Item Nbr"],
