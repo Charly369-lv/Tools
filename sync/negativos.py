@@ -84,7 +84,7 @@ def main():
 
     prods = {}
     for i in range(0, len(pids), 500):
-        for p in o.call("product.product", "read", [pids[i:i + 500], ["display_name", "barcode", "default_code", "standard_price", "categ_id"]]):
+        for p in o.call("product.product", "read", [pids[i:i + 500], ["display_name", "barcode", "default_code", "list_price", "categ_id"]]):
             prods[p["id"]] = p
 
     print("Buscando la última venta de cada negativo…")
@@ -106,7 +106,7 @@ def main():
         negativos.append({
             "t": t, "tn": nombres.get(t, t), "id": pid,
             "p": p.get("display_name") or "", "c": p.get("barcode") or p.get("default_code") or "",
-            "cat": as_text(p.get("categ_id")), "q": qty, "costo": round(float(p.get("standard_price") or 0), 2),
+            "cat": as_text(p.get("categ_id")), "q": qty, "costo": round(float(p.get("list_price") or 0), 2),  # valor a PVP (precio de venta)
             "venta": (ult.get((t, pid)) or "")[:10], "desde": prev.get((t, pid), hoy),
         })
 

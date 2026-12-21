@@ -392,7 +392,7 @@ async function pintarNegativos() {
     <div class="kpis">
       <div class="kpi ${pend.length ? "alerta" : ""}"><span>Traslados por detener</span><b>${pend.length}</b></div>
       <div class="kpi ${rec.length ? "alerta" : ""}"><span>Recibidos que taparon un negativo (30 días)</span><b>${rec.length}</b></div>
-      <div class="kpi"><span>Productos en negativo</span><b>${NEG.negativos.length}</b><div class="small">${Q(por.reduce((s, x) => s + x.val, 0))} a costo</div></div>
+      <div class="kpi"><span>Productos en negativo</span><b>${NEG.negativos.length}</b><div class="small">${Q(por.reduce((s, x) => s + x.val, 0))} a PVP</div></div>
       <div class="kpi"><span>Con más de 7 días</span><b>${por.reduce((s, x) => s + x.viejos, 0)}</b></div>
     </div>
     <h2>Traslados pendientes hacia una tienda con ese producto en negativo</h2>
@@ -400,7 +400,7 @@ async function pintarNegativos() {
     <h2>Recibidos en los últimos 30 días que llegaron a una tienda con negativo</h2>
     ${rec.length ? `<p class="small">Revisar en la tienda que el producto esté físicamente. Si la tienda pidió el traslado, es la señal de riesgo.</p><div class="tbl"><table>${cab}<tbody>${rec.map(filaAl).join("")}</tbody></table></div>` : '<p class="muted">Ninguno.</p>'}
     <h2>Negativos por tienda</h2>
-    <div class="tbl"><table><thead><tr><th>Tienda</th><th class="n">Productos</th><th class="n">Unidades</th><th class="n">Valor a costo</th><th class="n">Más de 7 días</th></tr></thead><tbody>
+    <div class="tbl"><table><thead><tr><th>Tienda</th><th class="n">Productos</th><th class="n">Unidades</th><th class="n">Valor a PVP</th><th class="n">Más de 7 días</th></tr></thead><tbody>
       ${por.map(x => `<tr class="clic" data-t="${esc(x.t)}"><td>${esc(x.tn)}</td><td class="n">${x.n}</td><td class="n">${x.u}</td><td class="n">${Q(x.val)}</td><td class="n">${x.viejos}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">Sin negativos. ✓</td></tr>'}</tbody></table></div>
     <div class="row"><select id="nT"><option value="">Todas las tiendas</option>${tiendas.map(([c, n]) => `<option value="${esc(c)}" ${FN.tienda === c ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>
       <input id="nX" placeholder="Buscar producto o código" value="${esc(FN.texto)}" style="flex:1;min-width:200px"><button type="button" class="ghost sm" id="nXls">Excel de negativos</button></div>
@@ -427,7 +427,7 @@ async function excelNeg() {
   await window.excelListo;
   if (!window.XLSX) { alert("No se pudo cargar el generador de Excel. Revisa el internet."); return; }
   const wb = XLSX.utils.book_new();
-  const n = XLSX.utils.json_to_sheet(negFiltrados().map(x => ({ Tienda: x.tn, Código: x.c, Producto: x.p, Categoría: x.cat, Existencia: x.q, "Valor a costo": Math.round(-x.q * x.costo * 100) / 100, "Última venta": dia(x.venta), "En negativo desde": dia(x.desde), "Días en negativo": diasDesde(x.desde), "Explicación de la tienda": "" })));
+  const n = XLSX.utils.json_to_sheet(negFiltrados().map(x => ({ Tienda: x.tn, Código: x.c, Producto: x.p, Categoría: x.cat, Existencia: x.q, "Valor a PVP": Math.round(-x.q * x.costo * 100) / 100, "Última venta": dia(x.venta), "En negativo desde": dia(x.desde), "Días en negativo": diasDesde(x.desde), "Explicación de la tienda": "" })));
   n["!cols"] = [24, 16, 44, 30, 10, 12, 12, 16, 14, 40].map(w => ({ wch: w })); XLSX.utils.book_append_sheet(wb, n, "Negativos");
   const a = XLSX.utils.json_to_sheet(NEG.alertas.map(x => ({ Estado: x.pend ? "Pendiente — detener" : "Recibido", "Tienda destino": x.tn, Código: x.c, Producto: x.p, Negativo: x.neg, Traslado: x.traslado, Fecha: dia(x.fecha), "Sale de": x.on, Cantidad: x.cant, "Lo creó": x.pidio })));
   a["!cols"] = [20, 24, 16, 44, 10, 20, 12, 22, 10, 22].map(w => ({ wch: w })); XLSX.utils.book_append_sheet(wb, a, "Traslados a negativos");
