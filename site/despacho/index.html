@@ -308,15 +308,17 @@ const OPCIONES = {
   con: ["Consultar un documento (cajas, sellos y contenido)", () => consultaDoc()],
   mis: ["Mis diferencias (faltantes y sobrantes de mis cajas)", () => misDiferencias()],
   rcn: ["Recontar productos que pidió el encargado", () => listaRecontar()],
+  cer: ["Certificar cajas con diferencias (encargado)", () => listaCertificar()],
 };
 function menu() {
   if (OP.rol === "PILOTO") return misEntregas();
-  const ks = OP.rol === "TIENDA" ? ["lle", "rec", "rcn", "empT", "sp"] : OP.rol === "SUPERVISOR" ? ["ola", "emp", "aud", "apr", "lle", "rec", "sp", "con", "mis", "ind", "gaf", "car", "man"] : ["mis", "ola", "emp", "dev", "sp", "con"];   // operador: auditar, cargar camión y el manifiesto son del supervisor y del piloto
+  const ks = OP.rol === "TIENDA" ? ["lle", "rec", "cer", "rcn", "empT", "sp"] : OP.rol === "SUPERVISOR" ? ["ola", "emp", "aud", "apr", "lle", "rec", "cer", "sp", "con", "mis", "ind", "gaf", "car", "man"] : ["mis", "ola", "emp", "dev", "sp", "con"];   // operador: auditar, cargar camión y el manifiesto son del supervisor y del piloto
   const sp = lsGet("despacho-sp-actual", null);
   const olaG = OP.rol !== "TIENDA" ? lsGet("despacho-ola", null) : null;
   const av = OP.avisos || {};
   app.innerHTML = `<section class="card"><h1>¿Qué vas a hacer?</h1>
     ${av.difs ? `<p class="notice ${av.vencidas ? "bad" : ""}">Tienes <b>${av.difs}</b> diferencia(s) de tus cajas sin responder${av.vencidas ? `, <b>${av.vencidas} ya pasaron el plazo</b>` : ""}. <button type="button" class="sm" id="avMis">Responder</button></p>` : ""}
+    ${av.certificar ? `<p class="notice bad"><b>${av.certificar}</b> caja(s) con diferencias esperan que un encargado las certifique. Lo que está en duda no entra al inventario hasta entonces. <button type="button" class="sm" id="avCer">Certificar</button></p>` : ""}
     ${av.recontar ? `<p class="notice">El encargado pidió recontar <b>${av.recontar}</b> producto(s) en tu tienda. <button type="button" class="sm" id="avRcn">Recontar</button></p>` : ""}
     ${olaG ? `<p class="notice">Tienes una ola a medias (${olaG.ids.length} pedidos). <button type="button" class="sm" id="olaSeguir">Continuar</button> <button type="button" class="ghost sm" id="olaBorrar">Descartar</button></p>` : ""}
     ${sp ? `<p class="notice">Tienes un envío sin pedido a medias${sp.nombre ? " (" + esc(sp.nombre) + ")" : ""} para ${esc(sp.tienda)}. <button type="button" class="sm" id="spSeguir">Continuar</button></p>` : ""}
@@ -324,6 +326,7 @@ function menu() {
   app.querySelectorAll("[data-go]").forEach(b => b.onclick = OPCIONES[b.dataset.go][1]);
   if ($("avMis")) $("avMis").onclick = () => misDiferencias();
   if ($("avRcn")) $("avRcn").onclick = () => listaRecontar();
+  if ($("avCer")) $("avCer").onclick = () => listaCertificar();
   if (olaG) { $("olaSeguir").onclick = () => abrirOla(olaG); $("olaBorrar").onclick = () => { if (confirm("¿Descartar la ola? Las cajas ya cerradas quedan guardadas; solo se pierde lo de las cajas abiertas.")) { lsDel("despacho-ola"); menu(); } }; }
   if (sp) $("spSeguir").onclick = () => { T = sp; BOX = lsGet("despacho-sp-caja", null) || { items: {}, inicio: null, hist: [] }; FLASH = null; pintarSP(); };
 }
@@ -1588,6 +1591,7 @@ async function finCaja() {
     const items = Object.values(RC.items).map(({ pid, codigo, nombre, qty, manual }) => ({ pid, codigo, nombre, qty, manual }));
     const r = await api("recibirCaja", { trasladoId: RC.info.trasladoId, traslado: RC.info.traslado, caja: RC.info.caja, selloLeido: RC.sello, selloRoto: RC.selloRoto, items, inicio: RC.inicio });
     lsDel(rcKey());
+    if (r.porCertificar) return pantallaPorCertificar(r);
     const limpioOk = r.selloOk && !r.diferencias.length;
     sonar(limpioOk ? "bien" : "err");
     app.innerHTML = `<section class="card"><h3>${esc(RC.info.traslado)}</h3><h1>Caja <span class="nf">${RC.info.caja}</span>: ${limpioOk ? "todo correcto ✓" : "con diferencias"}</h1>
@@ -1601,6 +1605,75 @@ async function finCaja() {
   } catch (e) { sonar("err"); b.disabled = false; b.textContent = "Terminar caja"; FLASH = { t: "err", h: "No se pudo guardar", s: esc(e.message) + ". Revisa la conexión e intenta de nuevo; lo contado no se pierde." }; pintarRecepcion(); }
 }
 
+// ---------------------------------------------------------------- certificación de cajas con diferencias (encargado)
+function pantallaPorCertificar(r) {
+  sonar("err");
+  app.innerHTML = `<section class="card"><h3>${esc(RC.info.traslado)}</h3><h1>Caja <span class="nf">${RC.info.caja}</span>: falta certificar</h1>
+    <p class="notice bad">Tu conteo no cuadra en <b>${r.productos.length}</b> producto(s). Llama a un <b>encargado</b>: debe volver a contarlos y firmar con su PIN.</p>
+    ${r.sistema && /^OK/.test(r.sistema) ? `<p class="notice good">Lo que sí cuadró ya entró al inventario de la tienda. ✓</p>` : ""}
+    <p class="small">Productos que hay que volver a contar:</p><ul>${r.productos.map(p => `<li>${esc(p.nombre)} <span class="mono small">${esc(p.codigo)}</span></li>`).join("")}</ul>
+    <div class="row"><button type="button" id="bCer">El encargado está aquí: certificar ahora</button><button type="button" class="ghost" id="bOtra">Recibir otra caja</button></div></section>`;
+  $("bCer").onclick = () => abrirCertificar({ traslado: RC.info.traslado, trasladoId: RC.info.trasladoId, caja: RC.info.caja, tiendaNombre: OP.tienda, productos: r.productos });
+  $("bOtra").onclick = listaRecibir;
+}
+async function listaCertificar() {
+  cargando("Buscando cajas por certificar…");
+  try {
+    const l = await api("porCertificar");
+    app.innerHTML = `<section class="card"><h1>Certificar cajas con diferencias</h1>
+      <p class="muted">Un encargado vuelve a contar <b>solo los productos en duda</b>, sin ver cuántos debían venir, y firma con su PIN. No puede certificar quien recibió la caja.${OP.rol === "SUPERVISOR" ? " Como supervisor, después de 4 horas puedes aceptar el conteo de la tienda sin volver a contar." : ""}</p>
+      ${l.length ? `<div class="list">${l.map((c, i) => `<div class="item" style="display:block;cursor:default"><b>${esc(c.tiendaNombre)}</b> · <span class="mono">${esc(c.traslado)}</span> caja ${c.caja}
+        <div class="small">Contó ${esc(c.recibioNombre || c.recibio)} · hace ${c.horas} h · ${c.productos.length} producto(s) en duda</div>
+        <div class="row" style="justify-content:flex-end;margin-top:8px">${OP.rol === "SUPERVISOR" && c.supervisorPuede ? `<button type="button" class="sm ghost" data-ac="${i}">Aceptar conteo de la tienda</button>` : ""}<button type="button" class="sm" data-ce="${i}">Contar y certificar</button></div></div>`).join("")}</div>`
+        : `<p class="notice good">No hay cajas esperando certificación. ✓</p>`}
+      <div class="row"><button type="button" class="ghost" id="bVol">Volver</button></div></section>`;
+    $("bVol").onclick = menu;
+    app.querySelectorAll("[data-ce]").forEach(b => b.onclick = () => abrirCertificar(l[+b.dataset.ce]));
+    app.querySelectorAll("[data-ac]").forEach(b => b.onclick = async () => {
+      const c = l[+b.dataset.ac]; if (!confirm("¿Aceptar el conteo que hizo la tienda en " + c.traslado + " caja " + c.caja + "? Las diferencias quedan registradas tal como se contaron.")) return;
+      const pin = await pedirPin("Tu PIN de supervisor"); if (!pin) return;
+      try { await api("certificar", { traslado: c.traslado, trasladoId: c.trasladoId, caja: c.caja, aceptar: true, certifica: OP.codigo, pinCertifica: pin }); sonar("ok"); listaCertificar(); }
+      catch (e) { sonar("err"); alert(e.message); }
+    });
+  } catch (e) { error(e, listaCertificar); }
+}
+let CER = null;
+function abrirCertificar(c) {
+  CER = { c, n: {} };
+  const idx = new Map(); c.productos.forEach((p, i) => [p.codigo, p.ref, ...(p.alternos || [])].forEach(k => { if (k) idx.set(limpio(String(k)), i); }));
+  const pintar = msg => {
+    app.innerHTML = `<section class="card"><h3>${esc(c.traslado)} · caja ${c.caja}</h3><h1>Segundo conteo</h1>
+      <p class="muted">Escanea cada pieza de estos productos que esté en la caja y en la tienda (bodega, piso y lo que ya acomodaron). Solo cuentan estos productos.</p>
+      <input id="cerScan" placeholder="Escanea aquí" autocomplete="off" style="font:600 20px var(--f-mono)">
+      ${msg ? `<p class="notice ${msg.t === "ok" ? "good" : "bad"}">${esc(msg.h)}</p>` : ""}
+      <div class="tbl"><table><thead><tr><th>Producto</th><th class="n">Contado</th><th></th></tr></thead><tbody>
+      ${c.productos.map((p, i) => `<tr><td>${esc(p.nombre)}<div class="small mono">${esc(p.codigo)}</div></td><td class="n big">${CER.n[i] || 0}</td>
+        <td><button type="button" class="sm ghost" data-m="${i}">−</button> <button type="button" class="sm ghost" data-p="${i}">+</button></td></tr>`).join("")}</tbody></table></div>
+      <div class="row"><button type="button" id="bCerOk">Certificar (encargado)</button><button type="button" class="ghost" id="bCerNo">Cancelar</button></div></section>`;
+    const inp = $("cerScan"); inp.focus();
+    inp.onkeydown = e => { if (e.key !== "Enter") return; e.preventDefault(); const v = limpio(inp.value); inp.value = ""; if (!v) return;
+      const i = idx.get(v); if (i == null) { sonar("err"); return pintar({ t: "err", h: "Ese código no es de los productos en duda." }); }
+      CER.n[i] = (CER.n[i] || 0) + 1; sonar("ok"); pintar({ t: "ok", h: "+1 " + c.productos[i].nombre }); };
+    app.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { CER.n[b.dataset.p] = (CER.n[b.dataset.p] || 0) + 1; pintar(); });
+    app.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { CER.n[b.dataset.m] = Math.max(0, (CER.n[b.dataset.m] || 0) - 1); pintar(); });
+    $("bCerNo").onclick = menu;
+    $("bCerOk").onclick = async () => {
+      const cod = limpio(prompt("Código del encargado que certifica (no puede ser quien recibió la caja):") || ""); if (!cod) return;
+      const pin = await pedirPin("PIN del encargado " + cod); if (!pin) return;
+      const items = c.productos.map((p, i) => ({ pid: p.pid, codigo: p.codigo, ref: p.ref, nombre: p.nombre, qty: CER.n[i] || 0 })).filter(x => x.qty > 0);
+      try {
+        const r = await api("certificar", { traslado: c.traslado, trasladoId: c.trasladoId, caja: c.caja, items, certifica: cod, pinCertifica: pin });
+        sonar(r.diferencias.length ? "err" : "bien");
+        app.innerHTML = `<section class="card"><h1>Caja ${c.caja}: ${r.diferencias.length ? "diferencias certificadas" : "todo cuadró ✓"}</h1>
+          ${r.diferencias.length ? `<div class="tbl"><table><thead><tr><th>Producto</th><th class="n">Enviado</th><th class="n">Contado</th></tr></thead><tbody>${r.diferencias.map(x => `<tr class="${x.diferencia < 0 ? "over" : "cur"}"><td>${esc(x.nombre)}</td><td class="n">${x.enviado}</td><td class="n">${x.recibido}</td></tr>`).join("")}</tbody></table></div>
+          <p class="small">Los sobrantes con el sello intacto ya entraron al inventario de la tienda y se pueden vender. Los faltantes pasan al encargado de diferencias.</p>` : `<p class="notice good">El segundo conteo cuadró: era un error de escaneo. Todo entró al inventario.</p>`}
+          <div class="row"><button type="button" id="bFinC">Listo</button></div></section>`;
+        $("bFinC").onclick = () => { OP.avisos = null; lsSet("despacho-op", OP); menu(); };
+      } catch (e) { sonar("err"); pintar({ t: "err", h: e.message }); }
+    };
+  };
+  pintar();
+}
 // ---------------------------------------------------------------- indicadores
 async function indicadores() {
   cargando("Calculando indicadores…");
