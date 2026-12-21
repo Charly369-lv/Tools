@@ -246,11 +246,13 @@ const OPCIONES = {
     ["perdida", "Faltante confirmado", "Se da de baja desde el tránsito de la tienda y cuenta en el score del responsable."],
     ["cedis", "Apareció en el CEDIS", "Nunca salió: regresa al inventario de la Bodega Central."],
     ["tienda", "La tienda lo encontró", "Sí llegó: entra al inventario de la tienda (error de conteo de la tienda)."],
+    ["mismo", "Era el mismo producto", "Se escaneó con otro código del mismo producto: entra a la tienda y se cierra junto con su sobrante."],
   ],
   SOBRANTE: [
     ["queda", "Se queda en la tienda", "Sale de la Bodega Central y entra a la tienda."],
     ["catalogo", "No existe en el sistema", "Sin ajuste; hay que darlo de alta o corregir su código en el sistema."],
     ["error", "No era sobrante", "Error de conteo de la tienda; sin ajuste."],
+    ["mismo", "Era el mismo producto", "Es el producto del faltante con otro código: se cierra junto con el faltante."],
   ],
 };
 function abrir(id) {
@@ -302,6 +304,7 @@ function abrir(id) {
     try {
       const r = await api("resolver", { id: d.id, decision: dec, responsable: dec === "perdida" ? $("dResp").value : "", nota: $("dNota").value.trim(), pin });
       Object.assign(d, { estado: "resuelto", resolucion: r.resolucion, sistema: r.sistema, resolvio: OP.codigo, fechaResol: new Date().toISOString(), responsable: dec === "perdida" ? $("dResp").value : "" });
+      if (r.par) { const o = DATOS.find(x => x.id === r.par); if (o) Object.assign(o, { estado: "resuelto", resolucion: "Era el mismo producto (otro código)", resolvio: OP.codigo, fechaResol: new Date().toISOString(), responsable: "" }); }
       cerrar(); pintar();
     } catch (er) { $("dErr").textContent = er.message; $("dErr").hidden = false; b.disabled = false; b.textContent = "Aplicar"; $("dPin").value = ""; }
   };
