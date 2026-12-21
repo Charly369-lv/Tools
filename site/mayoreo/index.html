@@ -270,6 +270,11 @@ details.mano summary, #ajustes summary { cursor: pointer; font-weight: 700; padd
         <button type="button" data-vt="dias" aria-pressed="false">Día a día</button>
       </div>
     </div>
+    <div class="tabs" id="vtGrupo" hidden>
+      <button type="button" data-vg="todo" aria-pressed="true">Todo</button>
+      <button type="button" data-vg="lib" aria-pressed="false">Libros</button>
+      <button type="button" data-vg="aro" aria-pressed="false">Incienso</button>
+    </div>
     <p class="muted" id="vtNota"></p>
     <div id="vtBody"></div>
     <p class="small-t">Lo que facturamos al mayoreo, medido a precio de venta al público y comparado con el mismo periodo del año anterior. Solo se muestran porcentajes: los montos no se publican.</p>
@@ -510,7 +515,7 @@ function pintarRitmo() {
 }
 document.addEventListener("change", e => { if (e.target && e.target.id === "rtSel") { RTT = e.target.value; pintarRitmo(); } });
 // ---------------------------------------------------------------- ventas en porcentaje (ventas.enc)
-let VT = null, VTAB = "anios";
+let VT = null, VTAB = "anios", VG = "todo";
 async function abrirVentas(clave) {
   try {
     const r = await fetch("ventas.enc?t=" + Date.now(), { cache: "no-store" });
@@ -534,24 +539,30 @@ function pcTxt(p, sinBase) {
 const barra = p => p == null ? "" : `<span class="vt-bar ${p >= 0 ? "up" : "dn"}" style="width:${Math.min(120, Math.abs(p) * 1.2).toFixed(0)}px"></span>`;
 function pintarVentas() {
   if (!VT) return;
+  const hayG = VT.grupos && (VT.grupos.lib || VT.grupos.aro);
+  $("vtGrupo").hidden = !hayG;
+  if (!hayG || !VT.grupos[VG]) VG = "todo";
+  const D = VG === "todo" ? VT : VT.grupos[VG];
+  document.querySelectorAll("#vtGrupo button").forEach(b => { b.setAttribute("aria-pressed", b.dataset.vg === VG); b.hidden = b.dataset.vg !== "todo" && !(VT.grupos && VT.grupos[b.dataset.vg]); });
   const corte = fDia(VT.corte).toLocaleDateString("es-GT", { day: "numeric", month: "long", year: "numeric" });
   document.querySelectorAll("#vtTabs button").forEach(b => b.setAttribute("aria-pressed", b.dataset.vt === VTAB));
   let h = "";
   if (VTAB === "anios") {
     $("vtNota").textContent = `Datos al ${corte}. Cada año contra el anterior, en las mismas fechas.`;
-    h = `<div class="vt-cards">` + VT.anios.map(a => `<div class="vt-card"><span class="small-t">${a.a}${a.parcial ? " · del 1 de enero al " + fDia(a.hasta).toLocaleDateString("es-GT", { day: "numeric", month: "long" }) : " · año completo"}</span><span class="v">${pcTxt(a.p)}</span><span class="small-t">contra ${a.parcial ? "las mismas fechas de " : ""}${a.a - 1}</span></div>`).join("") + `</div>`;
-    if (!VT.anios.length) h = `<p class="muted">Todavía no hay un año anterior para comparar.</p>`;
+    h = `<div class="vt-cards">` + D.anios.map(a => `<div class="vt-card"><span class="small-t">${a.a}${a.parcial ? " · del 1 de enero al " + fDia(a.hasta).toLocaleDateString("es-GT", { day: "numeric", month: "long" }) : " · año completo"}</span><span class="v">${pcTxt(a.p)}</span><span class="small-t">contra ${a.parcial ? "las mismas fechas de " : ""}${a.a - 1}</span></div>`).join("") + `</div>`;
+    if (!D.anios.length) h = `<p class="muted">Todavía no hay un año anterior para comparar.</p>`;
   } else if (VTAB === "meses") {
     $("vtNota").textContent = `Datos al ${corte}. Cada mes contra el mismo mes del año anterior.`;
     h = `<div class="tbl" style="max-height:60vh"><table><thead><tr><th>Mes</th><th class="n">Cambio</th><th></th></tr></thead><tbody>` +
-      VT.meses.map(m => { const [y, mm] = m.m.split("-").map(Number); return `<tr><td>${MES_N[mm - 1]} ${y}${m.parcial ? ` <span class="small-t">(va el mes, mismas fechas)</span>` : ""}</td><td class="n">${pcTxt(m.p, m.hubo ? "sin venta el año anterior" : "sin venta")}</td><td>${barra(m.p)}</td></tr>`; }).join("") + `</tbody></table></div>`;
+      D.meses.map(m => { const [y, mm] = m.m.split("-").map(Number); return `<tr><td>${MES_N[mm - 1]} ${y}${m.parcial ? ` <span class="small-t">(va el mes, mismas fechas)</span>` : ""}</td><td class="n">${pcTxt(m.p, m.hubo ? "sin venta el año anterior" : "sin venta")}</td><td>${barra(m.p)}</td></tr>`; }).join("") + `</tbody></table></div>`;
   } else {
     $("vtNota").textContent = `Datos al ${corte}. Cada día contra el mismo día de la semana del año anterior. El acumulado es lo que va del mes contra las mismas fechas.`;
     h = `<div class="tbl" style="max-height:60vh"><table><thead><tr><th>Día</th><th class="n">Ese día</th><th class="n">Acumulado del mes</th><th></th></tr></thead><tbody>` +
-      VT.dias.slice().reverse().map(d => `<tr><td>${diaTxt(d.d)}</td><td class="n">${pcTxt(d.p, d.hubo ? "sin venta el año anterior" : d.antes ? "sin venta" : "sin venta")}</td><td class="n">${pcTxt(d.ac)}</td><td>${barra(d.ac)}</td></tr>`).join("") + `</tbody></table></div>`;
+      D.dias.slice().reverse().map(d => `<tr><td>${diaTxt(d.d)}</td><td class="n">${pcTxt(d.p, d.hubo ? "sin venta el año anterior" : d.antes ? "sin venta" : "sin venta")}</td><td class="n">${pcTxt(d.ac)}</td><td>${barra(d.ac)}</td></tr>`).join("") + `</tbody></table></div>`;
   }
   $("vtBody").innerHTML = h;
 }
+$("vtGrupo").addEventListener("click", e => { const b = e.target.closest("button[data-vg]"); if (!b) return; VG = b.dataset.vg; pintarVentas(); });
 $("vtTabs").addEventListener("click", e => { const b = e.target.closest("button[data-vt]"); if (!b) return; VTAB = b.dataset.vt; pintarVentas(); });
 
 function fechaLocal(v) {

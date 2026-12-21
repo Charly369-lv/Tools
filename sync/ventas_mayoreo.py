@@ -145,7 +145,7 @@ def main():
 
     # PVP actual de cada producto (solo mercadería: sin servicios)
     pids = sorted({p for _, p, _ in lineas})
-    pvp, codigos, temas = {}, {}, {}
+    pvp, codigos, temas, grupo = {}, {}, {}, {}
     for i in range(0, len(pids), 2000):
         for p in o.call("product.product", "read", [pids[i:i + 2000]], {"fields": ["lst_price", "type", "barcode", "default_code", "categ_id"], "context": {"active_test": False}}):
             if p.get("type") != "service":
@@ -153,15 +153,23 @@ def main():
                 codigos[p["id"]] = (str(p.get("barcode") or "").strip(), str(p.get("default_code") or "").strip())
                 cat = (p.get("categ_id") or [0, ""])[1] or ""
                 temas[p["id"]] = re.sub(r"^\d+\s*", "", cat.split("/")[-1].strip()).strip().capitalize()
+                raiz = cat.split("/")[0].upper()
+                grupo[p["id"]] = "lib" if "LIBRO" in raiz else ("aro" if "AROMA" in raiz else "otro")
     dia = collections.defaultdict(float)
+    por_grupo = {"lib": collections.defaultdict(float), "aro": collections.defaultdict(float)}
     for f, p, q in lineas:
         if p in pvp and f <= corte:
             dia[f] += q * pvp[p]
+            g = grupo.get(p)
+            if g in por_grupo:
+                por_grupo[g][f] += q * pvp[p]
 
     if not dia:
         raise SystemExit("El equipo de mayoreo no tiene ventas en el periodo: no se publica nada.")
     datos = calcular(dia, corte)
     datos.update({"v": 1, "corte": corte.isoformat(), "gen": dt.datetime.utcnow().strftime("%Y-%m-%d %H:%M")})
+    # Lo mismo separado: libros y aromas (incienso). Solo porcentajes, igual que el total.
+    datos["grupos"] = {g: calcular(d, corte) for g, d in por_grupo.items() if d}
     sobre = cifrar(gzip.compress(json.dumps(datos, separators=(",", ":")).encode("utf-8"), 9), env["CLAVE_EXISTENCIAS"])
     sobre["v"] = 1
     os.makedirs(os.path.join(a.out, "mayoreo"), exist_ok=True)
@@ -186,7 +194,7 @@ def main():
     sobre2["v"] = 1
     with open(os.path.join(a.out, "mayoreo", "llegadas.enc"), "w", encoding="utf-8") as fh:
         json.dump(sobre2, fh, separators=(",", ":"))
-    print(f"Primera entrega: {len(primera):,} títulos con fecha.")
+    print(f"Primera entrega: {len(primera):,} títulos con fecha. Grupos: {len(datos['grupos'])}.")
     # En el registro (público) solo salen conteos, nunca montos ni nombres
     print(f"Ventas de mayoreo: {n_ped:,} líneas de pedidos y {len(lineas) - n_ped:,} de caja; {len(dia):,} días con venta; "
           f"{len(datos['anios'])} años, {len(datos['meses'])} meses y {len(datos['dias'])} días publicados en porcentaje.")
