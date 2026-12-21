@@ -307,7 +307,7 @@ const OPCIONES = {
   aud: ["Auditar cajas (revisión al azar antes de cargar)", () => listaAuditar()],
   con: ["Consultar un documento (cajas, sellos y contenido)", () => consultaDoc()],
   mis: ["Mis diferencias (faltantes y sobrantes de mis cajas)", () => misDiferencias()],
-  rcn: ["Recontar productos que pidió el encargado", () => listaRecontar()],
+  rcn: ["Recontar productos que el CEDIS dice que envió", () => listaRecontar()],
   cer: ["Certificar cajas con diferencias (encargado)", () => listaCertificar()],
 };
 function menu() {
@@ -319,7 +319,7 @@ function menu() {
   app.innerHTML = `<section class="card"><h1>¿Qué vas a hacer?</h1>
     ${av.difs ? `<p class="notice ${av.vencidas ? "bad" : ""}">Tienes <b>${av.difs}</b> diferencia(s) de tus cajas sin responder${av.vencidas ? `, <b>${av.vencidas} ya pasaron el plazo</b>` : ""}. <button type="button" class="sm" id="avMis">Responder</button></p>` : ""}
     ${av.certificar ? `<p class="notice bad"><b>${av.certificar}</b> caja(s) con diferencias esperan que un encargado las certifique. Lo que está en duda no entra al inventario hasta entonces. <button type="button" class="sm" id="avCer">Certificar</button></p>` : ""}
-    ${av.recontar ? `<p class="notice">El encargado pidió recontar <b>${av.recontar}</b> producto(s) en tu tienda. <button type="button" class="sm" id="avRcn">Recontar</button></p>` : ""}
+    ${av.recontar ? `<p class="notice">El CEDIS dice que envió <b>${av.recontar}</b> producto(s) que faltan en tu tienda: búscalos y recuenta hoy mismo. <button type="button" class="sm" id="avRcn">Recontar</button></p>` : ""}
     ${olaG ? `<p class="notice">Tienes una ola a medias (${olaG.ids.length} pedidos). <button type="button" class="sm" id="olaSeguir">Continuar</button> <button type="button" class="ghost sm" id="olaBorrar">Descartar</button></p>` : ""}
     ${sp ? `<p class="notice">Tienes un envío sin pedido a medias${sp.nombre ? " (" + esc(sp.nombre) + ")" : ""} para ${esc(sp.tienda)}. <button type="button" class="sm" id="spSeguir">Continuar</button></p>` : ""}
     <div class="list">${ks.map(k => `<button type="button" class="item" data-go="${k}">${OPCIONES[k][0]} <span>→</span></button>`).join("")}</div></section>`;
