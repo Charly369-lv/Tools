@@ -1,10 +1,10 @@
 /* Checador De Museo · funcionamiento sin internet
    Guarda la página, el logo, los sonidos y las fuentes, y la última copia de los datos.
    - Página y archivos fijos: abre al instante con lo guardado y se actualiza en segundo plano.
-   - bazar.json, promocion.json, existencias: intenta internet (hasta 4 s); si no hay, usa la última copia.
+   - bazar.json, promocion.json, extra.json, existencias: intenta internet (hasta 4 s); si no hay, usa la última copia.
    - Partes del catálogo (c/ y r/): llevan versión en la dirección; se guardan y se reutilizan.
    - catalogo.json no se guarda aquí: la página ya lo guarda en el equipo (IndexedDB). */
-const VERSION = "checador-v2";
+const VERSION = "checador-v3";
 const FIJOS = [
   "./", "logo.png", "sonido-normal.mp3", "sonido-bazar.mp3",
   "../fuentes/fuentes.css",
@@ -16,7 +16,7 @@ const FIJOS = [
   "../fuentes/ibm-plex-mono-latin-600-normal.woff2",
   "../favicon-32.png", "../icono-180.png"
 ];
-const DATOS = /\/(bazar\.json|promocion\.json|existencias\.enc)$/;
+const DATOS = /\/(bazar\.json|promocion\.json|extra\.json|existencias\.enc)$/;
 const PARTES = /\/checador\/[cr]\/\w+\.json$/;
 
 self.addEventListener("install", e => {

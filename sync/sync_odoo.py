@@ -304,6 +304,8 @@ def main():
         fields += [x for x in v if x in pf]
     # Datos internos limpios: sello (brand), título y formato. La sección sale de la categoría.
     fields += [x for x in ("brand_id", "x_titulo", "x_formato") if x in pf]
+    # Serie, tomo y edad recomendada: solo los libros que los tienen llenos (van aparte, en extra.json)
+    fields += [x for x in ("x_serie", "x_tomo", "x_edad") if x in pf]
     fields = list(dict.fromkeys(fields))
 
     print("\nDescargando productos…")
@@ -342,6 +344,7 @@ def main():
     ejemplos = collections.defaultdict(list)
     rows, seen = [], set()
     cats = []  # categoría de cada fila del catálogo (misma posición), para Recepción de facturas
+    extras = {}  # PLU → [serie, tomo, edad] de los productos que tienen alguno de los tres
     fila_de = {}  # id de producto → fila del catálogo
     stats = collections.Counter()
     for p in prods:
@@ -406,6 +409,13 @@ def main():
                 ejemplos[pct].append(f"{code or ref}  Q{precio} − {pct}% = Q{pb:.2f} → Q{pbr}  ({titulo[:40]})")
         rows.append(row)
         cats.append(cat)
+        serie = clean(p.get("x_serie") or "").upper()
+        tomo = clean(p.get("x_tomo") or "")
+        tomo = tomo.lstrip("0") or tomo if tomo.isdigit() else tomo      # "02" → "2"
+        edad = str(p.get("x_edad") or "")
+        edad = int(edad) if edad.isdigit() else -1
+        if ref and (serie or tomo or edad >= 0):
+            extras[ref] = [serie, tomo, edad]
         fila_de[p["id"]] = row
         stats["productos"] += 1
 
@@ -432,6 +442,10 @@ def main():
 
     version = time.strftime("%Y-%m-%d %H:%M", time.gmtime())
     write_checador(os.path.join(a.out, "checador"), rows, version, alternos)
+    try:
+        write_extra(os.path.join(a.out, "checador"), extras, version)
+    except Exception as e:  # si falla, lo demás se publica igual
+        print("  Aviso: no se pudieron publicar serie, tomo y edad para el checador.", e)
     write_inventario(os.path.join(a.out, "inventario"), prods, locations, version, alternos)
     try:
         write_categorias(o, os.path.join(a.out, "recepcion"), cats, version)
@@ -571,6 +585,16 @@ def write_checador(out, rows, version, alternos=None):
     idx = {id(r): i for i, r in enumerate(rows)}
     x = {code: idx[id(r)] for code, r in alternos.items() if id(r) in idx}
     dump(f"{out}/catalogo.json", {"v": version, "a": A, "e": E, "t": T, "p": comp, "x": x})
+
+
+def write_extra(out, extras, version):
+    """Serie, tomo y edad recomendada para el checador: {"s": [series], "k": {PLU: [n.º de serie o -1, tomo, edad o -1]}}.
+    Va en un archivo aparte para no cambiar la forma de las filas del catálogo, que leen otras páginas."""
+    c = collections.Counter(v[0] for v in extras.values() if v[0])
+    S = [v for v, _ in c.most_common()]
+    Si = {v: j for j, v in enumerate(S)}
+    dump(f"{out}/extra.json", {"v": version, "s": S, "k": {ref: [Si.get(v[0], -1), v[1], v[2]] for ref, v in extras.items()}})
+    print(f"  Serie, tomo y edad: {len(extras):,} productos, {len(S):,} series")
 
 
 def write_categorias(o, out, cats, version):

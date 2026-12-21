@@ -120,6 +120,30 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .desc h2 { margin: 0 0 6px; font-size: clamp(19px, 4vw, 24px); line-height: 1.2; font-weight: 700; text-wrap: balance; }
 .meta { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 14px; color: var(--muted); }
 .meta b { font-weight: 600; color: var(--ink); }
+/* Serie, tomo y edad recomendada */
+.ficha { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 2px 0 12px; }
+.ficha .serie { display: inline-flex; align-items: baseline; gap: 9px; min-width: 0; padding: 3px 0 3px 12px; border-left: 3px solid var(--gold); }
+.ficha .serie i { font-style: normal; font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.ficha .serie b { font-family: var(--f-display); font-style: italic; font-weight: 700; font-size: clamp(17px, 3.4vw, 21px); line-height: 1.15; color: var(--ink); }
+.ficha .tomo, .ficha .edad { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 3px 11px; border-radius: 999px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.ficha .tomo { background: var(--navy); color: var(--on-navy); letter-spacing: .04em; text-transform: uppercase; font-size: 11px; }
+.ficha .tomo b { font-family: var(--f-num); font-weight: 800; font-size: 17px; letter-spacing: 0; font-variant-numeric: lining-nums; }
+.ficha .edad { border: 1.5px solid var(--line); color: var(--ink); background: var(--surface); }
+.ficha .edad b { font-family: var(--f-num); font-weight: 800; font-size: 15px; font-variant-numeric: lining-nums; }
+.ficha .edad.adulto { border-color: var(--ink); }
+.tomos { padding: 14px 20px 16px; border-top: 1px solid var(--line); }
+.tomos h3 { margin: 0 0 10px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.tomos h3 em { font-family: var(--f-display); font-weight: 700; font-size: 15px; color: var(--ink); }
+.tomos-l { display: flex; flex-wrap: wrap; gap: 8px; }
+.tm { display: grid; place-items: center; align-content: center; min-width: 46px; min-height: 46px; padding: 2px 8px; border-radius: 8px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
+.tm:hover { border-color: var(--navy); }
+.tm b { font-family: var(--f-num); font-weight: 800; font-size: 18px; line-height: 1.1; font-variant-numeric: lining-nums tabular-nums; }
+.tm small { font-family: var(--f-mono); font-size: 10px; font-weight: 600; line-height: 1.1; color: var(--muted); }
+.tm.cur { background: var(--gold); border-color: var(--gold); color: var(--gold-ink); }
+.tm.cur small { color: var(--gold-ink); }
+.tm.cero { border-style: dashed; color: var(--muted); background: transparent; }
+.tomos p { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
+.matches .ms .tn { font-weight: 700; color: var(--ink); }
 
 /* Oferta bazar */
 .band.sale { background: var(--sale-bg); color: var(--on-sale); }
@@ -297,7 +321,7 @@ body .mast :is(a, button, input, select, textarea, summary, [tabindex]):focus-vi
         <span class="scan-tools"><label class="mine-l" id="mineWrap" hidden>Mi tienda <select id="mine"></select></label><span class="priv-pill" id="privPill" hidden title="Modo privado: oculta antes de dejar la pantalla a un cliente">Privado</span><span class="count" id="count"></span><button type="button" class="snd" id="snd" aria-pressed="true">Sonido</button></span>
       </div>
       <div class="field">
-        <input id="codigo" name="codigo" placeholder="Escanea o escribe aquí" autofocus spellcheck="false">
+        <input id="codigo" name="codigo" placeholder="Escanea o escribe aquí" autofocus spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="search">
         <button type="submit" id="buscar">Buscar</button>
       </div>
       <p class="hint">Escanea el código, escribe el PLU y presiona Enter, o escribe parte del título o del autor.</p>
@@ -389,15 +413,17 @@ async function loadCatalog() {
     try { await idbSet("catalogo", { v: CAT_V, text }); } catch (e) {}
   }
   const d = JSON.parse(text);
+  try { await extraReady; } catch (e) {}   // la serie también se puede buscar por nombre
   const A = d.a, E = d.e, T = d.t;
   CAT = d.p.map(r => { const p = [r[0], r[1], r[2], A[r[3]], E[r[4]], r[5], T[r[6]]]; if (r.length > 7) p.push(r[7], r[8]); return p; });
-  TXT = CAT.map(p => norm(p[2] + " " + p[3] + " " + p[4] + " " + p[1]));
+  TXT = CAT.map(p => { const x = extraDe(p); return norm(p[2] + " " + p[3] + " " + p[4] + " " + p[1] + (x && x.s ? " " + x.s : "")); });
   // Índices locales: con el catálogo ya guardado, los códigos se buscan sin internet
   LC = new Map(); LR = new Map();
   for (const p of CAT) { if (p[0]) LC.set(String(p[0]), p); if (p[1]) LR.set(String(p[1]), p); }
   for (const [code, i] of Object.entries(d.x || {})) if (CAT[i] && !LC.has(code)) LC.set(code, CAT[i]);
   for (const q of CAT) if (q[6] && q[5] > 0 && !isBz(q)) { if (!TEMA_N.has(q[6])) TEMA_N.set(q[6], []); TEMA_N.get(q[6]).push(q); }
   catPct = 100;
+  if (CUR && extraDe(CUR)) showItem(CUR, true);   // ya se pueden mostrar los demás tomos de la serie
   if (pendingName != null) { const q = pendingName; pendingName = null; if (input.value.trim() === q) search(q, false); }
 }
 
@@ -527,6 +553,8 @@ function stockBlock(p) {
 const exTxt = p => { const l = stockDe(p), t = totalDe(l); return MINE ? `${esc(MINE)} ${miDe(l)} · total ${t}` : `exist. ${t}`; };
 
 const bazarReady = Promise.all([loadBazar(), promoReady]);
+const extraReady = bazarReady.then(loadExtra);
+extraReady.catch(() => {});
 // Sin internet: sw.js guarda la página y la última copia de los datos para que el checador siga funcionando
 if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 function avisoRed() { const c = $("count"); if (!c) return; const off = !navigator.onLine; c.classList.toggle("offline", off); c.title = off ? "Sin internet: precios de la última sincronización" : ""; }
@@ -595,10 +623,63 @@ function paintPending() {
   result.innerHTML = `<div class="loading"><span>Preparando la búsqueda por nombre… ${catPct}%. Mientras tanto, puedes escanear códigos o escribir el PLU.</span><div class="bar"><i style="width:${catPct}%"></i></div></div>`;
 }
 
+// Serie, tomo y edad recomendada (extra.json): solo los libros que los tienen
+const EXTRA = new Map(), SERIES = new Map();
+async function loadExtra() {
+  const r = await fetch("extra.json?v=" + encodeURIComponent(CAT_V));
+  if (!r.ok) throw 0;
+  const d = await r.json();
+  for (const [ref, v] of Object.entries(d.k || {})) {
+    const x = { s: v[0] > -1 ? d.s[v[0]] || "" : "", t: String(v[1] || ""), e: v[2] };
+    EXTRA.set(ref, x);
+    if (x.s) { if (!SERIES.has(x.s)) SERIES.set(x.s, []); SERIES.get(x.s).push(ref); }
+  }
+  if (CUR) showItem(CUR, true);
+}
+const extraDe = p => (p && p[1] && EXTRA.get(String(p[1]))) || null;
+const MENOR = new Set(["de", "del", "la", "las", "el", "los", "y", "e", "en", "a", "al", "o", "con", "por", "para", "the", "of", "and"]);
+const serieTxt = s => s.toLowerCase().split(" ").map((w, i) => i && MENOR.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+const edadTxt = e => e >= 18 ? `Adulto <b>+18</b>` : `Desde <b>${e}</b> ${e === 1 ? "año" : "años"}`;
+function fichaBlock(p) {
+  const x = extraDe(p);
+  if (!x) return "";
+  const h = [];
+  if (x.s) h.push(`<span class="serie"><i>Serie</i><b>${esc(serieTxt(x.s))}</b></span>`);
+  if (x.t) h.push(`<span class="tomo">Tomo <b>${esc(x.t)}</b></span>`);
+  if (x.e >= 0) h.push(`<span class="edad ${x.e >= 18 ? "adulto" : ""}">${edadTxt(x.e)}</span>`);
+  return h.length ? `<div class="ficha">${h.join("")}</div>` : "";
+}
+// Los demás tomos de la serie, en orden. De cada tomo se muestra una edición: primero la que hay
+// en mi tienda (modo privado), luego la que tiene existencia, luego la de precio normal.
+function tomosBlock(p) {
+  const x = extraDe(p);
+  if (!x || !x.s || !LR) return "";
+  const priv = privPicks(), por = new Map();
+  const mejor = (u, w) => u.yo - w.yo || (u.m > 0) - (w.m > 0) || (u.n > 0) - (w.n > 0) || (!isBz(u.q) && u.q[5] > 0) - (!isBz(w.q) && w.q[5] > 0);
+  for (const ref of SERIES.get(x.s) || []) {
+    const q = LR.get(ref), t = EXTRA.get(ref).t;
+    if (!q || !t) continue;
+    const l = priv ? stockDe(q) : null;
+    const c = { q, t, m: priv && MINE ? miDe(l) : 0, n: priv ? totalDe(l) : 0, yo: q === p || (!!p[1] && q[1] === p[1]) };
+    const a = por.get(t);
+    if (!a) por.set(t, c); else { const g = mejor(c, a) > 0 ? c : a; g.m = a.m + c.m; g.n = a.n + c.n; por.set(t, g); }
+  }
+  if (por.size < 2) return "";
+  const nn = t => /^[0-9]+$/.test(t) ? +t : 1e9;
+  const lista = [...por.values()].sort((a, b) => nn(a.t) - nn(b.t) || a.t.localeCompare(b.t));
+  return `<div class="tomos">
+    <h3>Tomos de la serie <em>${esc(serieTxt(x.s))}</em></h3>
+    <div class="tomos-l">${lista.map(c => { const hay = MINE ? c.m : c.n; return `
+      <button type="button" class="tm ${c.yo ? "cur" : ""} ${priv && !hay && !c.yo ? "cero" : ""}" data-i="${reg(c.q)}" title="${esc(c.q[2])}" aria-label="Tomo ${esc(c.t)}: ${esc(c.q[2])}"><b>${esc(c.t)}</b>${priv ? `<small>${hay ? "hay " + hay : "0"}</small>` : ""}</button>`; }).join("")}</div>
+    <p>${priv ? `Debajo de cada tomo, ${MINE ? "lo que hay en tu tienda" : "la existencia total"} (todas las ediciones). Toca un tomo para verlo.` : "Toca un tomo para ver su precio."}</p>
+  </div>`;
+}
+
 const idLine = p => `${esc(p[0] || "Sin código")}${p[1] ? " · PLU " + esc(p[1]) : ""}`;
 const descBlock = p => `
   <div class="desc">
     <h2>${esc(p[2])}</h2>
+    ${fichaBlock(p)}
     <div class="meta">
       ${p[1] ? `<span>PLU: <b class="mono" style="font-size:1em">${esc(p[1])}</b></span>` : ""}
       ${p[3] ? `<span>Autor: <b>${esc(p[3])}</b></span>` : ""}
@@ -686,13 +767,15 @@ function showItem(p, repintar) {
       </div>
       <div class="savebar">¡Te ahorras <strong>${fmt(precio - bazar)}</strong> en este libro!<span class="legal">Válido solo en tiendas físicas</span></div>
       ${stockBlock(p)}
+      ${tomosBlock(p)}
       ${moreBlock(p)}`;
   } else if (!p[5]) {
     result.innerHTML = `
       <div class="band reg"><span class="band-t">Precio por confirmar</span><span class="band-c">${idLine(p)}</span></div>
       ${descBlock(p)}
       <div class="miss"><h2>Consulta el precio de este artículo en caja.</h2><p>Este producto no tiene precio registrado en el sistema.</p></div>
-      ${stockBlock(p)}`;
+      ${stockBlock(p)}
+      ${tomosBlock(p)}`;
   } else {
     if (!repintar) softChime();
     const pr = enPromo(p);
@@ -711,6 +794,7 @@ function showItem(p, repintar) {
         <span class="reg-note">Este artículo está a precio normal. No forma parte del Bazar de Descuentos.</span>
       </div>`}
       ${stockBlock(p)}
+      ${tomosBlock(p)}
       ${out.length ? `<div class="advice">
         <h3>Te aconsejamos estas ofertas del bazar ${temaTxt}, con <em>hasta ${MAXPCT}% de descuento</em></h3>
         <p class="legal-s">Ofertas válidas solo en tiendas físicas.</p>
@@ -750,7 +834,7 @@ function showList(ps, q) {
     <ol class="matches">${ps.slice(0, MAX).map(p => { const s = isBz(p); return `
       <li tabindex="0" data-i="${reg(p)}" class="${s ? "sale" : ""}">
         <span class="mt">${highlight(p[2], q)}</span>
-        <span class="ms">${highlight([p[3], p[4]].filter(Boolean).join(" · "), q)}${p[0] ? ` · <span class="mono">${esc(p[0])}</span>` : ""}${p[1] ? ` · PLU <span class="mono">${esc(p[1])}</span>` : ""}</span>
+        <span class="ms">${highlight([p[3], p[4]].filter(Boolean).join(" · "), q)}${p[0] ? ` · <span class="mono">${esc(p[0])}</span>` : ""}${p[1] ? ` · PLU <span class="mono">${esc(p[1])}</span>` : ""}${extraDe(p) && extraDe(p).t ? ` · <span class="tn">Tomo ${esc(extraDe(p).t)}</span>` : ""}</span>
         <span class="mp">${s ? `<em>−${p[8]}% bazar</em><b>${fmt(p[7])}</b><s>${fmt(p[5])}</s>` : enPromo(p) ? `<span class="pc">−${PROMO.porcentaje}% ${esc(PROMO.nombre || "Promoción")}</span><b>${fmt(promoPrecio(p))}</b><s>${fmt(p[5])}</s>` : `<b>${p[5] ? fmt(p[5]) : "—"}</b><span class="n">Precio normal</span>`}${STOCK && EX_ON ? `<span class="ex">${exTxt(p)}</span>` : ""}</span>
       </li>`; }).join("")}</ol>`;
 }
@@ -768,13 +852,15 @@ async function search(raw, fromEnter, quiet) {
     if (my !== seq) return;
     if (p) showItem(p); else if (!quiet) showMiss(d, d.length >= 8 ? "Código" : "Referencia");
     if (fromEnter) input.select();
+    if (p && fromEnter) guardarTeclado();   // la búsqueda sola del PLU no lo guarda: puede faltar un número
     return;
   }
   if (!TXT) { pendingName = q; paintPending(); return; }
   const ps = byName(q);
   if (!ps.length) { showMiss(q, "Búsqueda"); return; }
-  if (ps.length === 1 && fromEnter) { showItem(ps[0]); input.select(); return; }
+  if (ps.length === 1 && fromEnter) { showItem(ps[0]); input.select(); guardarTeclado(); return; }
   showList(ps, q);
+  if (fromEnter) guardarTeclado();
 }
 
 function addHistory(key, p) {
@@ -796,8 +882,19 @@ function addHistory(key, p) {
 
 $("scanForm").addEventListener("submit", e => { e.preventDefault(); clearTimeout(t); search(input.value, true); });
 
+// Tableta o teléfono sin lector: al encontrar el producto se guarda el teclado para que no tape el precio.
+// Con lector (los números llegan de golpe) el buscador se queda listo para el siguiente código.
+const TACTIL = matchMedia("(pointer: coarse)").matches;
+let tk0 = 0, tkU = 0, lector = false;
+const guardarTeclado = () => { if (TACTIL && !lector && document.activeElement === input) input.blur(); };
+// Al tocar el buscador, lo que había queda seleccionado: lo siguiente que se escriba lo reemplaza.
+input.addEventListener("focus", () => { const v = input.value; setTimeout(() => { if (document.activeElement === input && input.value === v) input.select(); }, 0); });
+
 let t;
 input.addEventListener("input", () => {
+  const ahora = performance.now(), n = input.value.length;
+  if (n <= 1 || ahora - tkU > 1500) tk0 = ahora;
+  tkU = ahora; lector = n >= 6 && ahora - tk0 < n * 40;
   clearTimeout(t);
   const v = input.value.trim();
   if (/^[\d\s-]+$/.test(v)) {
@@ -813,7 +910,7 @@ input.addEventListener("input", () => {
 function pick(el) {
   if (el.dataset.i) { const p = REG[+el.dataset.i]; showItem(p); input.value = p[0] || p[1]; }
   else { input.value = el.dataset.q; search(el.dataset.q, true); }
-  input.focus(); input.select();
+  if (TACTIL && !lector) input.blur(); else { input.focus(); input.select(); }
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 document.addEventListener("click", e => { const el = e.target.closest("[data-i],[data-q]"); if (el) pick(el); });
