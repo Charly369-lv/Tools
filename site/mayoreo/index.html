@@ -830,7 +830,27 @@ function motivoNuevo(q, fmt) {
 }
 
 // ---------------------------------------------------------------- cálculo
+// Aprobados por formato, deducidos de los datos automáticos: un título cuenta como aprobado en un formato
+// si tuvo existencia o venta en 26 semanas en al menos 2 tiendas grandes o 3 de las demás.
+const PF_MIN = { W: 2, P: 3 };
+function presenciaFormato() {
+  if (!AUTO || !AUTO.f || !APX.length) return null;
+  const pf = new Map(), suma = (barra, t, fmt) => { let e = pf.get(barra); if (!e) pf.set(barra, e = { W: new Set(), P: new Set() }); e[fmt].add(t); };
+  const nom = t => (AUTO.t && AUTO.t[t]) || nombreTienda(t);
+  for (const r of WM) {
+    if (!(r.oh > 0 || (r.u13 || 0) > 0 || (r.dias != null && r.dias <= 182))) continue;
+    const id = identificar(r); if (id && id.a) suma(id.a.barra, r.tienda, formato(nom(r.tienda)));
+  }
+  if (RIT) for (const x of RIT.x) {
+    if (!(x.u13 > 0 || x.p13 > 0)) continue;
+    const id = identificar({ item: x.item, upc: x.upc, desc: "", precio: "" }); if (id && id.a) suma(id.a.barra, x.tienda, formato(nom(x.tienda)));
+  }
+  return pf;
+}
+let PF = null;
+const aprobadoEn = (barra, fmt) => { if (!PF) return true; const e = PF.get(barra); return !!e && e[fmt].size >= PF_MIN[fmt]; };
 function recalcular() {
+  PF = presenciaFormato();
   CACHE_ID.clear();
   pintarMemoria();
   const ok = APX.length && WM.length && ELT.size;
@@ -908,6 +928,7 @@ function recalcular() {
     // Si no se subió el inventario completo de la tienda, no se sabe qué tiene: no se sugieren nuevos.
     let cand = t.parcial ? [] : APX.filter(a => !tiene.has(a.barra)).filter(a => { const f = familia(a.titulo), o = f && fams.get(f); if (o && o.disp > 0) { T.otraEd.push({ a, otra: o.a, n: o.disp }); return false; } return true; }).map(a => { const m = stockDe(a), q = calif(a, fmt); return { a, tot: total(m), bod: txtBodegas(m), q, pop: { v: q.s.v + q.o.v, t: q.s.t + q.o.t } }; });
     if (STOCK) cand = cand.filter(c => c.tot > 0);
+    if (PF) cand = cand.filter(c => aprobadoEn(c.a.barra, fmt));
     cand.sort((x, y) => y.q.nivel - x.q.nivel || y.q.pts - x.q.pts || y.q.s.v - x.q.s.v || y.tot - x.tot || x.a.titulo.localeCompare(y.a.titulo, "es"));
     T.cands = cand;
     const mios = ELEG[t.tienda];
@@ -1129,6 +1150,9 @@ function libro(ts) {
   const eq = new Map();
   for (const r of WM) if (!eq.has(r.item)) { const id = identificar(r); eq.set(r.item, { "Item Nbr": r.item, "Descripción en tienda": r.desc, "Código de barras": id.a?.barra || "", "PLU": id.a?.plu || "", "Título aprobado": id.a?.titulo || "", "Identificado": id.como }); }
   add("Equivalencias", [...eq.values()], [11, 26, 15, 9, 44, 18]);
+  if (PF) add("Aprobados por formato", APX.map(a => { const e = PF.get(a.barra) || { W: new Set(), P: new Set() }, g = aprobadoEn(a.barra, "W"), p = aprobadoEn(a.barra, "P");
+    return { "Título": a.titulo, "Código": a.barra, "PLU": a.plu || "", "Tiendas grandes con el título": e.W.size, "Otras tiendas con el título": e.P.size,
+      "Formato": g && p ? "Ambos" : g ? "Solo grande" : p ? "Solo pequeño" : "Casi en ninguna" }; }).sort((x, y) => x.Formato.localeCompare(y.Formato) || y["Tiendas grandes con el título"] - x["Tiendas grandes con el título"]), [44, 15, 9, 14, 14, 16]);
   return wb;
 }
 const fechaArchivo = () => new Date().toISOString().slice(0, 10);
