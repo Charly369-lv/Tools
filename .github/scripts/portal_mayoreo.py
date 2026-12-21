@@ -570,9 +570,67 @@ def cancelar_trabajos(pag, ctx, ids):
     print("   Cancelación:", "hecha" if hecho and not any(c[1] in ids for c in filas) else "no se pudo confirmar", flush=True)
 
 
+def explorar(pag, ctx):
+    """Lista (en el diagnóstico cifrado) los reportes guardados y todas las plantillas del asistente."""
+    m = next((f for f in pag.frames if f.get_by_text("My Reports", exact=False).count()), pag.main_frame)
+    try:
+        m.get_by_text("My Reports", exact=False).first.click(); pag.wait_for_timeout(6000)
+        arbol = next((f for f in pag.frames if f.get_by_text("Recycle", exact=False).count()), None)
+        if arbol:
+            for _ in range(3):
+                for im in arbol.locator("img").all():
+                    try:
+                        if "plus" in (im.get_attribute("src") or "").lower():
+                            im.click(timeout=2000); pag.wait_for_timeout(1000)
+                    except Exception:
+                        pass
+            D("MIS REPORTES:", " ; ".join(x.strip() for x in (arbol.inner_text("body") or "").splitlines() if x.strip()))
+    except Exception as e:
+        D("FALLO reportes", type(e).__name__, str(e)[:200])
+    try:
+        m.get_by_text("Quick View", exact=False).first.click(); pag.wait_for_timeout(6000)
+        for f in pag.frames:
+            t = " ; ".join(x.strip() for x in (f.inner_text("body") or "").splitlines() if x.strip())
+            if t:
+                D("QUICK VIEW", f.url.split("/")[-1][:50], ":", t[:4000])
+    except Exception as e:
+        D("FALLO quick view", type(e).__name__)
+    # Plantillas del asistente: abrir todas las categorías
+    try:
+        pag.goto(pag.url.split("/decision_support")[0] + "/decision_support/", wait_until="domcontentloaded"); pag.wait_for_timeout(8000)
+        fq = next((f for f in pag.frames if "Homepage_Questions_List" in f.url), None)
+        if fq:
+            for cat in fq.locator("a, span, div").all()[:400]:
+                pass
+            D("CATEGORÍAS:", " ; ".join(x.strip() for x in (fq.inner_text("body") or "").splitlines() if x.strip())[:3000])
+            heads = fq.evaluate("() => [...document.querySelectorAll('[onclick]')].map(e => (e.innerText || '').trim()).filter(t => t && t.length < 60)")
+            for h in heads:
+                try:
+                    fq.get_by_text(h, exact=True).first.evaluate("x => x.click()"); pag.wait_for_timeout(700)
+                except Exception:
+                    pass
+            D("PLANTILLAS:", " ; ".join(x.strip() for x in (fq.inner_text("body") or "").splitlines() if x.strip())[:12000])
+        # otras aplicaciones del asistente
+        sel = next((f for f in pag.frames if f.locator("select").count()), None)
+        if sel:
+            D("APLICACIONES:", sel.evaluate("() => [...document.querySelectorAll('select')].map(s => [...s.options].map(o => o.text + '=' + o.value).join(' / ')).join(' || ')"))
+    except Exception as e:
+        D("FALLO plantillas", type(e).__name__, str(e)[:200])
+    # Menú de herramientas del portal (otras apps: órdenes, surtido)
+    try:
+        pag.goto(pag.url.split("/decision_support")[0] + "/rl_portal/", wait_until="domcontentloaded"); pag.wait_for_timeout(8000)
+        D("PORTAL:", " ; ".join(x.strip() for x in (pag.inner_text("body") or "").splitlines() if x.strip())[:5000])
+        D("ENLACES:", " ; ".join(sorted({(a.inner_text() or "").strip() + "=" + (a.get_attribute("href") or "")[:80] for a in pag.locator("a").all() if (a.inner_text() or "").strip()}))[:8000])
+    except Exception as e:
+        D("FALLO portal", type(e).__name__)
+
+
 def bajar_datos(pag, ctx):
     import json, gzip, time, datetime
     ctx.on("page", lambda p: p.on("download", BAJADAS.append))
+    if os.environ.get("P_SOLO") == "explorar":
+        explorar(pag, ctx)
+        return False
     quitar = [x for x in os.environ.get("P_CANCELAR", "").replace(" ", "").split(",") if x.isdigit()]
     if quitar:
         cancelar_trabajos(pag, ctx, quitar)
