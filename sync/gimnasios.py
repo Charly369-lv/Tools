@@ -120,7 +120,12 @@ def main():
     f_tem = (cfg.get("campo_tema") and [cfg["campo_tema"]]) or find_field(pf, ["Tema", "Temas", "Tema del libro"], tt)
     price = cfg.get("campo_precio") or ("lst_price" if "lst_price" in pf else "list_price")
     meta = {k: (cfg.get(k) or (META[k][0] if META[k][0] in pf else None)) for k in ("meta_genero", "meta_titulo", "meta_autor", "meta_portada", "meta_sinopsis", "meta_paginas")}
-    extra = [x for x in (f_aut[:1] + f_edi[:1] + f_tem[:1] + [m for m in meta.values() if m]) if x in pf]
+    # Un campo puede venir de la configuración como lista: se usa el primero
+    uno = lambda v: (v[0] if v else None) if isinstance(v, (list, tuple)) else v
+    meta = {k: uno(v) for k, v in meta.items()}
+    plano = lambda l: [y for x in l for y in (x if isinstance(x, (list, tuple)) else [x]) if isinstance(y, str)]
+    f_aut, f_edi, f_tem = plano(f_aut), plano(f_edi), plano(f_tem)
+    extra = [x for x in (list(f_aut[:1]) + list(f_edi[:1]) + list(f_tem[:1]) + [m for m in meta.values() if m]) if isinstance(x, str) and x in pf]
     campos = ["id", "product_tmpl_id", "default_code", "barcode", "name", "categ_id", price] + sorted(set(extra))
     print("Campos:", ", ".join(campos))
 
