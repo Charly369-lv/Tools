@@ -475,6 +475,8 @@ function tituloRitmo(x) {
   if (w) return { t: w.desc + (APX.length ? " (no está en tu lista de aprobados)" : ""), tema: "" };
   const ar = ART && ART.i && ART.i[x.item];
   if (ar && ar[5]) return { t: ar[5] + (APX.length ? " (no está en tu lista de aprobados)" : ""), tema: "" };
+  const nl = LLEG && LLEG.n && x.plu && LLEG.n[x.plu];
+  if (nl) return { t: nl + (APX.length ? " (ya no está en tiendas ni en tu lista)" : ""), tema: "" };
   return { t: (x.plu ? "PLU " + x.plu : "Artículo " + x.item) + " (sin descripción)", tema: "" };
 }
 // Indicadores de la tienda: los que revisa un proveedor cada semana (ritmo contra inventario, cobertura, agotados, parado)

@@ -145,12 +145,13 @@ def main():
 
     # PVP actual de cada producto (solo mercadería: sin servicios)
     pids = sorted({p for _, p, _ in lineas})
-    pvp, codigos, temas, grupo = {}, {}, {}, {}
+    pvp, codigos, temas, grupo, nombres = {}, {}, {}, {}, {}
     for i in range(0, len(pids), 2000):
-        for p in o.call("product.product", "read", [pids[i:i + 2000]], {"fields": ["lst_price", "type", "barcode", "default_code", "categ_id"], "context": {"active_test": False}}):
+        for p in o.call("product.product", "read", [pids[i:i + 2000]], {"fields": ["lst_price", "type", "barcode", "default_code", "categ_id", "name"], "context": {"active_test": False}}):
             if p.get("type") != "service":
                 pvp[p["id"]] = float(p.get("lst_price") or 0)
                 codigos[p["id"]] = (str(p.get("barcode") or "").strip(), str(p.get("default_code") or "").strip())
+                nombres[p["id"]] = re.sub(r"\s+[—-]\s+.*$", "", str(p.get("name") or "")).strip()[:60]
                 cat = (p.get("categ_id") or [0, ""])[1] or ""
                 temas[p["id"]] = re.sub(r"^\d+\s*", "", cat.split("/")[-1].strip()).strip().capitalize()
                 raiz = cat.split("/")[0].upper()
@@ -184,6 +185,7 @@ def main():
     for p, t in temas.items():
         if t and codigos.get(p, ("", ""))[0]:
             lleg["t"][codigos[p][0]] = t
+    lleg["n"] = {codigos[p][1]: n for p, n in nombres.items() if n and codigos.get(p, ("", ""))[1]}
     for p, f in primera.items():
         barra, plu = codigos[p]
         if barra:
