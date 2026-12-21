@@ -8,7 +8,7 @@ Lee del sistema (con los mismos secretos que la sincronización):
   - Existencias: cantidades actuales por ubicación interna.
 
 Reglas:
-  - Solo libros (categoría que contenga "LIBRO") a precio normal: sin categorías de bazar.
+  - Solo libros (categoría que contenga "LIBRO", sin LIBRERIA VARIOS) a precio normal: sin categorías de bazar.
   - Ranking por unidades: semana = últimos 7 días; mes = últimos 30 días.
   - Tendencia: posición contra el periodo anterior de igual duración.
   - Por agotarse: la existencia no alcanza para 7 días al ritmo de venta de la sucursal
@@ -114,7 +114,7 @@ def main():
         if not p:
             return False
         cat = as_text(p.get("categ_id")).upper()
-        return "LIBRO" in cat and not BAZAR.search(cat)
+        return "LIBRO" in cat and "LIBRERIA" not in cat and not BAZAR.search(cat)
 
     def total(per, pid):
         return sum(U[per][pid].values())

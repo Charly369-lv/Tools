@@ -30,6 +30,7 @@ def ventas(o, desde):
     """Unidades vendidas por plantilla desde una fecha (punto de venta, libros sin bazar)."""
     dom = [["date", ">=", desde], ["state", "in", ESTADOS],
            ["product_categ_id.complete_name", "ilike", "LIBRO"],
+           ["product_categ_id.complete_name", "not ilike", "LIBRERIA"],
            ["product_categ_id.complete_name", "not ilike", "BAZAR"]]
     g = o.call("report.pos.order", "read_group", [], {
         "domain": dom, "fields": ["product_qty:sum"], "groupby": ["product_tmpl_id"], "lazy": False})
@@ -58,6 +59,7 @@ def main():
 
     # Libros con existencia aunque no se hayan vendido (para reconocerlos por ISBN)
     con_exist = o.call("product.template", "search", [[["categ_id.complete_name", "ilike", "LIBRO"],
+                                                       ["categ_id.complete_name", "not ilike", "LIBRERIA"],
                                                        ["categ_id.complete_name", "not ilike", "BAZAR"],
                                                        ["qty_available", ">", 0]]])
     ids = sorted(set(v24) | set(con_exist))

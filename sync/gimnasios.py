@@ -130,7 +130,7 @@ def main():
     for i in range(0, len(ids), 2000):
         for p in o.call("product.product", "read", [ids[i:i + 2000]], {"fields": campos}):
             cat = as_text(p.get("categ_id"))
-            if "LIBRO" not in cat.upper():
+            if "LIBRO" not in cat.upper() or "LIBRERIA" in cat.upper():
                 continue
             code = re.sub(r"\D", "", str(p.get("barcode") or ""))
             ref = clean(p.get("default_code") or "")
