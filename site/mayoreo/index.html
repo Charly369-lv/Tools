@@ -398,12 +398,13 @@ function cargarAuto() {
       oh: f[c.oh] || 0, ec: f[c.ec] || 0, ult: f[c.dias] == null ? "" : menos(al, dias), dias, al, parcial: false, clase: "inv", sinDato: false, vs, auto: true,
       u13: f[c.u13] || 0, u52: f[c.u52] || 0, tra: c.tra == null ? null : f[c.tra], val: c.val == null ? null : f[c.val] };
   });
-  const manual = new Set(WMR.filter(x => x.clase === "inv" && !x.auto).map(x => x.tienda));
-  WMR = WMR.filter(x => !x.auto).concat(nuevos.filter(x => !manual.has(x.tienda)));
+  // Los datos automáticos mandan: lo subido a mano solo se usa para las tiendas que no vienen en ellos.
+  const conAuto = new Set(nuevos.map(x => x.tienda));
+  WMR = WMR.filter(x => !x.auto && !conAuto.has(x.tienda)).concat(nuevos);
   recordar(nuevos);
   WM = unir(WMR);
   const e = $("wmAuto");
-  if (e) { e.hidden = false; e.textContent = `Datos automáticos de ${Object.keys(AUTO.t).length} tiendas al ${fechaCorta(AUTO.al)}, con ventas hasta el ${fechaCorta(AUTO.hasta)}. Ya no hace falta subir reportes; si subes el inventario de una tienda, ese manda.`; }
+  if (e) { e.hidden = false; e.textContent = `Datos automáticos de ${Object.keys(AUTO.t).length} tiendas al ${fechaCorta(AUTO.al)}, con ventas hasta el ${fechaCorta(AUTO.hasta)}. Ya no hace falta subir reportes: estos datos mandan sobre cualquier lista que subas.`; }
   pintarTiendas(); recalcular();
 }
 // ---------------------------------------------------------------- ritmo de venta por tienda (ritmo.enc): qué vende y qué se enfrió, aunque no haya inventario
@@ -642,6 +643,7 @@ bindDrop($("wmDrop"), $("wmFile"), async files => {
     } catch (e) { errores.push(f.name); }
   }
   if (errores.length) alert("No se pudieron leer: " + errores.join(", ") + ". Revisa que tengan las columnas Item Nbr y En piso (u On hand).");
+  if (AUTO && AUTO.f) { cargarAuto(); return; }
   WM = unir(WMR);
   pintarTiendas(); recalcular();
 });
