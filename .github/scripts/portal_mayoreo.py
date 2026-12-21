@@ -197,7 +197,7 @@ REPORTES_PRUEBA = {
     "articulos": {
         "titulo": "Bot articulos",
         "carpetas": ["Business Unit Information", "Supplier Information"],
-        "columnas": COMUN_COLS[:1] + ["• Item Nbr", "• Vendor Stk Nbr", "• UPC", "• Item Desc 1", "• Item Status", "• Create Date", "• Status Chg Date", "• Order book Flag", "• Corp Cancel When Out Flag", "• POS Qty"],
+        "columnas": COMUN_COLS[:1] + ["• Item Nbr", "• Vendor Stk Nbr", "• UPC", "• Item Desc 1", "• Item Status", "• Create Date", "• Status Chg Date", "• Order book Flag", "• Corp Cancel When Out Flag"],
         "tiempo": "• Time Range 1 Last Week",
     },
     "piso corto": {
