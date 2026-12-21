@@ -132,6 +132,20 @@ a.logo-link { display: inline-block; border-radius: 4px; line-height: 0; }
 a.logo-link:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 body :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline-color: var(--ink); }
 body .mast :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline-color: var(--gold); }
+.step.done { padding-block: 12px; }
+.step.done .step-b > .muted { display: none; }
+details.mano { margin-top: 8px; }
+details.mano summary, #ajustes summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 6px 0 16px; }
+.stat { background: var(--soft); border-radius: 10px; padding: 12px 14px; display: grid; gap: 2px; min-width: 0; }
+.stat b { font: 900 24px/1.1 var(--f-display); }
+.stat span { font-size: 13px; color: var(--muted); }
+.stat.up b { color: var(--green); } .stat.down b { color: var(--red); }
+.temas { display: grid; gap: 6px; margin-bottom: 16px; }
+.tema { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) 4.5rem; gap: 10px; align-items: center; font-size: 14px; }
+.tema i { display: block; height: 10px; border-radius: 5px; background: var(--navy); }
+.tema i.cad { background: var(--line); margin-top: 3px; }
+.stores label.on .small-t { color: var(--on-navy); opacity: .85; background: none; }
 </style>
 <style>
 .man-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 14px 6px 10px; margin-left: auto; border: 1.5px solid rgba(242,189,60,.75); border-radius: 999px;
@@ -150,7 +164,7 @@ body .mast :is(a, button, input, select, textarea, summary, [tabindex]):focus-vi
 <a class="man-btn" href="manual/" title="Cómo usar esta app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M8 7.5h8M8 11h6"/></svg>Manual</a></div></header>
 
 <main class="pad"><div class="inner">
-  <p class="muted">Sube los reportes de existencias de las tiendas y la lista de títulos aprobados. La página sugiere qué mandar a cada tienda y de qué bodega sacarlo, según lo que se vende en esa tienda y en las de su mismo formato. Los archivos se revisan en este equipo y no se suben a internet.</p>
+  <p class="muted" id="intro">Cada madrugada llegan solas las existencias y las ventas de todas las tiendas. Marca las que surtes hoy y la página te dice qué mandar a cada una, según lo que esa tienda vende y lo que se le queda.</p>
 
   <!-- 1. Existencias propias -->
   <section class="card step" id="s1">
@@ -181,53 +195,19 @@ body .mast :is(a, button, input, select, textarea, summary, [tabindex]):focus-vi
   <section class="card step" id="s3">
     <span class="num">3</span>
     <div class="step-b">
-      <h3>Existencias de las tiendas</h3>
+      <h3>¿Qué tiendas surtes hoy?</h3>
       <p class="status" id="wmStatus">Aún no hay reportes de tiendas.</p>
       <p class="status ok" id="wmAuto" hidden></p>
       <div class="stores" id="wmStores"></div>
-      <label class="drop" id="wmDrop"><b>Sube uno o varios reportes de tiendas</b><span class="muted">CSV o Excel con Tienda, Item Nbr, Descripción, On hand, En camino y Días sin venta. Puedes subir juntos el inventario de las tiendas de hoy y las dos listas de toda la cadena (agotados que venden y 90 días sin venta): la página las une.</span><input type="file" id="wmFile" accept=".xlsx,.xls,.csv,.txt" multiple hidden></label>
+
       <div class="row" id="wmTools" hidden><button type="button" class="ghost small" id="wmTodas">Elegir todas</button><button type="button" class="ghost small" id="wmNinguna">Ninguna</button><button type="button" class="ghost small" id="wmClear">Quitar todos los reportes</button></div>
+      <details class="mano"><summary>Subir reportes a mano</summary><p class="small-t">Solo hace falta si no llegaron los datos automáticos. Si llegaron, mandan ellos.</p>
+      <label class="drop" id="wmDrop"><b>Sube uno o varios reportes de tiendas</b><span class="muted">CSV o Excel con Tienda, Item Nbr, Descripción, On hand, En camino y Días sin venta. Puedes subir juntos el inventario de las tiendas de hoy y las dos listas de toda la cadena (agotados que venden y 90 días sin venta): la página las une.</span><input type="file" id="wmFile" accept=".xlsx,.xls,.csv,.txt" multiple hidden></label>
+      </details>
     </div>
   </section>
 
-  <!-- Ajustes -->
-  <section class="card">
-    <details id="ajustes">
-      <summary>Ajustes del sugerido</summary>
-      <div style="display:grid;gap:14px;margin-top:12px">
-        <div class="sets">
-          <label>Días sin venta para "no se mueve"<input type="number" id="cfDias" min="15" max="365" value="90"></label>
-          <label>Mínimo por título cuando el reporte no trae ventas<input type="number" id="cfMin" min="1" max="20" value="2"></label>
-        </div>
-        <div style="display:grid;gap:6px"><h3>Tiendas grandes (las que empiezan con WM)</h3><div class="sets">
-          <label>Títulos nuevos sugeridos por tienda<input type="number" id="cfNuevos" min="0" max="200" value="25"></label>
-          <label>Unidades por título nuevo<input type="number" id="cfUN" min="1" max="20" value="2"></label>
-          <label>Tope de unidades al reponer un título<input type="number" id="cfTopeW" min="1" max="12" value="4"></label>
-        </div></div>
-        <div style="display:grid;gap:6px"><h3>Las demás tiendas</h3><div class="sets">
-          <label>Títulos nuevos sugeridos por tienda<input type="number" id="cfNuevosP" min="0" max="200" value="8"></label>
-          <label>Unidades por título nuevo<input type="number" id="cfUNP" min="1" max="20" value="2"></label>
-          <label>Tope de unidades al reponer un título<input type="number" id="cfTopeP" min="1" max="12" value="2"></label>
-        </div><p class="small-t">Al reponer se manda lo que el título vende en cuatro semanas, hasta el tope. En las demás tiendas solo se sugieren títulos nuevos que ya se venden en otras.</p></div>
-        <div style="display:grid;gap:6px"><h3>Lo que la página recuerda de cada tienda</h3><p class="small-t" id="memTxt"></p><div class="row"><button type="button" class="ghost small" id="memBorrar">Borrar lo recordado</button></div></div>
-        <div style="display:grid;gap:6px"><h3>Bodegas de donde se puede surtir</h3><div class="locs" id="cfLocs"><span class="muted">Se muestran al abrir las existencias.</span></div></div>
-      </div>
-    </details>
-  </section>
 
-  <!-- 4. Por confirmar -->
-  <section class="card" id="s4" hidden>
-    <div class="row" style="justify-content:space-between">
-      <div style="display:grid;gap:4px"><h2 id="pcTitle">Por confirmar</h2>
-        <p class="muted">El reporte de la tienda no trae el código de barras completo, así que se identifican por el nombre. Estos se llaman igual que varios títulos aprobados (distinto ISBN) o no se encontraron. Toca la edición correcta una sola vez y queda guardada para todas las tiendas. Las opciones van ordenadas por nuestra existencia.</p></div>
-      <div class="row"><button type="button" id="pcAuto" hidden>Elegir el que tiene existencia</button>
-        <button type="button" class="ghost" id="pcNo" hidden>Marcar los que no tienen opciones como "no aprobados"</button></div>
-    </div>
-    <div class="tbl" style="max-height:60vh"><table>
-      <thead><tr><th>Artículo en la tienda</th><th>Es este título aprobado</th></tr></thead>
-      <tbody id="pcBody"></tbody>
-    </table></div>
-  </section>
 
   <!-- 5. Resultado -->
   <section id="s5" hidden style="display:grid;gap:14px">
@@ -255,13 +235,28 @@ body .mast :is(a, button, input, select, textarea, summary, [tabindex]):focus-vi
     </section>
   </section>
 
+  <!-- 4. Por confirmar -->
+  <section class="card" id="s4" hidden>
+    <div class="row" style="justify-content:space-between">
+      <div style="display:grid;gap:4px"><h2 id="pcTitle">Por confirmar</h2>
+        <p class="muted">El reporte de la tienda no trae el código de barras completo, así que se identifican por el nombre. Estos se llaman igual que varios títulos aprobados (distinto ISBN) o no se encontraron. Toca la edición correcta una sola vez y queda guardada para todas las tiendas. Las opciones van ordenadas por nuestra existencia.</p></div>
+      <div class="row"><button type="button" id="pcAuto" hidden>Elegir el que tiene existencia</button>
+        <button type="button" class="ghost" id="pcNo" hidden>Marcar los que no tienen opciones como "no aprobados"</button></div>
+    </div>
+    <div class="tbl" style="max-height:60vh"><table>
+      <thead><tr><th>Artículo en la tienda</th><th>Es este título aprobado</th></tr></thead>
+      <tbody id="pcBody"></tbody>
+    </table></div>
+  </section>
+
   <!-- Ritmo de venta por tienda -->
   <section class="card" id="rt" hidden>
     <div class="row" style="justify-content:space-between">
-      <h2>Qué vende cada tienda</h2>
+      <h2>Cómo le va a cada tienda</h2>
       <select id="rtSel" aria-label="Tienda"></select>
     </div>
     <p class="muted" id="rtNota"></p>
+    <div id="rtStats"></div>
     <div id="rtBody"></div>
   </section>
 
@@ -278,6 +273,30 @@ body .mast :is(a, button, input, select, textarea, summary, [tabindex]):focus-vi
     <p class="muted" id="vtNota"></p>
     <div id="vtBody"></div>
     <p class="small-t">Lo que facturamos al mayoreo, medido a precio de venta al público y comparado con el mismo periodo del año anterior. Solo se muestran porcentajes: los montos no se publican.</p>
+  </section>
+  <!-- Ajustes -->
+  <section class="card">
+    <details id="ajustes">
+      <summary>Ajustes del sugerido</summary>
+      <div style="display:grid;gap:14px;margin-top:12px">
+        <div class="sets">
+          <label>Días sin venta para "no se mueve"<input type="number" id="cfDias" min="15" max="365" value="90"></label>
+          <label>Mínimo por título cuando el reporte no trae ventas<input type="number" id="cfMin" min="1" max="20" value="2"></label>
+        </div>
+        <div style="display:grid;gap:6px"><h3>Tiendas grandes (las que empiezan con WM)</h3><div class="sets">
+          <label>Títulos nuevos sugeridos por tienda<input type="number" id="cfNuevos" min="0" max="200" value="25"></label>
+          <label>Unidades por título nuevo<input type="number" id="cfUN" min="1" max="20" value="2"></label>
+          <label>Tope de unidades al reponer un título<input type="number" id="cfTopeW" min="1" max="12" value="4"></label>
+        </div></div>
+        <div style="display:grid;gap:6px"><h3>Las demás tiendas</h3><div class="sets">
+          <label>Títulos nuevos sugeridos por tienda<input type="number" id="cfNuevosP" min="0" max="200" value="8"></label>
+          <label>Unidades por título nuevo<input type="number" id="cfUNP" min="1" max="20" value="2"></label>
+          <label>Tope de unidades al reponer un título<input type="number" id="cfTopeP" min="1" max="12" value="2"></label>
+        </div><p class="small-t">Al reponer se manda lo que el título vende en cuatro semanas, hasta el tope. En las demás tiendas solo se sugieren títulos nuevos que ya se venden en otras.</p></div>
+        <div style="display:grid;gap:6px"><h3>Lo que la página recuerda de cada tienda</h3><p class="small-t" id="memTxt"></p><div class="row"><button type="button" class="ghost small" id="memBorrar">Borrar lo recordado</button></div></div>
+        <div style="display:grid;gap:6px"><h3>Bodegas de donde se puede surtir</h3><div class="locs" id="cfLocs"><span class="muted">Se muestran al abrir las existencias.</span></div></div>
+      </div>
+    </details>
   </section>
 </div></main>
 
@@ -433,6 +452,39 @@ function tituloRitmo(x) {
   if (APX.length) { const id = identificar({ item: x.item, upc: x.upc, desc: "", precio: "" }); if (id && id.a) return { t: id.a.titulo, tema: id.a.tema || "" }; }
   return { t: x.plu ? "PLU " + x.plu : "Artículo " + x.item, tema: "" };
 }
+// Indicadores de la tienda: los que revisa un proveedor cada semana (ritmo contra inventario, cobertura, agotados, parado)
+function pintarStats(t, filas) {
+  const box = $("rtStats"); if (!box) return;
+  const u13 = filas.reduce((s, x) => s + x.u13, 0), p13 = filas.reduce((s, x) => s + x.p13, 0);
+  const inv = AUTO && AUTO.f ? WM.filter(r => r.tienda === t && r.auto) : [];
+  const oh = inv.reduce((s, r) => s + (r.oh || 0), 0);
+  const camb = p13 ? Math.round((u13 / p13 - 1) * 100) : null;
+  const st = u13 + oh ? Math.round(u13 / (u13 + oh) * 100) : null;
+  const cob = u13 ? oh / (u13 / 13) : null;
+  const vendieron = filas.filter(x => x.u13 + x.p13 > 0).map(x => x.item), conPiso = new Set(inv.filter(r => r.oh > 0).map(r => r.item));
+  const inst = vendieron.length && inv.length ? Math.round(vendieron.filter(i => conPiso.has(i)).length / vendieron.length * 100) : null;
+  const parado = inv.filter(r => r.oh > 0 && r.dias != null && r.dias >= CF.dias);
+  const valPar = parado.reduce((s, r) => s + r.oh * (Number(r.precio) || 0), 0);
+  const fmtN = (n, d = 0) => n == null ? "—" : n.toLocaleString("es-GT", { maximumFractionDigits: d });
+  const tarjeta = (v, txt, cls = "") => `<div class="stat ${cls}"><b>${v}</b><span>${txt}</span></div>`;
+  let h = '<div class="stats">' +
+    tarjeta(camb == null ? "—" : (camb > 0 ? "+" : "") + camb + " %", "venta de 13 semanas contra las 13 anteriores", camb == null ? "" : camb >= 0 ? "up" : "down") +
+    tarjeta(fmtN(u13 / 13, 1), "unidades vendidas por semana") +
+    (inv.length ? tarjeta(st == null ? "—" : st + " %", "sell-through: lo vendido en 13 semanas sobre lo vendido más lo que hay") +
+      tarjeta(cob == null ? "—" : fmtN(cob, 0), "semanas que alcanza lo que hay en piso") +
+      tarjeta(inst == null ? "—" : inst + " %", "de lo que vende, cuánto tiene en piso hoy") +
+      tarjeta(fmtN(parado.length), `títulos con ${CF.dias} días o más sin venta` + (valPar ? `, unos Q ${fmtN(valPar)} a precio de venta` : "")) : "") + '</div>';
+  // Temas: peso en la tienda contra la cadena
+  if (GU && GU.porT.get(t) && GU.totC) {
+    const g = GU.porT.get(t), top = [...g.v.entries()].filter(e => e[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    const max = Math.max(...top.map(e => Math.max(e[1] / g.tot, (GU.cad.get(e[0]) || 0) / GU.totC)), 0.01);
+    h += '<h3>Temas que más vende, contra el promedio de la cadena</h3><div class="temas">' + top.map(([tm, u]) => {
+      const pt = u / g.tot, pc = (GU.cad.get(tm) || 0) / GU.totC, par = g.p.get(tm) || 0;
+      return `<div class="tema"><span>${esc(tm)}${par >= 3 ? ` <span class="small-t">(${par} parados)</span>` : ""}</span><span><i style="width:${(pt / max * 100).toFixed(1)}%"></i><i class="cad" style="width:${(pc / max * 100).toFixed(1)}%"></i></span><span class="n">${Math.round(pt * 100)} %</span></div>`;
+    }).join("") + '</div><p class="small-t">Barra oscura: esta tienda. Barra clara: toda la cadena. Últimas 13 semanas, en unidades.</p>';
+  }
+  box.innerHTML = h;
+}
 function pintarRitmo() {
   const sec = $("rt"); if (!sec) return;
   if (!RIT) { sec.hidden = true; return; }
@@ -444,6 +496,7 @@ function pintarRitmo() {
   $("rtSel").innerHTML = ts.map(([t, u]) => `<option value="${esc(t)}" ${t === RTT ? "selected" : ""}>${esc(nombreTienda(t))} · ${u} uds. en 13 semanas</option>`).join("");
   $("rtNota").textContent = `Lo que la tienda vendió al cliente, con ventas hasta el ${fechaCorta(RIT.hasta)} (${RIT.semanas} semanas de historia). ${APX.length ? "" : "Sube la lista de aprobados para ver los títulos en vez del PLU."}`;
   const filas = RIT.x.filter(x => x.tienda === RTT);
+  pintarStats(RTT, filas);
   const vende = filas.filter(x => x.u13 > 0).sort((a, b) => b.u13 - a.u13).slice(0, 20);
   const frio = filas.filter(x => x.u13 === 0 && x.u52 >= 3 && x.ult && diasEntre(x.ult, RIT.hasta) <= 273).sort((a, b) => b.u52 - a.u52).slice(0, 20);
   const flecha = x => x.p13 === 0 ? '<span class="small-t">nuevo</span>' : x.u13 > x.p13 * 1.15 ? "▲ sube" : x.u13 < x.p13 * 0.85 ? "▼ baja" : "= igual";
@@ -882,6 +935,7 @@ function afinidad(tienda, a) {
 }
 function recalcular() {
   PF = presenciaFormato(); GU = gustos();
+  if (RIT) setTimeout(pintarRitmo, 0);
   CACHE_ID.clear();
   pintarMemoria();
   const ok = APX.length && WM.length && ELT.size;
@@ -1041,7 +1095,8 @@ function pintarResumen() {
   const parc = ts.filter(t => t.parcial).map(t => t.nombre || t.tienda);
   $("resNote").hidden = !(RES.pend || !STOCK || parc.length || !LLEG);
   $("resNote").textContent = [parc.length ? `${parc.length > 3 ? parc.length + " tiendas" : parc.join(", ")}: solo tienen las listas de toda la cadena, que no traen todo lo que hay en piso. Se repone, pero no se sugieren nuevos. Para nuevos, sube también el inventario completo de la tienda (botón CSV en hub.demuseo.com › Logística › Inventario).` : "", !LLEG ? "Sin las fechas de primera entrega, la alerta de días sin venta puede incluir títulos que llegaron hace poco." : "",RES.pend ? `Hay ${RES.pend} artículos por confirmar: mientras tanto no se toman en cuenta.` : "", !STOCK ? "Sin nuestras existencias abiertas, el sugerido no revisa si hay de dónde sacar." : ""].filter(Boolean).join(" ");
-  $("sumBody").innerHTML = ts.map(t => {
+  const uds = t => t.sug.reduce((s, x) => s + x.manda, 0);
+  $("sumBody").innerHTML = ts.slice().sort((a, b) => uds(b) - uds(a)).map(t => {
     const rep = t.sug.filter(x => x.tipo === "Reponer"), nue = t.sug.filter(x => x.tipo === "Nuevo");
     return `<tr class="click ${SEL === t.tienda ? "sel" : ""}" data-t="${esc(t.tienda)}"><td><b>${esc(t.nombre || t.tienda)}</b><div class="small-t">Tienda ${esc(t.tienda)} · ${t.n} artículos, ${t.u} uds.</div></td>
       <td class="n">${rep.length}</td><td class="n">${nue.length}</td><td class="n big">${t.sug.reduce((s, x) => s + x.manda, 0)}</td>
@@ -1057,6 +1112,7 @@ function pintarDetalle() {
   const t = RES.tiendas.find(x => x.tienda === SEL);
   $("det").hidden = !t; if (!t) return;
   $("detTitle").textContent = `${t.nombre || "Tienda " + t.tienda}: ${t.sug.reduce((s, x) => s + x.manda, 0)} unidades sugeridas`;
+  if (RIT && RTT !== t.tienda) { RTT = t.tienda; pintarRitmo(); }
   const tabs = [["sug", `Sugerido (${t.sug.length})`], ["elegir", `Elegir nuevos (${t.elegidos.size} de ${t.cands.length})`], ["sin", `Sin existencia (${t.sinEx.length})`], ["quieto", `+${CF.dias} días sin venta (${t.quieto.length})`], ["prueba", `En prueba (${t.prueba.length})`], ["noap", `No aprobados (${t.noAp.length})`]];
   $("detTabs").innerHTML = tabs.map(([k, l]) => `<button type="button" class="small ${k === "quieto" ? "t-red" : ""}" data-tab="${k}" aria-pressed="${TAB === k}">${l}</button>`).join("");
   let head, body;
