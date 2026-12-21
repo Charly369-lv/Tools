@@ -227,7 +227,7 @@ function tabla() {
   const l = filtrar(DATOS.filter(d => res ? d.estado !== "pendiente" : d.estado === "pendiente"))
     .sort((a, b) => res ? b.fechaResol.localeCompare(a.fechaResol) : b.dias - a.dias || a.fecha.localeCompare(b.fecha));
   if (!l.length) { $("tabla").innerHTML = `<p class="notice good">${res ? "No hay casos resueltos en los últimos 2 meses con estos filtros." : "No hay diferencias por resolver. ✓"}</p>`; return; }
-  $("tabla").innerHTML = `<div class="tbl"><table><thead><tr><th>Tienda</th><th>Envío · caja</th><th>Producto</th><th>Tipo</th><th class="n">Env.</th><th class="n">Rec.</th><th class="n">Valor</th><th>Armó / recibió</th><th>${res ? "Resolución" : "Antigüedad"}</th></tr></thead><tbody>
+  $("tabla").innerHTML = `<div class="tbl"><table><thead><tr><th>Tienda</th><th>Envío · caja</th><th>Producto</th><th>Tipo</th><th class="n">Env.</th><th class="n">Rec.</th><th class="n">Valor</th><th>Armó / recibió</th>${res ? "" : "<th>Respuesta del CEDIS</th>"}<th>${res ? "Resolución" : "Antigüedad"}</th></tr></thead><tbody>
     ${l.map(d => `<tr class="clic ${!res && d.dias > PLAZO ? "tarde" : ""}" tabindex="0" data-id="${esc(d.id)}">
       <td>${esc(d.tiendaNombre)}</td>
       <td class="mono small">${esc(d.traslado)}<br>caja ${d.caja} · ${fecha(d.fecha)}</td>
@@ -235,6 +235,7 @@ function tabla() {
       <td><span class="chip ${d.tipo === "FALTANTE" ? "r" : "a"}">${d.tipo === "FALTANTE" ? "Faltan " : "Sobran "}${d.unidades}</span>${d.selloOk ? "" : ' <span class="chip r">Sello</span>'}</td>
       <td class="n">${d.enviado}</td><td class="n">${d.recibido}</td><td class="n">${Q(d.valor)}</td>
       <td class="small">${esc(d.armoNombre || d.armo)}<br>${esc(d.recibioNombre || d.recibio)}</td>
+      ${res ? "" : `<td class="small">${respChip(d)}</td>`}
       <td class="small">${res ? esc(d.resolucion) + "<br>" + esc(d.resolvio) + " · " + fecha(d.fechaResol) : `<b class="nf" style="color:${d.dias > PLAZO ? "var(--red)" : "inherit"}">${d.dias}</b> día(s) hábil(es)`}</td></tr>`).join("")}
   </tbody></table></div>`;
   $("tabla").querySelectorAll("tr[data-id]").forEach(tr => { const f = () => abrir(tr.dataset.id); tr.onclick = f; tr.onkeydown = e => { if (e.key === "Enter") f(); }; });
@@ -255,6 +256,12 @@ const OPCIONES = {
     ["mismo", "Era el mismo producto", "Es el producto del faltante con otro código: se cierra junto con el faltante."],
   ],
 };
+// Versión 10: lo que respondió quien armó la caja y el reconteo de la tienda
+function respChip(d) {
+  const rc = d.reconteo === "pedido" ? '<br><span class="chip a">Esperando reconteo de la tienda</span>' : d.reconteo ? "<br>Tienda: " + esc(d.reconteo) : "";
+  if (d.respuesta) return esc(d.respuesta) + rc;
+  return d.vencido ? '<span class="chip r">No respondió a tiempo</span>' : `<span class="chip a">Esperando · vence ${d.vence ? new Date(d.vence).toLocaleDateString("es-GT", { weekday: "short", day: "numeric", month: "short" }) : "—"}</span>`;
+}
 function abrir(id) {
   const d = DATOS.find(x => x.id === id); if (!d) return;
   const pend = d.estado === "pendiente";
@@ -274,6 +281,7 @@ function abrir(id) {
       <dt>Recibió</dt><dd>${esc(d.recibioNombre || d.recibio)} · ${fecha(d.fecha)}</dd>
       ${d.piloto ? `<dt>Piloto</dt><dd>${esc(d.pilotoNombre || d.piloto)}</dd>` : ""}
       ${d.nota ? `<dt>Nota</dt><dd>${esc(d.nota)}</dd>` : ""}
+      <dt>Respuesta de quien armó</dt><dd>${respChip(d)}${d.fechaResp ? `<div class="small">${esc(d.respondioNombre || d.respondio)} · ${fecha(d.fechaResp)}</div>` : ""}</dd>
       ${d.foto ? `<dt>Foto del sello</dt><dd><a href="${esc(d.foto)}" target="_blank" rel="noopener">Ver foto</a></dd>` : ""}
       <dt>el sistema</dt><dd class="small">${esc(d.sistema || d.llegada || "—")}</dd>
     </dl>

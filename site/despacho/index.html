@@ -306,19 +306,90 @@ const OPCIONES = {
   gaf: ["Imprimir gafetes de operadores", () => gafetes()],
   aud: ["Auditar cajas (revisión al azar antes de cargar)", () => listaAuditar()],
   con: ["Consultar un documento (cajas, sellos y contenido)", () => consultaDoc()],
+  mis: ["Mis diferencias (faltantes y sobrantes de mis cajas)", () => misDiferencias()],
+  rcn: ["Recontar productos que pidió el encargado", () => listaRecontar()],
 };
 function menu() {
   if (OP.rol === "PILOTO") return misEntregas();
-  const ks = OP.rol === "TIENDA" ? ["lle", "rec", "empT", "sp"] : OP.rol === "SUPERVISOR" ? ["ola", "emp", "aud", "apr", "lle", "rec", "sp", "con", "ind", "gaf", "car", "man"] : ["ola", "emp", "dev", "sp", "con"];   // operador: auditar, cargar camión y el manifiesto son del supervisor y del piloto
+  const ks = OP.rol === "TIENDA" ? ["lle", "rec", "rcn", "empT", "sp"] : OP.rol === "SUPERVISOR" ? ["ola", "emp", "aud", "apr", "lle", "rec", "sp", "con", "mis", "ind", "gaf", "car", "man"] : ["mis", "ola", "emp", "dev", "sp", "con"];   // operador: auditar, cargar camión y el manifiesto son del supervisor y del piloto
   const sp = lsGet("despacho-sp-actual", null);
   const olaG = OP.rol !== "TIENDA" ? lsGet("despacho-ola", null) : null;
+  const av = OP.avisos || {};
   app.innerHTML = `<section class="card"><h1>¿Qué vas a hacer?</h1>
+    ${av.difs ? `<p class="notice ${av.vencidas ? "bad" : ""}">Tienes <b>${av.difs}</b> diferencia(s) de tus cajas sin responder${av.vencidas ? `, <b>${av.vencidas} ya pasaron el plazo</b>` : ""}. <button type="button" class="sm" id="avMis">Responder</button></p>` : ""}
+    ${av.recontar ? `<p class="notice">El encargado pidió recontar <b>${av.recontar}</b> producto(s) en tu tienda. <button type="button" class="sm" id="avRcn">Recontar</button></p>` : ""}
     ${olaG ? `<p class="notice">Tienes una ola a medias (${olaG.ids.length} pedidos). <button type="button" class="sm" id="olaSeguir">Continuar</button> <button type="button" class="ghost sm" id="olaBorrar">Descartar</button></p>` : ""}
     ${sp ? `<p class="notice">Tienes un envío sin pedido a medias${sp.nombre ? " (" + esc(sp.nombre) + ")" : ""} para ${esc(sp.tienda)}. <button type="button" class="sm" id="spSeguir">Continuar</button></p>` : ""}
     <div class="list">${ks.map(k => `<button type="button" class="item" data-go="${k}">${OPCIONES[k][0]} <span>→</span></button>`).join("")}</div></section>`;
   app.querySelectorAll("[data-go]").forEach(b => b.onclick = OPCIONES[b.dataset.go][1]);
+  if ($("avMis")) $("avMis").onclick = () => misDiferencias();
+  if ($("avRcn")) $("avRcn").onclick = () => listaRecontar();
   if (olaG) { $("olaSeguir").onclick = () => abrirOla(olaG); $("olaBorrar").onclick = () => { if (confirm("¿Descartar la ola? Las cajas ya cerradas quedan guardadas; solo se pierde lo de las cajas abiertas.")) { lsDel("despacho-ola"); menu(); } }; }
   if (sp) $("spSeguir").onclick = () => { T = sp; BOX = lsGet("despacho-sp-caja", null) || { items: {}, inicio: null, hist: [] }; FLASH = null; pintarSP(); };
+}
+// ---------------------------------------------------------------- diferencias: cada quien responde por sus cajas
+const fCorta = s => s ? new Date(s).toLocaleDateString("es-GT", { weekday: "short", day: "numeric", month: "short" }) : "";
+function casoHtml(d) {
+  return `<b>${d.tipo === "FALTANTE" ? "Faltan" : "Sobran"} ${d.unidades}</b> · ${esc(d.producto)} <span class="mono small">${esc(d.codigo)}</span>
+    <div class="small">${esc(d.tiendaNombre)} · ${esc(d.traslado)} caja ${d.caja} · enviado ${d.enviado}, recibido ${d.recibido}${d.selloOk ? "" : ' · <span class="chip r">Incidente de sello</span>'}</div>`;
+}
+async function misDiferencias() {
+  cargando("Buscando tus diferencias…");
+  try {
+    const l = await api("misDiferencias");
+    const pend = l.filter(d => d.estado === "pendiente"), cerr = l.filter(d => d.estado !== "pendiente");
+    app.innerHTML = `<section class="card"><h1>Mis diferencias</h1>
+      <p class="muted">Faltantes y sobrantes que reportaron las tiendas en las cajas que tú armaste. Tienes <b>2 días hábiles</b> para responder cada uno. Antes de contestar, revisa el estante del producto: si a la tienda le falta 1 y no salió, en bodega debe sobrar 1. Tu respuesta no cierra el caso: el encargado decide.</p>
+      ${pend.length ? `<div class="list">${pend.map(d => `<div class="item" style="display:block;cursor:default">${casoHtml(d)}
+        <div class="row between" style="margin-top:8px">${d.respuesta ? `<span class="chip g">Respondiste: ${esc(d.respuesta)}</span>` : `<span class="chip ${d.vencido ? "r" : "a"}">${d.vencido ? "Plazo vencido" : "Responde antes del " + fCorta(d.vence)}</span>`}
+        <button type="button" class="sm${d.respuesta ? " ghost" : ""}" data-resp="${esc(d.id)}">${d.respuesta ? "Cambiar respuesta" : "Responder"}</button></div></div>`).join("")}</div>`
+        : `<p class="notice good">No tienes diferencias pendientes. ¡Buen trabajo!</p>`}
+      ${cerr.length ? `<h2>Cerrados en los últimos 30 días</h2><div class="list">${cerr.map(d => `<div class="item" style="display:block;cursor:default">${casoHtml(d)}<div class="small">Cierre: ${esc(d.resolucion)}</div></div>`).join("")}</div>` : ""}
+      <div class="row"><button type="button" class="ghost" id="bVol">Volver</button></div></section>`;
+    $("bVol").onclick = menu;
+    app.querySelectorAll("[data-resp]").forEach(b => b.onclick = () => responderCaso(l.find(d => d.id === b.dataset.resp)));
+  } catch (e) { error(e, misDiferencias); }
+}
+function elegirMotivo(titulo, d, opciones, boton) {
+  return new Promise(ok => {
+    const dlg = document.createElement("dialog");
+    dlg.innerHTML = `<form method="dialog"><h2>${esc(titulo)}</h2><div>${casoHtml(d)}</div>
+      <div class="list">${Object.entries(opciones).map(([k, t], i) => `<label class="item" style="justify-content:flex-start;gap:10px"><input type="radio" name="m" value="${k}" ${i === 0 ? "" : ""}> ${esc(t)}</label>`).join("")}</div>
+      <label class="f">Nota (opcional)<input id="mNota" maxlength="200" placeholder="Qué encontraste"></label>
+      <p class="notice bad" id="mErr" hidden>Elige una opción.</p>
+      <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="mNo">Cancelar</button><button type="submit">${esc(boton)}</button></div></form>`;
+    document.body.appendChild(dlg);
+    const fin = v => { try { dlg.close(); } catch (e) {} dlg.remove(); ok(v); };
+    dlg.querySelector("form").onsubmit = e => { e.preventDefault(); const m = dlg.querySelector("input[name=m]:checked"); if (!m) { dlg.querySelector("#mErr").hidden = false; return; } fin({ m: m.value, nota: dlg.querySelector("#mNota").value.trim() }); };
+    dlg.querySelector("#mNo").onclick = () => fin(null); dlg.oncancel = () => fin(null);
+    try { dlg.showModal(); } catch (e) { dlg.setAttribute("open", ""); }
+  });
+}
+async function responderCaso(d) {
+  const r = await elegirMotivo("¿Qué pasó con este producto?", d, d.opciones, "Responder"); if (!r) return;
+  const pin = await pedirPin("Escribe tu PIN para firmar tu respuesta"); if (!pin) return;
+  try { await api("responder", { id: d.id, respuesta: r.m, nota: r.nota, pin }); sonar("ok"); FLASH = null; OP.avisos = null; lsSet("despacho-op", OP); misDiferencias(); }
+  catch (e) { sonar("err"); alert(e.message); }
+}
+async function listaRecontar() {
+  cargando("Buscando productos por recontar…");
+  try {
+    const l = await api("porRecontar");
+    app.innerHTML = `<section class="card"><h1>Recontar</h1>
+      <p class="muted">En estos productos el CEDIS dice que los envió bien. Búscalos en la tienda (bodega, piso y cajas abiertas) y di qué encontraste.</p>
+      ${l.length ? `<div class="list">${l.map(d => `<div class="item" style="display:block;cursor:default">${casoHtml(d)}<div class="small">CEDIS: ${esc(d.respuesta)}</div>
+        <div class="row" style="justify-content:flex-end;margin-top:8px"><button type="button" class="sm" data-rc="${esc(d.id)}">Ya lo reconté</button></div></div>`).join("")}</div>`
+        : `<p class="notice good">No hay nada por recontar.</p>`}
+      <div class="row"><button type="button" class="ghost" id="bVol">Volver</button></div></section>`;
+    $("bVol").onclick = menu;
+    app.querySelectorAll("[data-rc]").forEach(b => b.onclick = async () => {
+      const d = l.find(x => x.id === b.dataset.rc);
+      const r = await elegirMotivo("¿Qué encontraste al recontar?", d, d.opcionesReconteo, "Guardar"); if (!r) return;
+      const pin = await pedirPin("Escribe tu PIN para firmar el reconteo"); if (!pin) return;
+      try { await api("recontar", { id: d.id, resultado: r.m, nota: r.nota, pin }); sonar("ok"); OP.avisos = null; lsSet("despacho-op", OP); listaRecontar(); }
+      catch (e) { sonar("err"); alert(e.message); }
+    });
+  } catch (e) { error(e, listaRecontar); }
 }
 // ---------------------------------------------------------------- CEDIS: lista de pedidos
 async function listaEmpacar() {

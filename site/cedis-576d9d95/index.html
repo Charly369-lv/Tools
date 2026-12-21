@@ -195,6 +195,12 @@ footer { font-size: 12px; color: var(--muted); text-align: center; padding-botto
     <p class="small" style="margin:0" id="notaEquipo"></p>
   </section>
 
+  <section class="card">
+    <div class="row between"><h2>Ranking del equipo</h2><span class="small">Últimos 30 días · quien armó y cerró la caja</span></div>
+    <div class="tw"><table id="tRank"></table></div>
+    <p class="small" style="margin:0">Primero cuenta la exactitud (cajas que llegaron completas a la tienda); con la misma exactitud, la productividad (unidades por hora). Diferencias: cada faltante o sobrante le llega a quien armó la caja, que tiene 2 días hábiles para responder en Despachos.</p>
+  </section>
+
   <div class="grid2">
     <section class="card">
       <h2>Metas</h2>
@@ -275,6 +281,8 @@ function ejemplo() {
     hoy: { uds: hecho, cajas: Math.round(hecho / 24), porCat: { LIB: Math.round(hecho * .6), ARO: Math.round(hecho * .22), MER: Math.round(hecho * .18) },
            etapas: { recolectado: hecho + 820, empacado: hecho, cargado: Math.round(hecho * .7) }, meta: hecho + 2100 },
     sinTerminar: 1, exactSemana: 97.6, porHora, toca, personas: Object.fromEntries(Object.entries(personas).map(([k, l]) => [k, l.map(p => fila(p, k))])),
+    ranking: personas.emp.map(p => ({ codigo: p[0], nombre: p[1], cajas: Math.round(180 + r() * 120), uds: Math.round(4200 + r() * 2600), exact: Math.round((94 + r() * 6) * 10) / 10, udsHora: Math.round(({ LIB: 95, ARO: 140, MER: 38 }[p[2]]) * (0.85 + r() * 0.3)) })),
+    difPersonas: personas.emp.map((p, i) => { const c = Math.floor(r() * 6); return { codigo: p[0], nombre: p[1], casos30: c, aTiempo30: Math.max(0, c - (i % 3 === 0 ? 1 : 0)), faltConf30: Math.floor(c / 2), abiertas: i % 2 ? 1 : 0, sinResp: i === 3 ? 1 : 0, vencidas: 0 }; }),
     pilotos: [{ codigo: "PIL-1", nombre: "Julio Mejía", cajas: 38, tiendas: 4, aTiempo: 100, incid: 0 }, { codigo: "PIL-2", nombre: "Hugo Ramírez", cajas: 29, tiendas: 3, aTiempo: 92, incid: 1 }],
     reparacion: { fecha: "Octubre–noviembre 2026", entraron: 64, reparadas: 51, tiendas: 9, pendientes: 13, top: [["Figuras decorativas", 22], ["Espejos", 18], ["Portarretratos", 11]] },
   };
@@ -337,6 +345,7 @@ function pintar() {
   $("#periodo").innerHTML = [["hoy", "Hoy"], ["sem", "7 días"], ["mes", "30 días"]].map(o => `<button class="chip ${PER === o[0] ? "on" : ""}" data-p="${o[0]}">${o[1]}</button>`).join("");
   $("#tabs").innerHTML = [["rec", "Recolección (pasillos)"], ["emp", "Empaque"], ["pil", "Pilotos"]].map(o => `<button class="tab ${TAB === o[0] ? "on" : ""}" data-t="${o[0]}">${o[1]}</button>`).join("");
   pintarEquipo();
+  pintarRanking();
 
   // metas
   const metas = [
@@ -358,6 +367,21 @@ function pintar() {
     <table><tr><th>Lo que más se repara</th><th class="n">Piezas</th></tr>${r.top.map(x => `<tr><td>${esc(x[0])}</td><td class="n">${x[1]}</td></tr>`).join("")}</table>`;
 }
 
+function pintarRanking() {
+  const d = D, dp = {}; (d.difPersonas || []).forEach(x => dp[x.codigo] = x);
+  const l = (d.ranking || []).filter(p => p.cajas).map(p => Object.assign({}, p, { df: dp[p.codigo] || {} }));
+  for (const c of Object.keys(dp)) if (!l.some(p => p.codigo === c) && dp[c].abiertas) l.push({ codigo: c, nombre: dp[c].nombre, cajas: 0, uds: 0, exact: null, udsHora: null, df: dp[c] });
+  l.sort((a, b) => (b.exact ?? -1) - (a.exact ?? -1) || (b.udsHora || 0) - (a.udsHora || 0));
+  const sem = x => `<span class="sem ${x >= 98 ? "g" : x >= 96 ? "a" : "r"}"></span>`;
+  const resp = x => x.casos30 ? Math.round((x.aTiempo30 || 0) / x.casos30 * 100) + " %" : "—";
+  $("#tRank").innerHTML = `<tr><th class="n">#</th><th>Persona</th><th class="n">Cajas</th><th class="n">Unidades</th><th class="n">Uds. por hora</th><th class="n">Exactitud</th><th class="n">Diferencias (30 días)</th><th class="n">Faltantes confirmados</th><th class="n">Responde a tiempo</th><th>Abiertas hoy</th></tr>` +
+    (l.map((p, i) => `<tr><td class="n">${p.exact == null ? "—" : i + 1}</td><td><b>${esc(p.nombre || p.codigo)}</b> <span class="mono">${esc(p.codigo)}</span></td>
+      <td class="n">${fmt(p.cajas)}</td><td class="n">${fmt(p.uds)}</td><td class="n">${p.udsHora ? fmt(p.udsHora) : "—"}</td>
+      <td class="n">${p.exact == null ? '<span class="small">sin recibir</span>' : sem(p.exact) + p.exact + " %"}</td>
+      <td class="n">${fmt(p.df.casos30 || 0)}</td><td class="n">${fmt(p.df.faltConf30 || 0)} uds.</td><td class="n">${resp(p.df)}</td>
+      <td>${p.df.abiertas ? `${p.df.abiertas}${p.df.sinResp ? ` · <b style="color:var(--red)">${p.df.sinResp} sin responder${p.df.vencidas ? ", " + p.df.vencidas + " vencidas" : ""}</b>` : " · respondidas"}` : '<span class="small">ninguna</span>'}</td></tr>`).join("")
+      || `<tr><td colspan="10" class="muted">Todavía no hay cajas en los últimos 30 días.</td></tr>`);
+}
 function pintarEquipo() {
   const d = D, mult = { hoy: 1, sem: 5.6, mes: 22 }[PER];
   const vs = (h, p) => { const x = Math.round((h / p - 1) * 100); return x >= 5 ? `<span class="vs up">▲ ${x} %</span>` : x <= -5 ? `<span class="vs down">▼ ${-x} %</span>` : `<span class="vs eq">= su promedio</span>`; };
@@ -482,7 +506,7 @@ function armar(enc, t) {
     pendiente: { uds: Math.round(pend), pedidos: ped.length, masViejo: ped.reduce((m, p) => Math.max(m, p.dias), 0), porCat },
     hoy: { uds: t.hoy.uds, cajas: t.hoy.cajas, etapas: { recolectado: null, empacado: t.hoy.uds, cargado: t.hoy.udsCargadas }, meta: t.hoy.uds + pend, porCat: null },
     sinTerminar: (t.sinTerminar || []).length, exactSemana: t.exact7, porHora: t.porHora.map((v, i) => 7 + i <= t.hora ? v : null), toca,
-    personas: { rec: per(t.personas.rec), emp: per(t.personas.emp) }, pilotos: t.pilotos, reparacion: null, sync: enc.v };
+    personas: { rec: per(t.personas.rec), emp: per(t.personas.emp) }, ranking: t.ranking || [], difPersonas: t.difPersonas || [], pilotos: t.pilotos, reparacion: null, sync: enc.v };
 }
 $("#entrar").onclick = entrar;
 $("#pin").addEventListener("keydown", e => { if (e.key === "Enter") entrar(); });
