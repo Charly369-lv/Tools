@@ -849,7 +849,7 @@ def bajar_datos(pag, ctx):
         art = {"v": 1, "al": ahora.date().isoformat(), "i": {}}
         for f in res["articulos"]:
             if len(f) >= 8:
-                art["i"][f[1].strip()] = [f[2].strip(), f[3].strip(), f[5].strip(), f[6].strip(), f[7].strip()]
+                art["i"][f[1].strip()] = [f[2].strip(), f[3].strip(), f[5].strip(), f[6].strip(), f[7].strip(), f[4].strip()]
         if len(art["i"]) >= 100 and guardar_cifrado(art, "site/mayoreo/articulos.enc"):
             print("   Lista de artículos guardada:", len(art["i"]), flush=True)
     if res.get("articulos"):

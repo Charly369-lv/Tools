@@ -470,7 +470,12 @@ function nombreTienda(t) {
 }
 function tituloRitmo(x) {
   if (APX.length) { const id = identificar({ item: x.item, upc: x.upc, desc: "", precio: "" }); if (id && id.a) return { t: id.a.titulo, tema: id.a.tema || "" }; }
-  return { t: x.plu ? "PLU " + x.plu : "Artículo " + x.item, tema: "" };
+  // Si no está en la lista de aprobados, se usa la descripción que trae el portal
+  const w = WM.find(r => r.item === x.item && r.desc);
+  if (w) return { t: w.desc + (APX.length ? " (no está en tu lista de aprobados)" : ""), tema: "" };
+  const ar = ART && ART.i && ART.i[x.item];
+  if (ar && ar[5]) return { t: ar[5] + (APX.length ? " (no está en tu lista de aprobados)" : ""), tema: "" };
+  return { t: (x.plu ? "PLU " + x.plu : "Artículo " + x.item) + " (sin descripción)", tema: "" };
 }
 // Indicadores de la tienda: los que revisa un proveedor cada semana (ritmo contra inventario, cobertura, agotados, parado)
 function pintarStats(t, filas) {
