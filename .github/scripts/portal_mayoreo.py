@@ -200,6 +200,12 @@ REPORTES_PRUEBA = {
         "columnas": COMUN_COLS[:1] + ["• Item Nbr", "• Vendor Stk Nbr", "• UPC", "• Item Desc 1", "• Item Status", "• Create Date", "• Status Chg Date", "• Order book Flag", "• Corp Cancel When Out Flag", "• Curr Str On Hand Qty"],
         "tiempo": "• Time Range 1 Last Week",
     },
+    "modulares": {
+        "titulo": "Bot modulares",
+        "carpetas": ["Business Unit Information", "Store Information", "Store Unique Modulars", "Supplier Information", "Inventory", "Store Inventory", "Store On Hand"],
+        "columnas": COMUN_COLS[:1] + ["• Store Nbr", "• Store Name", "• Store Type Descr", "• Item Nbr", "• Vendor Stk Nbr", "• Modular Plan Desc", "• Modular Items Flag", "• Modular Eff Date", "• Modular Discont Date", "• Curr Str On Hand Qty"],
+        "tiempo": "• Time Range 1 Last Week",
+    },
     "mirar columnas": {
         "titulo": "Bot mirar",
         "carpetas": ["Business Unit Information", "Store Information", "Store Unique Modulars", "Store Dept Information", "Item Information", "Variant Information"],
@@ -852,6 +858,11 @@ def bajar_datos(pag, ctx):
             print("   Ritmo de venta guardado:", len(ritmo["f"]), "filas", flush=True)
         else:
             print("   El ritmo de venta llegó incompleto; no se guarda", flush=True)
+    if res.get("modulares"):
+        D("ARCHIVO_MOD_INICIO")
+        for f in res["modulares"]:
+            D("\t".join(x.strip() for x in f))
+        D("ARCHIVO_MOD_FIN")
     if res.get("articulos"):
         art = {"v": 1, "al": ahora.date().isoformat(), "i": {}}
         for f in res["articulos"]:
