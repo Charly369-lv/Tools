@@ -196,8 +196,8 @@ REPORTES = {
 REPORTES_PRUEBA = {
     "articulos": {
         "titulo": "Bot articulos",
-        "carpetas": ["Business Unit Information", "Supplier Information"],
-        "columnas": COMUN_COLS[:1] + ["• Item Nbr", "• Vendor Stk Nbr", "• UPC", "• Item Desc 1", "• Item Status", "• Create Date", "• Status Chg Date", "• Order book Flag", "• Corp Cancel When Out Flag"],
+        "carpetas": ["Business Unit Information", "Supplier Information", "Inventory", "Store Inventory", "Store On Hand"],
+        "columnas": COMUN_COLS[:1] + ["• Item Nbr", "• Vendor Stk Nbr", "• UPC", "• Item Desc 1", "• Item Status", "• Create Date", "• Status Chg Date", "• Order book Flag", "• Corp Cancel When Out Flag", "• Curr Str On Hand Qty"],
         "tiempo": "• Time Range 1 Last Week",
     },
     "piso corto": {
@@ -686,12 +686,50 @@ def plantillas_supply(pag):
             D("FALLO", h, type(ex).__name__, str(ex)[:150])
 
 
+def otif(pag, ctx):
+    """Abre el OTIF Scorecard y baja su exportación (al diagnóstico cifrado)."""
+    import tempfile
+    base = pag.url.split("/decision_support")[0].split("/rl_portal")[0].split("#")[0].rstrip("/")
+    pag.goto(base + "/OTIFIntlScore/summary", wait_until="domcontentloaded"); pag.wait_for_timeout(15000)
+    D("OTIF pantalla:", " ; ".join(x.strip() for x in (pag.inner_text("body") or "").splitlines() if x.strip())[:4000])
+    D("OTIF controles:", " | ".join((e.inner_text() or e.get_attribute("aria-label") or "").strip()[:30] for e in pag.locator("button, [role=button], mat-select, select, [role=tab]").all()[:60]))
+    try:
+        with pag.expect_download(timeout=60000) as dl:
+            pag.get_by_text("EXPORT REPORT", exact=False).first.click(timeout=10000)
+        d = dl.value; ruta = os.path.join(tempfile.mkdtemp(), d.suggested_filename or "otif")
+        d.save_as(ruta)
+        D("OTIF archivo:", d.suggested_filename, os.path.getsize(ruta), "bytes")
+        if ruta.lower().endswith((".xlsx", ".xls")):
+            import openpyxl
+            wb = openpyxl.load_workbook(ruta, read_only=True, data_only=True)
+            for ws in wb.worksheets:
+                D("OTIF hoja", ws.title)
+                for k, fila in enumerate(ws.iter_rows(values_only=True)):
+                    if k > 400:
+                        break
+                    D("   |", " ¦ ".join("" if v is None else str(v) for v in fila))
+        else:
+            for l in open(ruta, encoding="utf-8", errors="replace").read().splitlines()[:400]:
+                D("   |", l[:500])
+        print("   OTIF: exportación bajada", flush=True)
+    except Exception as e:
+        D("FALLO OTIF", type(e).__name__, str(e)[:300])
+        print("   OTIF: no se pudo bajar", flush=True)
+
+
 def bajar_datos(pag, ctx):
     import json, gzip, time, datetime
     ctx.on("page", lambda p: p.on("download", BAJADAS.append))
     if os.environ.get("P_SOLO") == "explorar":
         explorar(pag, ctx)
         return False
+    if "otif" in os.environ.get("P_SOLO", "").split(","):
+        otif(pag, ctx)
+        guardar_diag()
+        os.environ["P_SOLO"] = ",".join(x for x in os.environ["P_SOLO"].split(",") if x != "otif")
+        if not os.environ["P_SOLO"]:
+            return False
+        pag.goto(pag.url.split("/OTIFIntlScore")[0] + "/decision_support/", wait_until="domcontentloaded"); pag.wait_for_timeout(8000)
     if os.environ.get("P_SOLO") == "apps":
         plantillas_supply(pag)
         guardar_diag()
