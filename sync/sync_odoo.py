@@ -371,10 +371,12 @@ def main():
             titulo = titulo[len(editorial) + 1:]
         if clean(p.get("x_titulo") or ""):         # título limpio: sin sello, género ni autor
             titulo = clean(p["x_titulo"]) + (f" ({FORMATO_CORTO.get(p.get('x_formato'), p.get('x_formato'))})" if p.get("x_formato") else "")
-        # Sección: la subcategoría del sistema dice en qué estante va (el bazar no es una sección)
+        # Sección: en los libros, el campo Tema dice en qué estante va; si está vacío, la subcategoría.
+        # En lo demás manda la subcategoría (el bazar no es una sección).
         hoja = re.sub(r"^\d+\s*", "", as_text(p.get("categ_id")).split("/")[-1].strip())
-        if hoja and not re.search(r"BAZAR|REVISAR|^ND$|OTROS", hoja, re.I):
-            tema = hoja
+        es_libro = as_text(p.get("categ_id")).upper().startswith("2006 LIBROS")
+        if (not es_libro or not tema) and hoja and not re.search(r"BAZAR|REVISAR|^ND$|OTROS", hoja, re.I):
+            tema = hoja   # fuera de libros el campo Tema no se usa: manda la subcategoría
         precio = float(p.get(price_field) or 0)
         precio = int(precio) if precio == int(precio) else round(precio, 2)
 
