@@ -746,7 +746,7 @@ def bajar_datos(pag, ctx):
     ahora = datetime.datetime.utcnow() - datetime.timedelta(hours=6)
     solo = [x for x in os.environ.get("P_SOLO", "").split(",") if x]
     if not solo:
-        solo = ["piso"]
+        solo = ["piso", "articulos"]
         if ahora.weekday() in (5, 6) or not os.path.exists("site/mayoreo/ritmo.enc"):
             solo.insert(0, "ventas")
     construidos = set()
@@ -826,6 +826,13 @@ def bajar_datos(pag, ctx):
             print("   Ritmo de venta guardado:", len(ritmo["f"]), "filas", flush=True)
         else:
             print("   El ritmo de venta llegó incompleto; no se guarda", flush=True)
+    if res.get("articulos"):
+        art = {"v": 1, "al": ahora.date().isoformat(), "i": {}}
+        for f in res["articulos"]:
+            if len(f) >= 8:
+                art["i"][f[1].strip()] = [f[2].strip(), f[3].strip(), f[5].strip(), f[6].strip(), f[7].strip()]
+        if len(art["i"]) >= 100 and guardar_cifrado(art, "site/mayoreo/articulos.enc"):
+            print("   Lista de artículos guardada:", len(art["i"]), flush=True)
     if res.get("articulos"):
         D("ARCHIVO_ART_INICIO")
         for f in res["articulos"]:

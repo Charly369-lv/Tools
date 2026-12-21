@@ -376,6 +376,7 @@ async function abrirExistencias(clave, silencioso) {
     abrirLlegadas(clave);
     abrirTiendas(clave);
     abrirRitmo(clave);
+    abrirArticulos(clave);
   } catch (e) {
     if (!silencioso) { $("stErr").textContent = e.message === "clave" ? "Clave incorrecta. Revísala e intenta de nuevo." : "No se pudieron abrir las existencias en este navegador."; $("stErr").hidden = false; }
     $("claveForm").hidden = false;
@@ -431,6 +432,20 @@ function cargarAuto() {
   if (e) { e.hidden = false; e.textContent = `Datos automáticos de ${Object.keys(AUTO.t).length} tiendas al ${fechaCorta(AUTO.al)}, con ventas hasta el ${fechaCorta(AUTO.hasta)}. Ya no hace falta subir reportes: estos datos mandan sobre cualquier lista que subas.`; }
   pintarTiendas(); recalcular();
 }
+// ---------------------------------------------------------------- estado de cada artículo en el portal (articulos.enc): A activo, I inactivo
+let ART = null, ARTB = new Map();
+async function abrirArticulos(clave) {
+  try {
+    const r = await fetch("articulos.enc?t=" + Date.now(), { cache: "no-store" }); if (!r.ok) return;
+    const s = await r.json();
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(clave), "PBKDF2", false, ["deriveKey"]);
+    const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64(s.s), iterations: s.it, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    ART = JSON.parse(await new Response(new Blob([await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(s.iv) }, key, b64(s.d))]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+    for (const [item, f] of Object.entries(ART.i)) { let d = digitos(f[1]); if (d.length === 13 && d[0] === "0") d = d.slice(1); const full = d.length === 12 && /^97[89]/.test(d) ? isbnCompleto(d) : d; ARTB.set(full, { item, plu: f[0], est: f[2], alta: f[3] }); if (f[0]) ARTB.set("p" + f[0], { item, plu: f[0], est: f[2], alta: f[3] }); }
+    if (WM.length && APX.length) recalcular();
+  } catch (e) { ART = null; }
+}
+const estadoPortal = a => { const x = ARTB.get(a.barra) || (a.plu && ARTB.get("p" + a.plu)); return x ? x.est : ""; };
 // ---------------------------------------------------------------- ritmo de venta por tienda (ritmo.enc): qué vende y qué se enfrió, aunque no haya inventario
 let RIT = null, RITX = new Map(), RTT = "";
 async function abrirRitmo(clave) {
@@ -1025,6 +1040,7 @@ function recalcular() {
     let cand = t.parcial ? [] : APX.filter(a => !tiene.has(a.barra)).filter(a => { const f = familia(a.titulo), o = f && fams.get(f); if (o && o.disp > 0) { T.otraEd.push({ a, otra: o.a, n: o.disp }); return false; } return true; }).map(a => { const m = stockDe(a), q = calif(a, fmt); const af = afinidad(t.tienda, a); return { a, tot: total(m), bod: txtBodegas(m), q, af, sc: q.pts * af.f, niv: q.nivel - (af.frio ? 1 : 0), pop: { v: q.s.v + q.o.v, t: q.s.t + q.o.t } }; });
     if (STOCK) cand = cand.filter(c => c.tot > 0);
     if (PF) cand = cand.filter(c => aprobadoEn(c.a.barra, fmt));
+    if (ARTB.size) cand = cand.filter(c => estadoPortal(c.a) !== "I");
     cand.sort((x, y) => y.niv - x.niv || y.sc - x.sc || y.q.s.v - x.q.s.v || y.tot - x.tot || x.a.titulo.localeCompare(y.a.titulo, "es"));
     T.cands = cand;
     const mios = ELEG[t.tienda];
@@ -1250,7 +1266,7 @@ function libro(ts) {
   add("Equivalencias", [...eq.values()], [11, 26, 15, 9, 44, 18]);
   if (PF) add("Aprobados por formato", APX.map(a => { const e = PF.get(a.barra) || { W: new Set(), P: new Set() }, g = aprobadoEn(a.barra, "W"), p = aprobadoEn(a.barra, "P");
     return { "Título": a.titulo, "Código": a.barra, "PLU": a.plu || "", "Tiendas grandes con el título": e.W.size, "Otras tiendas con el título": e.P.size,
-      "Formato": g && p ? "Ambos" : g ? "Solo grande" : p ? "Solo pequeño" : "Casi en ninguna" }; }).sort((x, y) => x.Formato.localeCompare(y.Formato) || y["Tiendas grandes con el título"] - x["Tiendas grandes con el título"]), [44, 15, 9, 14, 14, 16]);
+      "Formato": g && p ? "Ambos" : g ? "Solo grande" : p ? "Solo pequeño" : "Casi en ninguna", "Estado en el portal": { A: "Activo", I: "Inactivo" }[estadoPortal(a)] || (ARTB.size ? "No aparece" : "") }; }).sort((x, y) => x.Formato.localeCompare(y.Formato) || y["Tiendas grandes con el título"] - x["Tiendas grandes con el título"]), [44, 15, 9, 14, 14, 16, 14]);
   return wb;
 }
 const fechaArchivo = () => new Date().toISOString().slice(0, 10);
