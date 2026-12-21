@@ -631,11 +631,68 @@ def explorar(pag, ctx):
         D("FALLO portal", type(e).__name__)
 
 
+def mirar_app(pag, ctx, nombre):
+    """Abre una aplicación del portal solo para mirar: texto, enlaces y controles (al diagnóstico cifrado)."""
+    base = pag.url.split("#")[0]
+    pag.goto(base + "#/app-list", wait_until="domcontentloaded"); pag.wait_for_timeout(7000)
+    antes = len(ctx.pages)
+    try:
+        pag.get_by_text(nombre, exact=True).first.click(timeout=8000)
+    except Exception as e:
+        D("FALLO abrir", nombre, type(e).__name__); return
+    pag.wait_for_timeout(15000)
+    paginas = ctx.pages[antes:] or [pag]
+    for p in paginas:
+        try:
+            p.wait_for_load_state("domcontentloaded", timeout=30000); p.wait_for_timeout(8000)
+            D("APP", nombre, "· dirección", p.url[:140], "· marcos", len(p.frames))
+            for f in p.frames:
+                t = " ; ".join(x.strip() for x in (f.inner_text("body") or "").splitlines() if x.strip())
+                if t:
+                    D("   marco", f.url.split("?")[0][-60:], ":", t[:5000])
+                ctl = f.evaluate("() => [...document.querySelectorAll('a, button, select, input:not([type=hidden])')].map(e => [e.tagName, e.type || '', (e.innerText || e.value || e.title || '').trim().slice(0, 40), (e.getAttribute('href') || e.getAttribute('onclick') || '').slice(0, 80), e.tagName === 'SELECT' ? [...e.options].slice(0, 30).map(o => o.text).join('/') : ''].join(' | ')).slice(0, 80)")
+                for c in ctl:
+                    D("      control", c)
+        except Exception as e:
+            D("FALLO leer", nombre, type(e).__name__, str(e)[:200])
+    for p in ctx.pages[antes:]:
+        try:
+            p.close()
+        except Exception:
+            pass
+
+
+def plantillas_supply(pag):
+    pag.goto(pag.url.split("/rl_portal")[0].split("/decision_support")[0].split("#")[0].rstrip("/") + "/decision_support/", wait_until="domcontentloaded"); pag.wait_for_timeout(8000)
+    fq = next((f for f in pag.frames if "Homepage_Questions_List" in f.url), None)
+    if not fq:
+        D("FALLO: sin lista de plantillas"); return
+    D("HTML categorías:", fq.evaluate("() => document.body.innerHTML.slice(0, 3000)"))
+    for h in ["Supply Chain", "Scorecard And Summaries"]:
+        try:
+            e = fq.get_by_text(h, exact=True).first
+            e.evaluate("x => { (x.closest('[onclick]') || x).click(); }"); pag.wait_for_timeout(3000)
+            for f in pag.frames:
+                t = " ; ".join(x.strip() for x in (f.inner_text("body") or "").splitlines() if x.strip())
+                if h in t:
+                    D("PLANTILLAS", h, f.url.split("?")[0][-40:], ":", t[:6000])
+        except Exception as ex:
+            D("FALLO", h, type(ex).__name__, str(ex)[:150])
+
+
 def bajar_datos(pag, ctx):
     import json, gzip, time, datetime
     ctx.on("page", lambda p: p.on("download", BAJADAS.append))
     if os.environ.get("P_SOLO") == "explorar":
         explorar(pag, ctx)
+        return False
+    if os.environ.get("P_SOLO") == "apps":
+        plantillas_supply(pag)
+        guardar_diag()
+        for nombre in ["Modular Planning", "OTIF Scorecard Intl 2.0", "Online Itemfile"]:
+            pag.goto(pag.url.split("/decision_support")[0].split("#")[0].rstrip("/").replace("/rl_portal", "") + "/rl_portal/", wait_until="domcontentloaded"); pag.wait_for_timeout(6000)
+            mirar_app(pag, ctx, nombre)
+            guardar_diag()
         return False
     quitar = [x for x in os.environ.get("P_CANCELAR", "").replace(" ", "").split(",") if x.isdigit()]
     if quitar:
