@@ -185,29 +185,12 @@ textarea { font: 12px var(--f-mono); width: 100%; min-height: 40px; padding: 6px
 
   <section class="card" id="prep" hidden>
     <div class="row" style="justify-content:space-between;align-items:center">
-      <div style="display:grid;gap:4px;max-width:720px"><h3>Escribir lo aprobado en el sistema</h3>
-        <p class="small-t">Junta todo lo que decidiste en las cuatro pestañas y lo escribe en el sistema. Antes te muestra qué va a cambiar y te pide confirmar. Si alguien ya cambió un producto en el sistema, ese no se toca. Queda un registro para deshacer.</p>
+      <div style="display:grid;gap:4px;max-width:720px"><h3>Llevar lo aprobado al sistema</h3>
+        <p class="small-t">Junta todo lo que decidiste en las cuatro pestañas en un archivo. Esta página no cambia nada en el sistema: entrega el archivo al administrador para que lo revise y lo aplique.</p>
         <p class="small-t" id="prepRes"></p></div>
-      <div class="row"><button type="button" id="escBtn">Escribir en el sistema…</button>
-        <button type="button" id="prepBtn" class="ghost">Descargar archivo</button></div>
+      <div class="row"><button type="button" id="prepBtn">Descargar archivo</button></div>
     </div>
-    <details id="llaveBox" style="margin-top:10px"><summary class="small-t">Llave para escribir (se pide una sola vez en cada equipo)</summary>
-      <form class="row" id="llaveForm" autocomplete="off" style="margin-top:8px">
-        <input type="password" id="llave" placeholder="Llave de GitHub (github_pat_…)" style="flex:1;max-width:420px">
-        <button type="submit">Guardar</button><button type="button" id="llaveQuitar" class="ghost">Quitar de este equipo</button>
-      </form>
-      <p class="small-t">Sin esta llave la app solo revisa. Pídesela al administrador: solo sirve para el repositorio Tools. Se guarda en este navegador, no en internet.</p>
-    </details>
   </section>
-
-  <dialog id="confDlg" style="max-width:720px;width:92vw;border:0;border-radius:12px;padding:20px">
-    <h3 style="margin-top:0">¿Escribir estos cambios en el sistema?</h3>
-    <div id="confRes"></div>
-    <label id="confBazarL" class="small-t" style="display:flex;gap:8px;margin:12px 0" hidden><input type="checkbox" id="confBazar">
-      <span>También cambiar la categoría de los <b id="confBazarN"></b> libros de bazar. Hazlo solo si las tiendas ya reconocen el bazar por su etiqueta: si no, dejarán de ver qué libros están en oferta.</span></label>
-    <div class="row" style="justify-content:flex-end;margin-top:14px">
-      <button type="button" id="confNo" class="ghost">Cancelar</button><button type="button" id="confSi">Sí, escribir en el sistema</button></div>
-  </dialog>
 
   <nav class="tabs" id="tabs" hidden aria-label="Qué revisar">
     <button type="button" data-tab="cat" class="on">Categorías</button>
@@ -429,7 +412,7 @@ function listo() {
   $("stStatus").textContent = `Listos: ${ITEMS.length.toLocaleString("es-GT")} libros con existencia (datos del sistema al ${fechaLocal(D.v)}).`;
   $("stStatus").className = "status ok"; $("s1").classList.add("done"); $("claveForm").hidden = true;
   $("fFam").innerHTML = `<option value="">Todas las subcategorías</option>` + [...SUB].sort((a, b) => a[1].localeCompare(b[1])).map(f => `<option value="${f[0]}">${esc(f[1])}</option>`).join("");
-  prepararNombres(); prepararBazar(); $("tabs").hidden = false; $("prep").hidden = false; reanudarEnvio();
+  prepararNombres(); prepararBazar(); $("tabs").hidden = false; $("prep").hidden = false;
   recalcular();
 }
 function recalcular() {
@@ -816,98 +799,8 @@ $("prepBtn").addEventListener("click", () => {
   $("prepRes").textContent = `Archivo listo: ${c.categorias.length} categorías, ${c.bazar.length} libros de bazar, ${c.autores.length} formas de autor y ${c.editoriales.length} editoriales.`;
 });
 
-// ---- Escribir en el sistema: sube pendiente.json al repo y arranca "Aplicar cambios en el sistema" en modo aplicar
-const REPO = "charly369-lv/Tools", FLUJO = "aplicar_cambios.yml", RUTA = "sync/cambios/pendiente.json";
-function llaveGH() { try { return localStorage.getItem("clasif-github") || ""; } catch (e) { return ""; } }
-$("llaveForm").addEventListener("submit", e => { e.preventDefault(); const v = $("llave").value.trim(); if (!v) return;
-  try { localStorage.setItem("clasif-github", v); } catch (e) {} $("llave").value = ""; $("llaveBox").open = false; $("prepRes").textContent = "Llave guardada en este equipo."; });
-$("llaveQuitar").addEventListener("click", () => { try { localStorage.removeItem("clasif-github"); } catch (e) {} $("prepRes").textContent = "Llave quitada de este equipo."; });
-async function gh(ruta, opc = {}) {
-  const r = await fetch("https://api.github.com/repos/" + REPO + ruta, Object.assign({}, opc, { headers: { Authorization: "Bearer " + llaveGH(), Accept: "application/vnd.github+json", "Content-Type": "application/json" } }));
-  if (r.status === 401 || r.status === 403) throw new Error("La llave no sirve o no tiene permiso. Revísala con el administrador.");
-  if (!r.ok && r.status !== 404) throw new Error("GitHub respondió " + r.status + ". Intenta de nuevo en un momento.");
-  return r.status === 204 ? null : (r.status === 404 ? { _no: true } : r.json());
-}
-function b64utf8(t) { return b64bytes(new TextEncoder().encode(t)); }
-function b64bytes(b) { let s = ""; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return btoa(s); }
-// El repositorio es público: los cambios viajan cifrados con la misma clave con que se abre esta página
-async function cifrarCambios(obj) {
-  const clave = localStorage.getItem("surtido-clave"); if (!clave) throw new Error("Vuelve a escribir la clave de la página antes de enviar.");
-  const s = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)), it = 310000, a64 = u => b64bytes(new Uint8Array(u));
-  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(clave), "PBKDF2", false, ["deriveKey"]);
-  const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: s, iterations: it, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt"]);
-  return { kdf: "PBKDF2-SHA256", it, s: a64(s), iv: a64(iv), d: a64(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(obj)))) };
-}
-let PEND = null;
-function lineaEj(x) { return `<li>${esc(x.titulo || (Array.isArray(x.antes) ? x.antes.join(", ") : x.antes))}: <span class="small-t">${esc(Array.isArray(x.antes) || !x.titulo ? "" : x.antes + " ")}→ ${esc(x.despues)}</span></li>`; }
-$("escBtn").addEventListener("click", () => {
-  if (!llaveGH()) { $("llaveBox").open = true; $("prepRes").textContent = "Primero guarda la llave para escribir."; return; }
-  PEND = cambiosAprobados();
-  if (!contarCambios(PEND)) { $("prepRes").textContent = "Todavía no hay nada aprobado en ninguna pestaña."; return; }
-  const bloque = (t, l) => l.length ? `<p><b>${l.length.toLocaleString("es-GT")} ${t}</b></p><ul class="small-t" style="margin:4px 0 10px;max-height:140px;overflow:auto">${l.slice(0, 30).map(lineaEj).join("")}${l.length > 30 ? `<li>… y ${l.length - 30} más</li>` : ""}</ul>` : "";
-  $("confRes").innerHTML = bloque("productos cambian de categoría", PEND.categorias) + bloque("formas de autor se unifican", PEND.autores) + bloque("editoriales se unen", PEND.editoriales) +
-    (PEND.categorias.length + PEND.autores.length + PEND.editoriales.length ? "" : "<p>Solo hay libros de bazar aprobados.</p>");
-  $("confBazarL").hidden = !PEND.bazar.length; $("confBazar").checked = false; $("confBazarN").textContent = PEND.bazar.length;
-  $("confDlg").showModal();
-});
-$("confNo").addEventListener("click", () => $("confDlg").close());
-$("confSi").addEventListener("click", async () => {
-  const bazar = $("confBazar").checked; $("confDlg").close();
-  if (!bazar && PEND.categorias.length + PEND.autores.length + PEND.editoriales.length === 0) { $("prepRes").textContent = "No se escribió nada: solo había bazar y no lo marcaste."; return; }
-  $("escBtn").disabled = true; $("prepRes").textContent = "Enviando los cambios…";
-  try {
-    const actual = await gh("/contents/" + RUTA + "?ref=main");
-    if (!actual._no) throw new Error("Todavía hay cambios esperando en el sistema de un envío anterior. Espera a que termine (unos minutos) y vuelve a intentar.");
-    await gh("/contents/" + RUTA, { method: "PUT", body: JSON.stringify({ message: "Cambios aprobados en Revisión de clasificación", content: b64utf8(JSON.stringify(await cifrarCambios(PEND))), branch: "main" }) });
-    const desde = new Date(Date.now() - 60000).toISOString();
-    await gh("/actions/workflows/" + FLUJO + "/dispatches", { method: "POST", body: JSON.stringify({ ref: "main", inputs: { tarea: "cambios aprobados", modo: "aplicar", incluir_bazar: bazar, deshacer: "" } }) });
-    $("prepRes").innerHTML = pasos(0);
-    guardarEnvio({ desde }); vigilar(desde, 0);
-  } catch (e) { $("prepRes").textContent = e.message; $("escBtn").disabled = false; }
-});
-function guardarEnvio(v) { try { v ? localStorage.setItem("clasif-envio", JSON.stringify(v)) : localStorage.removeItem("clasif-envio"); } catch (e) {} }
-function pasos(e) { // e: 0 enviado · 1 en cola · 2 escribiendo · 3 terminado
-  return ["Enviado", "En cola en GitHub", "Escribiendo en el sistema", "Resultado"].map((t, i) => i < e ? "✓ " + t : i === e ? "<b>" + t + "…</b>" : t).join(" · ");
-}
-function segs(ms) { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? s + " s" : Math.floor(s / 60) + " min " + (s % 60) + " s"; }
-async function vigilar(desde, n) {
-  let run = null, job = null, etapa = 0;
-  try {
-    const r = await gh("/actions/workflows/" + FLUJO + "/runs?event=workflow_dispatch&per_page=5&created=>" + desde);
-    run = (r.workflow_runs || []).sort((a, b) => b.id - a.id)[0] || null;
-    if (run) {
-      const j = await gh("/actions/runs/" + run.id + "/jobs");
-      job = (j.jobs || [])[0] || null;
-      if (job) { const paso = (job.steps || []).find(x => x.status === "in_progress"); etapa = job.status === "queued" ? 1 : (paso && paso.name === "Cambios en el sistema" ? 2 : 1); if (job.status === "completed") etapa = 3; }
-      else etapa = 1;
-    }
-  } catch (e) { $("prepRes").textContent = e.message; }
-  const seg = run && run.run_started_at ? " · " + segs(Date.now() - new Date(run.run_started_at).getTime()) : "";
-  if (etapa < 3) $("prepRes").innerHTML = pasos(etapa) + `<span class="small-t">${seg}</span>`;
-  if (job && job.status === "completed") { guardarEnvio(null); return mostrarFin(run, job); }
-  if (n > 220) { $("escBtn").disabled = false; $("prepRes").textContent = "Sigue trabajando en GitHub. Revisa más tarde en Actions → Aplicar cambios en el sistema."; return; }
-  setTimeout(() => vigilar(desde, n + 1), 4000);
-}
-async function mostrarFin(run, job) {
-  $("escBtn").disabled = false;
-  let notas = [];
-  try { const r = await gh("/check-runs/" + job.id + "/annotations"); notas = Array.isArray(r) ? r : []; } catch (e) {}
-  const nota = t => notas.find(x => x.title === t), res = nota("Resultado"), err = nota("No se pudo escribir");
-  const ver = ` <a href="${esc(run.html_url)}" target="_blank" rel="noopener">Ver el detalle en GitHub</a>.`;
-  const lineas = t => esc(t).split("\n").map(l => "<div>" + l + "</div>").join("");
-  if (job.conclusion === "success") {
-    $("prepRes").innerHTML = `<b>Listo.</b> ` + (res ? lineas(res.message) : "Los cambios ya están en el sistema.") +
-      `<div class="small-t">Esta página mostrará los datos nuevos después de la próxima actualización (unos minutos).${ver}</div>`;
-  } else {
-    $("prepRes").innerHTML = `<b>No se pudo terminar.</b> ` + (err ? lineas(err.message.length > 400 ? err.message.slice(0, 400) + "…" : err.message) : "GitHub no dejó el motivo.") +
-      `<div class="small-t">Si alcanzó a cambiar algo, al repetir el envío se omiten los productos que ya cambiaron.${ver}</div>`;
-  }
-}
-async function reanudarEnvio() { // si recargas la página con un envío en curso, sigue mostrando el avance
-  let v = null; try { v = JSON.parse(localStorage.getItem("clasif-envio") || "null"); } catch (e) {}
-  if (!v || !llaveGH() || Date.now() - new Date(v.desde).getTime() > 3600000) { guardarEnvio(null); return; }
-  $("escBtn").disabled = true; $("prepRes").textContent = "Retomando el envío…"; vigilar(v.desde, 0);
-}
+// Esta página ya no escribe en el sistema: borra la llave y el envío que pudieran quedar guardados en el equipo
+try { localStorage.removeItem("clasif-github"); localStorage.removeItem("clasif-envio"); } catch (e) {}
 </script>
 </body>
 </html>
