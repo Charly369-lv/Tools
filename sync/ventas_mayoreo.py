@@ -11,6 +11,7 @@ por código de barras y por PLU. Solo fechas, sin montos ni unidades. El app la 
 un título que llegó hace poco.
 Uso: python sync/ventas_mayoreo.py --out site
 """
+import re
 import argparse
 import collections
 import datetime as dt
@@ -144,12 +145,14 @@ def main():
 
     # PVP actual de cada producto (solo mercadería: sin servicios)
     pids = sorted({p for _, p, _ in lineas})
-    pvp, codigos = {}, {}
+    pvp, codigos, temas = {}, {}, {}
     for i in range(0, len(pids), 2000):
-        for p in o.call("product.product", "read", [pids[i:i + 2000]], {"fields": ["lst_price", "type", "barcode", "default_code"], "context": {"active_test": False}}):
+        for p in o.call("product.product", "read", [pids[i:i + 2000]], {"fields": ["lst_price", "type", "barcode", "default_code", "categ_id"], "context": {"active_test": False}}):
             if p.get("type") != "service":
                 pvp[p["id"]] = float(p.get("lst_price") or 0)
                 codigos[p["id"]] = (str(p.get("barcode") or "").strip(), str(p.get("default_code") or "").strip())
+                cat = (p.get("categ_id") or [0, ""])[1] or ""
+                temas[p["id"]] = re.sub(r"^\d+\s*", "", cat.split("/")[-1].strip()).strip().capitalize()
     dia = collections.defaultdict(float)
     for f, p, q in lineas:
         if p in pvp and f <= corte:
@@ -169,7 +172,10 @@ def main():
     for f, p, q in lineas:
         if q > 0 and p in codigos and (p not in primera or f < primera[p]):
             primera[p] = f
-    lleg = {"v": 1, "gen": datos["gen"], "desde": desde[:10], "b": {}, "p": {}}
+    lleg = {"v": 1, "gen": datos["gen"], "desde": desde[:10], "b": {}, "p": {}, "t": {}}
+    for p, t in temas.items():
+        if t and codigos.get(p, ("", ""))[0]:
+            lleg["t"][codigos[p][0]] = t
     for p, f in primera.items():
         barra, plu = codigos[p]
         if barra:

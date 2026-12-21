@@ -820,6 +820,13 @@ function motivoRep(r, obj) {
   const v = r.vs != null && r.vs > 0 ? `vende ${numTxt(r.vs)} por semana` : r.dias != null ? (r.dias <= 7 ? "vendió esta semana" : `vendió hace ${r.dias} días`) : "";
   return (v ? v + " · " : "") + `debe haber ${obj}`;
 }
+function txtGusto(af) {
+  if (!af || !af.tm) return "";
+  if (af.frio) return `; ojo: en esta tienda se le queda ${af.tm.toLowerCase()}`;
+  if (af.f >= 1.3) return `; a esta tienda le va bien ${af.tm.toLowerCase()}`;
+  if (af.f <= 0.7) return `; ${af.tm.toLowerCase()} vende poco en esta tienda`;
+  return "";
+}
 function motivoNuevo(q, fmt) {
   const p = [];
   if (q.s.v) p.push(`se vende en ${q.s.v} ${FMT_EN[fmt]}`);
@@ -849,8 +856,32 @@ function presenciaFormato() {
 }
 let PF = null;
 const aprobadoEn = (barra, fmt) => { if (!PF) return true; const e = PF.get(barra); return !!e && e[fmt].size >= PF_MIN[fmt]; };
+// Experiencia de cada tienda: qué temas vende y en cuáles se le queda la mercadería.
+const temaDe = a => (a && (a.tema || (LLEG && LLEG.t && LLEG.t[a.barra]))) || "";
+function gustos() {
+  const porT = new Map(), cad = new Map(); let totC = 0;
+  for (const r of WM) {
+    const id = identificar(r); const tm = id && id.a ? temaDe(id.a) : ""; if (!tm) continue;
+    const u = r.u13 != null ? r.u13 : Math.round((r.vs || 0) * 13);
+    let g = porT.get(r.tienda); if (!g) porT.set(r.tienda, g = { tot: 0, v: new Map(), p: new Map(), ok: new Map() });
+    g.v.set(tm, (g.v.get(tm) || 0) + u); g.tot += u; cad.set(tm, (cad.get(tm) || 0) + u); totC += u;
+    if (r.oh > 0 && r.dias != null && r.dias >= CF.dias) g.p.set(tm, (g.p.get(tm) || 0) + 1);
+    if (u > 0) g.ok.set(tm, (g.ok.get(tm) || 0) + 1);
+  }
+  return { porT, cad, totC };
+}
+let GU = null;
+function afinidad(tienda, a) {
+  const tm = temaDe(a), g = GU && GU.porT.get(tienda); if (!tm || !g || !GU.totC) return { f: 1, tm };
+  const sv = g.v.get(tm) || 0, cv = GU.cad.get(tm) || 0;
+  let f = ((sv + 1) / (g.tot + 10)) / ((cv + 1) / (GU.totC + 10));
+  const par = g.p.get(tm) || 0, ok = g.ok.get(tm) || 0;
+  const frio = par >= 3 && par > 2 * ok;
+  if (frio) f *= 0.5;
+  return { f: Math.max(0.3, Math.min(2.5, f)), tm, frio };
+}
 function recalcular() {
-  PF = presenciaFormato();
+  PF = presenciaFormato(); GU = gustos();
   CACHE_ID.clear();
   pintarMemoria();
   const ok = APX.length && WM.length && ELT.size;
@@ -926,19 +957,19 @@ function recalcular() {
     // Nuevos: aprobados que la tienda no tiene (agotados o nunca enviados).
     // Orden: cómo se venden en las tiendas del mismo formato. Nuestra existencia solo decide si se puede mandar.
     // Si no se subió el inventario completo de la tienda, no se sabe qué tiene: no se sugieren nuevos.
-    let cand = t.parcial ? [] : APX.filter(a => !tiene.has(a.barra)).filter(a => { const f = familia(a.titulo), o = f && fams.get(f); if (o && o.disp > 0) { T.otraEd.push({ a, otra: o.a, n: o.disp }); return false; } return true; }).map(a => { const m = stockDe(a), q = calif(a, fmt); return { a, tot: total(m), bod: txtBodegas(m), q, pop: { v: q.s.v + q.o.v, t: q.s.t + q.o.t } }; });
+    let cand = t.parcial ? [] : APX.filter(a => !tiene.has(a.barra)).filter(a => { const f = familia(a.titulo), o = f && fams.get(f); if (o && o.disp > 0) { T.otraEd.push({ a, otra: o.a, n: o.disp }); return false; } return true; }).map(a => { const m = stockDe(a), q = calif(a, fmt); const af = afinidad(t.tienda, a); return { a, tot: total(m), bod: txtBodegas(m), q, af, sc: q.pts * af.f, niv: q.nivel - (af.frio ? 1 : 0), pop: { v: q.s.v + q.o.v, t: q.s.t + q.o.t } }; });
     if (STOCK) cand = cand.filter(c => c.tot > 0);
     if (PF) cand = cand.filter(c => aprobadoEn(c.a.barra, fmt));
-    cand.sort((x, y) => y.q.nivel - x.q.nivel || y.q.pts - x.q.pts || y.q.s.v - x.q.s.v || y.tot - x.tot || x.a.titulo.localeCompare(y.a.titulo, "es"));
+    cand.sort((x, y) => y.niv - x.niv || y.sc - x.sc || y.q.s.v - x.q.s.v || y.tot - x.tot || x.a.titulo.localeCompare(y.a.titulo, "es"));
     T.cands = cand;
     const mios = ELEG[t.tienda];
     T.manual = !!mios;
     const usados = new Set([...fams.keys()]);
     // En las tiendas grandes entra todo menos lo parado en su formato; en las demás, solo lo probado
-    const sinRepetir = cand.filter(c => fmt === "W" ? c.q.nivel > 0 : c.q.nivel === 2).filter(c => { const f = familia(c.a.titulo); if (!f) return true; if (usados.has(f)) return false; usados.add(f); return true; });
+    const sinRepetir = cand.filter(c => !/^infantil/i.test(temaDe(c.a))).filter(c => fmt === "W" ? c.niv > 0 : c.niv === 2).filter(c => { const f = familia(c.a.titulo); if (!f) return true; if (usados.has(f)) return false; usados.add(f); return true; });
     const elegidos = mios ? cand.filter(c => mios[c.a.barra]).map(c => [c.a, mios[c.a.barra]]) : sinRepetir.slice(0, T.nN).map(c => [c.a, T.un]);
     T.elegidos = new Map(elegidos.map(([a, n]) => [a.barra, n]));
-    elegidos.forEach(([a, n], i) => tareas.push({ t: T, tipo: "Nuevo", r: null, a, pide: n, como: "", prio: 1, sub: i, motivo: motivoNuevo(calif(a, fmt), fmt) }));
+    elegidos.forEach(([a, n], i) => tareas.push({ t: T, tipo: "Nuevo", r: null, a, pide: n, como: "", prio: 1, sub: i, motivo: motivoNuevo(calif(a, fmt), fmt) + txtGusto(afinidad(T.tienda, a)) }));
   }
   // Asignación: primero reponer (lo que más vende), luego nuevos (lo mejor calificado)
   tareas.sort((x, y) => x.prio - y.prio || x.sub - y.sub);
