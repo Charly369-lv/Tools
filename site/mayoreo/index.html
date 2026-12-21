@@ -288,12 +288,12 @@ details.mano summary, #ajustes summary { cursor: pointer; font-weight: 700; padd
           <label>Días sin venta para "no se mueve"<input type="number" id="cfDias" min="15" max="365" value="90"></label>
           <label>Mínimo por título cuando el reporte no trae ventas<input type="number" id="cfMin" min="1" max="20" value="2"></label>
         </div>
-        <div style="display:grid;gap:6px"><h3>Tiendas grandes (las que empiezan con WM)</h3><div class="sets">
+        <div style="display:grid;gap:6px"><h3>Tiendas Walmart</h3><div class="sets">
           <label>Títulos nuevos sugeridos por tienda<input type="number" id="cfNuevos" min="0" max="200" value="25"></label>
           <label>Unidades por título nuevo<input type="number" id="cfUN" min="1" max="20" value="2"></label>
           <label>Tope de unidades al reponer un título<input type="number" id="cfTopeW" min="1" max="12" value="4"></label>
         </div></div>
-        <div style="display:grid;gap:6px"><h3>Las demás tiendas</h3><div class="sets">
+        <div style="display:grid;gap:6px"><h3>Tiendas Paiz y Maxi Despensa</h3><div class="sets">
           <label>Títulos nuevos sugeridos por tienda<input type="number" id="cfNuevosP" min="0" max="200" value="8"></label>
           <label>Unidades por título nuevo<input type="number" id="cfUNP" min="1" max="20" value="2"></label>
           <label>Tope de unidades al reponer un título<input type="number" id="cfTopeP" min="1" max="12" value="2"></label>
@@ -347,8 +347,10 @@ function isoDe(v) {
 }
 const fechaCorta = iso => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("es-GT", { day: "numeric", month: "short", year: "numeric" }); };
 // Formato de tienda: las grandes (su nombre empieza con WM) y las demás
-const formato = nombre => /^W(M\b|AL)/i.test(String(nombre || "").trim()) ? "W" : "P";
-const FMT_TXT = { W: "tiendas grandes", P: "las demás tiendas" }, FMT_EN = { W: "tiendas grandes", P: "de las demás tiendas" };
+// Cadena de la tienda: Walmart (W), Paiz (P) o Maxi Despensa (M). Cada cadena tiene su propia lista de aprobados.
+// Maxi Despensa usa los mismos topes que Paiz (tiendas chicas).
+const formato = nombre => { const n = String(nombre || "").trim(); return /^W(M\b|AL)/i.test(n) ? "W" : /^(MD\b|MAXI)/i.test(n) ? "M" : "P"; };
+const FMT_TXT = { W: "tiendas Walmart", P: "tiendas Paiz", M: "tiendas Maxi Despensa" }, FMT_EN = { W: "tiendas Walmart", P: "tiendas Paiz", M: "tiendas Maxi Despensa" };
 let RES = null, SEL = null, TAB = "sug";
 let ELEG = lsGet("surtido-elegidos", {});   // { tienda: { barra: unidades } } nuevos elegidos a mano
 let FILTRO = "";
@@ -916,7 +918,7 @@ function txtGusto(af) {
 function motivoNuevo(q, fmt) {
   const p = [];
   if (q.s.v) p.push(`se vende en ${q.s.v} ${FMT_EN[fmt]}`);
-  if (q.o.v) p.push(`${q.s.v ? "y en" : "se vende en"} ${q.o.v} ${FMT_EN[fmt === "W" ? "P" : "W"]}`);
+  if (q.o.v) p.push(`${q.s.v ? "y en" : "se vende en"} ${q.o.v} tiendas de otras cadenas`);
   if (!p.length) p.push("todavía sin ventas vistas en otras tiendas");
   if (q.s.p) p.push(`parado en ${q.s.p}`);
   return p.join(", ").replace(", y en", " y en");
@@ -925,10 +927,10 @@ function motivoNuevo(q, fmt) {
 // ---------------------------------------------------------------- cálculo
 // Aprobados por formato, deducidos de los datos automáticos: un título cuenta como aprobado en un formato
 // si tuvo existencia o venta en 26 semanas en al menos 2 tiendas grandes o 3 de las demás.
-const PF_MIN = { W: 2, P: 3 };
+const PF_MIN = { W: 2, P: 3, M: 1 };
 function presenciaFormato() {
   if (!AUTO || !AUTO.f || !APX.length) return null;
-  const pf = new Map(), suma = (barra, t, fmt) => { let e = pf.get(barra); if (!e) pf.set(barra, e = { W: new Set(), P: new Set() }); e[fmt].add(t); };
+  const pf = new Map(), suma = (barra, t, fmt) => { let e = pf.get(barra); if (!e) pf.set(barra, e = { W: new Set(), P: new Set(), M: new Set() }); e[fmt].add(t); };
   const nom = t => (AUTO.t && AUTO.t[t]) || nombreTienda(t);
   for (const r of WM) {
     if (!(r.oh > 0 || (r.u13 || 0) > 0 || (r.dias != null && r.dias <= 182))) continue;
@@ -998,7 +1000,7 @@ function recalcular() {
   }
   lsSet("surtido-memoria", MEM); pintarMemoria();
   // Señales por formato de tienda: en cuántas tiendas se vende y en cuántas está parado de verdad cada título
-  const SG = { W: new Map(), P: new Map() }, apb = new Set(APX.map(x => x.barra));
+  const SG = { W: new Map(), P: new Map(), M: new Map() }, apb = new Set(APX.map(x => x.barra));
   const anota = (fmt, barra, letra) => { const s = SG[fmt].get(barra) || { v: 0, p: 0, t: 0 }; s.t++; if (letra === "v") s.v++; else if (letra === "p") s.p++; SG[fmt].set(barra, s); };
   for (const r of WM) { const a = porItem.get(r.item).id.a; if (a) { const st = EST.get(r); anota(formato(r.nombre), a.barra, st.vende30 ? "v" : st.viejo ? "p" : "n"); } }
   const limite = isoMenos(isoHoy(), 45);
@@ -1006,7 +1008,7 @@ function recalcular() {
   const CERO = { v: 0, p: 0, t: 0 };
   // Calificación de un título para un formato. nivel 2: probado · 1: sin señal clara · 0: parado en su formato
   const calif = (a, fmt) => {
-    const s = SG[fmt].get(a.barra) || CERO, o = SG[fmt === "W" ? "P" : "W"].get(a.barra) || CERO;
+    const s = SG[fmt].get(a.barra) || CERO, o = ["W", "P", "M"].filter(k => k !== fmt).map(k => SG[k].get(a.barra) || CERO).reduce((x, y) => ({ v: x.v + y.v, p: x.p + y.p, t: x.t + y.t }), CERO);
     // Parte de las tiendas donde se vende, con el otro formato contando la mitad. Con pocas tiendas vistas se acerca a 0,2 para que un título con muchas ventas vistas pese más que uno con dos.
     const pts = (s.v + 0.5 * o.v + 1.2) / (s.v + s.p + 0.5 * (o.v + o.p) + 6);
     const nivel = s.p >= 3 && s.p >= 3 * s.v ? 0 : ((s.v >= 2 && s.v >= s.p) || (s.v + o.v >= 4 && s.v + o.v >= s.p + o.p)) ? 2 : 1;
@@ -1271,9 +1273,9 @@ function libro(ts) {
   const eq = new Map();
   for (const r of WM) if (!eq.has(r.item)) { const id = identificar(r); eq.set(r.item, { "Item Nbr": r.item, "Descripción en tienda": r.desc, "Código de barras": id.a?.barra || "", "PLU": id.a?.plu || "", "Título aprobado": id.a?.titulo || "", "Identificado": id.como }); }
   add("Equivalencias", [...eq.values()], [11, 26, 15, 9, 44, 18]);
-  if (PF) add("Aprobados por formato", APX.map(a => { const e = PF.get(a.barra) || { W: new Set(), P: new Set() }, g = aprobadoEn(a.barra, "W"), p = aprobadoEn(a.barra, "P");
-    return { "Título": a.titulo, "Código": a.barra, "PLU": a.plu || "", "Tiendas grandes con el título": e.W.size, "Otras tiendas con el título": e.P.size,
-      "Formato": g && p ? "Ambos" : g ? "Solo grande" : p ? "Solo pequeño" : "Casi en ninguna", "Estado en el portal": { A: "Activo", I: "Inactivo" }[estadoPortal(a)] || (ARTB.size ? "No aparece" : "") }; }).sort((x, y) => x.Formato.localeCompare(y.Formato) || y["Tiendas grandes con el título"] - x["Tiendas grandes con el título"]), [44, 15, 9, 14, 14, 16, 14]);
+  if (PF) add("Aprobados por cadena", APX.map(a => { const e = PF.get(a.barra) || { W: new Set(), P: new Set(), M: new Set() }, si = k => aprobadoEn(a.barra, k) ? "Sí" : "";
+    return { "Título": a.titulo, "Código": a.barra, "PLU": a.plu || "", "Tiendas Walmart con el título": e.W.size, "Tiendas Paiz con el título": e.P.size, "Tiendas Maxi Despensa con el título": e.M.size,
+      "Walmart": si("W"), "Paiz": si("P"), "Maxi Despensa": si("M"), "Estado en el portal": { A: "Activo", I: "Inactivo" }[estadoPortal(a)] || (ARTB.size ? "No aparece" : "") }; }).sort((x, y) => y["Tiendas Walmart con el título"] - x["Tiendas Walmart con el título"] || y["Tiendas Paiz con el título"] - x["Tiendas Paiz con el título"]), [44, 15, 9, 12, 12, 12, 9, 9, 11, 14]);
   return wb;
 }
 const fechaArchivo = () => new Date().toISOString().slice(0, 10);
