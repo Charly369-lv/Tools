@@ -388,7 +388,12 @@ def bajar_archivo(pag, ctx, st, pos, nombre):
             p.close()
         except Exception:
             pass
-    filas_txt = [l.rstrip("\r\n").split("\t") for l in open(ruta, encoding="latin-1") if l.strip()]
+    crudo = open(ruta, "rb").read()
+    try:
+        texto = crudo.decode("utf-8")
+    except UnicodeDecodeError:
+        texto = crudo.decode("latin-1")
+    filas_txt = [l.rstrip("\r").split("\t") for l in texto.split("\n") if l.strip()]
     D("BAJADO", nombre, ":", len(filas_txt), "filas ·", os.path.getsize(ruta), "bytes · columnas", sorted({len(f) for f in filas_txt}))
     for f in filas_txt[:6]:
         D("   |", " ¦ ".join(x.strip() for x in f)[:400])
@@ -656,7 +661,13 @@ def bajar_datos(pag, ctx):
             print("   Ritmo de venta guardado:", len(ritmo["f"]), "filas", flush=True)
         else:
             print("   El ritmo de venta llegó incompleto; no se guarda", flush=True)
-    if not res.get("piso") or "piso" not in construidos:
+    if res.get("piso"):
+        D("ARCHIVO_PISO_INICIO")
+        for f in res["piso"]:
+            D("\t".join(x.strip() for x in f))
+        D("ARCHIVO_PISO_FIN")
+    # el orden de columnas del inventario es el de la selección; al final el portal agrega tres columnas de moneda
+    if not res.get("piso") or ("piso" not in construidos and {len(f) for f in res["piso"][:200]} != {len(REPORTES["piso"]["columnas"]) + 3}):
         return False
     if not res.get("ventas"):
         print("   Hay inventario pero faltan las ventas de esta semana; se publica en la próxima corrida", flush=True)
