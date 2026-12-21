@@ -446,6 +446,11 @@ def main():
         write_extra(os.path.join(a.out, "checador"), extras, version)
     except Exception as e:  # si falla, lo demás se publica igual
         print("  Aviso: no se pudieron publicar serie, tomo y edad para el checador.", e)
+    try:
+        refs_meta = write_fichas(o, pf, os.path.join(a.out, "checador"), version)
+        write_extra(os.path.join(a.out, "checador"), extras, version, refs_meta)
+    except Exception as e:  # si falla, lo demás se publica igual
+        print("  Aviso: no se pudieron publicar portada y sinopsis para el checador.", e)
     write_inventario(os.path.join(a.out, "inventario"), prods, locations, version, alternos)
     try:
         write_categorias(o, os.path.join(a.out, "recepcion"), cats, version)
@@ -587,13 +592,49 @@ def write_checador(out, rows, version, alternos=None):
     dump(f"{out}/catalogo.json", {"v": version, "a": A, "e": E, "t": T, "p": comp, "x": x})
 
 
-def write_extra(out, extras, version):
+def write_fichas(o, pf, out, version):
+    """Portada, sinopsis y páginas (pestaña Metadatos) de los libros con existencia, en partes por PLU
+    (checador/s/NN.json). El checador solo baja la parte de un libro cuando tocan «Ver portada y sinopsis»."""
+    from existencias import META, limpiar_sinopsis
+    campos = {k: META[k][0] for k in ("meta_portada", "meta_sinopsis", "meta_paginas") if META[k][0] in pf}
+    if not campos:
+        print("  Portada y sinopsis: no se encontraron los campos de Metadatos.")
+        return []
+    dom = [["categ_id.complete_name", "=like", "2006 LIBROS%"], ["qty_available", ">", 0], ["default_code", "!=", False]]
+    ps = o.search_read_all("product.product", dom, ["default_code"] + list(campos.values()))
+    S, refs, n_por, n_sin = collections.defaultdict(dict), [], 0, 0
+    for p in ps:
+        ref = clean(p.get("default_code") or "")
+        por = as_text(p.get(campos.get("meta_portada", ""))).strip() if "meta_portada" in campos else ""
+        if not por.lower().startswith("https://"):
+            por = ""
+        sin = limpiar_sinopsis(as_text(p.get(campos["meta_sinopsis"]))) if "meta_sinopsis" in campos else ""
+        if len(sin) < 40:
+            sin = ""                                   # textos sueltos ("Sin sinopsis", ".") no sirven
+        if len(sin) > 1400:
+            sin = sin[:1400].rsplit(" ", 1)[0] + "…"
+        pag = re.sub(r"\D", "", as_text(p.get(campos.get("meta_paginas", ""))) if "meta_paginas" in campos else "")
+        pag = int(pag) if pag and 8 <= int(pag) <= 5000 else 0
+        if not ref or not (por or sin):
+            continue
+        S[key2(re.sub(r"\D", "", ref) or "00")][ref] = [por, sin, pag]
+        refs.append(ref)
+        n_por += bool(por); n_sin += bool(sin)
+    for i in range(100):
+        k = f"{i:02d}"
+        dump(f"{out}/s/{k}.json", S.get(k, {}))
+    print(f"  Portada y sinopsis: {len(refs):,} libros con existencia ({n_por:,} con portada, {n_sin:,} con sinopsis)")
+    return refs
+
+
+def write_extra(out, extras, version, refs_meta=None):
     """Serie, tomo y edad recomendada para el checador: {"s": [series], "k": {PLU: [n.º de serie o -1, tomo, edad o -1]}}.
     Va en un archivo aparte para no cambiar la forma de las filas del catálogo, que leen otras páginas."""
     c = collections.Counter(v[0] for v in extras.values() if v[0])
     S = [v for v, _ in c.most_common()]
     Si = {v: j for j, v in enumerate(S)}
-    dump(f"{out}/extra.json", {"v": version, "s": S, "k": {ref: [Si.get(v[0], -1), v[1], v[2]] for ref, v in extras.items()}})
+    dump(f"{out}/extra.json", {"v": version, "s": S, "k": {ref: [Si.get(v[0], -1), v[1], v[2]] for ref, v in extras.items()},
+                               "m": ",".join(sorted(refs_meta or []))})   # PLU con portada o sinopsis
     print(f"  Serie, tomo y edad: {len(extras):,} productos, {len(S):,} series")
 
 

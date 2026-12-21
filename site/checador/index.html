@@ -145,6 +145,49 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .tomos p { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
 .matches .ms .tn { font-weight: 700; color: var(--ink); }
 
+/* Portada y sinopsis (se bajan solo al tocar el botón) */
+.ver-ficha { display: inline-flex; align-items: center; gap: 9px; margin-top: 14px; min-height: 44px; padding: 0 18px 0 14px; border-radius: 999px;
+  background: var(--surface); color: var(--navy); border: 1.5px solid var(--navy); font: 700 15px var(--f-body); }
+.ver-ficha svg { width: 20px; height: 20px; flex: none; }
+.ver-ficha:hover { background: var(--soft); }
+.ver-ficha[aria-expanded="true"] { background: var(--navy); color: var(--on-navy); }
+.libro { display: grid; grid-template-columns: minmax(120px, 190px) 1fr; gap: 26px; align-items: start; padding: 24px 20px 26px;
+  background: linear-gradient(180deg, var(--soft), var(--surface) 70%); border-top: 1px solid var(--line); animation: abrir .28s ease-out; }
+@keyframes abrir { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.libro.sin-portada { grid-template-columns: 1fr; }
+.cubierta { margin: 0; position: relative; aspect-ratio: 2 / 3; border-radius: 3px 6px 6px 3px; overflow: hidden; background: var(--soft);
+  box-shadow: 0 1px 2px rgba(11,23,72,.18), 0 10px 24px -8px rgba(11,23,72,.45); transform: rotate(-1.2deg); }
+.cubierta::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 9px; background: linear-gradient(90deg, rgba(0,0,0,.22), rgba(255,255,255,.12) 55%, transparent); }
+.cubierta img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity .25s; }
+.cubierta.lista img { opacity: 1; }
+.cubierta.cargando { background: linear-gradient(100deg, var(--soft) 30%, var(--surface) 50%, var(--soft) 70%) 0 0 / 300% 100%; animation: brillo 1.2s linear infinite; }
+@keyframes brillo { to { background-position: -150% 0; } }
+.libro .ojo { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font: 700 11px var(--f-body); letter-spacing: .18em; text-transform: uppercase; color: var(--muted); }
+.libro .ojo::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.gancho { margin: 0 0 12px; font-family: var(--f-display); font-style: italic; font-weight: 600; font-size: clamp(20px, 3.6vw, 26px); line-height: 1.25; color: var(--ink); text-wrap: pretty; }
+.gancho::before { content: "“"; color: var(--gold); font-style: normal; font-weight: 900; margin-right: 2px; }
+.cuerpo { margin: 0; font-size: 15.5px; line-height: 1.6; color: var(--ink); max-width: 62ch; text-wrap: pretty; }
+.cuerpo.corto { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+.leer { margin-top: 6px; padding: 0; min-height: 36px; background: none; border: 0; color: var(--navy); font: 700 14px var(--f-body); text-decoration: underline; text-underline-offset: 3px; }
+.datos-l { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 16px 0 0; padding: 0; list-style: none; }
+.datos-l li { font-size: 13px; font-weight: 600; color: var(--muted); padding: 4px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); }
+.datos-l li b { font-family: var(--f-num); font-weight: 800; color: var(--ink); }
+.llevalo { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin-top: 20px; padding: 14px 16px; border-radius: 10px; background: var(--navy); color: var(--on-navy); }
+.llevalo span { font-family: var(--f-display); font-style: italic; font-size: 19px; }
+.llevalo b { font-family: var(--f-num); font-weight: 800; font-size: 26px; line-height: 1; background: var(--gold); color: var(--gold-ink); padding: 4px 10px; border-radius: 5px; font-variant-numeric: lining-nums; }
+.llevalo s { font-family: var(--f-num); opacity: .7; }
+.llevalo em { font-style: normal; font-size: 12px; opacity: .8; flex-basis: 100%; }
+.solo-sin { margin: 0; font-size: 15px; color: var(--muted); }
+.reporte { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 16px; padding-top: 12px; border-top: 1px dashed var(--line); font-size: 13px; color: var(--muted); }
+.reporte button { min-height: 34px; padding: 0 12px; border-radius: 6px; background: transparent; color: var(--ink); border: 1px solid var(--line); font: 600 13px var(--f-body); }
+.reporte button.hecho { border-color: var(--sale-bg); color: var(--sale); }
+.reporte a { color: var(--navy); font-weight: 700; cursor: pointer; }
+@media (max-width: 620px) {
+  .libro { grid-template-columns: 1fr; gap: 18px; }
+  .cubierta { width: min(40%, 160px); justify-self: center; }
+}
+@media (prefers-reduced-motion: reduce) { .libro, .cubierta.cargando { animation: none; } }
+
 /* Oferta bazar */
 .band.sale { background: var(--sale-bg); color: var(--on-sale); }
 .hero { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 20px 22px; background: var(--gold); color: var(--gold-ink); overflow: hidden; }
@@ -629,6 +672,7 @@ async function loadExtra() {
   const r = await fetch("extra.json?v=" + encodeURIComponent(CAT_V));
   if (!r.ok) throw 0;
   const d = await r.json();
+  CON_FICHA = new Set(String(d.m || "").split(",").filter(Boolean));
   for (const [ref, v] of Object.entries(d.k || {})) {
     const x = { s: v[0] > -1 ? d.s[v[0]] || "" : "", t: String(v[1] || ""), e: v[2] };
     EXTRA.set(ref, x);
@@ -675,6 +719,96 @@ function tomosBlock(p) {
   </div>`;
 }
 
+
+// --- Portada y sinopsis: solo se bajan al tocar el botón, para que el Checador siga igual de rápido ---
+let CON_FICHA = new Set();
+const FICHAS = new Map();          // PLU → [portada, sinopsis, páginas]
+let FICHA_ABIERTA = "";            // PLU del libro con el panel abierto
+const tieneFicha = p => !!(p && p[1] && CON_FICHA.has(String(p[1])));
+const fichaBtn = p => tieneFicha(p) ? `<button type="button" class="ver-ficha" id="verFicha" aria-expanded="${FICHA_ABIERTA === String(p[1])}" aria-controls="fichaLib">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M9 8h7M9 11.5h5"/></svg>
+  ${FICHA_ABIERTA === String(p[1]) ? "Ocultar portada y sinopsis" : "Ver portada y sinopsis"}</button>` : "";
+const fichaHueco = p => tieneFicha(p) ? `<div id="fichaLib"></div>` : "";
+async function fichaDe(ref) {
+  if (FICHAS.has(ref)) return FICHAS.get(ref);
+  const s = await shard("s", key2(ref.replace(/\D/g, "") || "00"));
+  const f = s[ref] || ["", "", 0];
+  FICHAS.set(ref, f);
+  return f;
+}
+function separarGancho(t) {
+  const m = t.match(/^(.{25,200}?[.!?…»”"])\s+(?=[¿¡«"“A-ZÁÉÍÓÚÑ0-9])/);
+  return m ? [m[1], t.slice(m[0].length)] : ["", t];
+}
+// «APELLIDO, NOMBRE / APELLIDO, NOMBRE» → «Nombre Apellido y Nombre Apellido» (como lo escribe el cliente)
+const autorNatural = a => a.split("/").map(x => { const [ap, no] = x.split(",").map(y => y.trim()); return serieTxt(no ? no + " " + ap : ap); }).join(" y ");
+const REV_K = "dm-revisar-ficha";
+const revLista = () => { try { return JSON.parse(localStorage.getItem(REV_K) || "[]"); } catch (e) { return []; } };
+function pintarFicha(p, f) {
+  const el = $("fichaLib"); if (!el) return;
+  const [por, sin, pag] = f, x = extraDe(p);
+  const [gancho, resto] = sin ? separarGancho(sin) : ["", ""];
+  const datos = [];
+  if (pag) datos.push(`<li><b>${num(pag)}</b> páginas</li>`);
+  if (x && x.e >= 0) datos.push(`<li>${x.e >= 18 ? "Para <b>adultos</b>" : `Desde <b>${x.e}</b> años`}</li>`);
+  if (x && x.s) datos.push(`<li>${x.t ? `Tomo <b>${esc(x.t)}</b> de ` : ""}${esc(serieTxt(x.s))}</li>`);
+  if (p[3] && !/^(SIN AUTOR|VARIOS AUTORES|V\.V\.A\.A|ANONIMO)/.test(p[3])) datos.push(`<li>${esc(autorNatural(p[3]))}</li>`);
+  const precio = isBz(p) ? `<b>${fmt(p[7])}</b><s>${fmt(p[5])}</s><em>Precio del Bazar de Descuentos, solo en tiendas físicas.</em>`
+    : enPromo(p) ? `<b>${fmt(promoPrecio(p))}</b><s>${fmt(p[5])}</s><em>${esc(PROMO.nombre || "Promoción")}, solo en tiendas físicas.</em>`
+    : p[5] ? `<b>${fmt(p[5])}</b>` : "";
+  const ref = String(p[1]), marcado = revLista().some(r => r.plu === ref);
+  el.innerHTML = `<div class="libro ${por ? "" : "sin-portada"}">
+    ${por ? `<figure class="cubierta cargando" id="cubierta"><img alt="Portada de ${esc(p[2])}" referrerpolicy="no-referrer" decoding="async"></figure>` : ""}
+    <div>
+      <p class="ojo">${sin ? "De qué trata" : "Sobre este libro"}</p>
+      ${gancho ? `<p class="gancho">${esc(gancho)}</p>` : ""}
+      ${resto ? `<p class="cuerpo corto" id="cuerpo">${esc(resto)}</p><button type="button" class="leer" id="leerMas" hidden>Leer más</button>` : ""}
+      ${!sin ? `<p class="solo-sin">Este libro todavía no tiene sinopsis en el sistema.</p>` : ""}
+      ${datos.length ? `<ul class="datos-l">${datos.join("")}</ul>` : ""}
+      ${precio ? `<div class="llevalo"><span>Llévatelo hoy</span>${precio}</div>` : ""}
+      ${EX_ON ? `<div class="reporte"><button type="button" id="revFicha" class="${marcado ? "hecho" : ""}">${marcado ? "Anotado para revisar ✓" : "¿Portada o sinopsis incorrecta?"}</button>${revLista().length ? `<span>${revLista().length} anotados en este equipo · <a id="revBajar">Descargar lista</a></span>` : ""}</div>` : ""}
+    </div>
+  </div>`;
+  const c = $("cuerpo");
+  if (c) requestAnimationFrame(() => { if (c.scrollHeight > c.clientHeight + 4) $("leerMas").hidden = false; });
+  if (por) {
+    const fig = $("cubierta"), img = fig.querySelector("img");
+    const quitar = () => { if (!fig.classList.contains("lista")) { fig.remove(); el.querySelector(".libro").classList.add("sin-portada"); } };
+    const tope = setTimeout(quitar, 3500);    // portada lenta: no deja un hueco esperando
+    img.onload = () => { clearTimeout(tope); fig.classList.remove("cargando"); fig.classList.add("lista"); };
+    img.onerror = () => { clearTimeout(tope); quitar(); };
+    img.src = por;
+  }
+}
+async function abrirFicha(p) {
+  const ref = String(p[1]), el = $("fichaLib"); if (!el) return;
+  if (!navigator.onLine && !FICHAS.has(ref)) { el.innerHTML = `<div class="libro sin-portada"><p class="solo-sin">La portada y la sinopsis necesitan internet. El precio sigue al día.</p></div>`; return; }
+  el.innerHTML = `<div class="libro"><figure class="cubierta cargando"></figure><div><p class="ojo">De qué trata</p><div class="bar"><i style="width:40%"></i></div></div></div>`;
+  try { const f = await fichaDe(ref); if (CUR === p && FICHA_ABIERTA === ref) pintarFicha(p, f); }
+  catch (e) { if ($("fichaLib")) $("fichaLib").innerHTML = `<div class="libro sin-portada"><p class="solo-sin">No se pudo cargar. Revisa la conexión e intenta de nuevo.</p></div>`; }
+}
+result.addEventListener("click", e => {
+  const b = e.target.closest("#verFicha, #leerMas, #revFicha, #revBajar");
+  if (!b || !CUR) return;
+  e.stopPropagation();
+  const ref = String(CUR[1]);
+  if (b.id === "verFicha") {
+    FICHA_ABIERTA = FICHA_ABIERTA === ref ? "" : ref;
+    b.setAttribute("aria-expanded", FICHA_ABIERTA === ref);
+    b.lastChild.textContent = FICHA_ABIERTA === ref ? " Ocultar portada y sinopsis" : " Ver portada y sinopsis";
+    if (FICHA_ABIERTA) abrirFicha(CUR); else $("fichaLib").innerHTML = "";
+  } else if (b.id === "leerMas") { $("cuerpo").classList.remove("corto"); b.remove(); }
+  else if (b.id === "revFicha") {
+    let l = revLista(); const k = l.findIndex(r => r.plu === ref);
+    if (k > -1) l.splice(k, 1); else l.push({ plu: ref, codigo: CUR[0] || "", titulo: CUR[2], fecha: new Date().toISOString().slice(0, 10) });
+    try { localStorage.setItem(REV_K, JSON.stringify(l)); } catch (er) {}
+    pintarFicha(CUR, FICHAS.get(ref));
+  } else if (b.id === "revBajar") {
+    const l = revLista(), csv = "PLU,Codigo,Titulo,Fecha\n" + l.map(r => [r.plu, r.codigo, '"' + String(r.titulo).replace(/"/g, '""') + '"', r.fecha].join(",")).join("\n");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv" })); a.download = "portadas-y-sinopsis-por-revisar.csv"; a.click();
+  }
+}, true);
+
 const idLine = p => `${esc(p[0] || "Sin código")}${p[1] ? " · PLU " + esc(p[1]) : ""}`;
 const descBlock = p => `
   <div class="desc">
@@ -686,6 +820,7 @@ const descBlock = p => `
       ${p[6] ? `<span>Sección: <b>${esc(p[6])}</b></span>` : ""}
       ${p[4] ? `<span>Sello: <b>${esc(p[4])}</b></span>` : ""}
     </div>
+    ${fichaBtn(p)}
   </div>`;
 
 // Libros a precio normal del mismo tema: primero del mismo autor, luego de la misma editorial
@@ -749,6 +884,7 @@ function picksFor(p) {
 }
 
 function showItem(p, repintar) {
+  if (!repintar || !CUR || CUR[1] !== p[1]) FICHA_ABIERTA = "";
   CUR = p;
   if (!repintar) flash();
   if (isBz(p)) {
@@ -766,6 +902,7 @@ function showItem(p, repintar) {
         <div class="burst" aria-label="${pct}% de descuento"><b>−${pct}%</b><span>descuento</span></div>
       </div>
       <div class="savebar">¡Te ahorras <strong>${fmt(precio - bazar)}</strong> en este libro!<span class="legal">Válido solo en tiendas físicas</span></div>
+      ${fichaHueco(p)}
       ${stockBlock(p)}
       ${tomosBlock(p)}
       ${moreBlock(p)}`;
@@ -774,6 +911,7 @@ function showItem(p, repintar) {
       <div class="band reg"><span class="band-t">Precio por confirmar</span><span class="band-c">${idLine(p)}</span></div>
       ${descBlock(p)}
       <div class="miss"><h2>Consulta el precio de este artículo en caja.</h2><p>Este producto no tiene precio registrado en el sistema.</p></div>
+      ${fichaHueco(p)}
       ${stockBlock(p)}
       ${tomosBlock(p)}`;
   } else {
@@ -793,6 +931,7 @@ function showItem(p, repintar) {
         <div><span class="lbl">Precio</span><span class="amt"><small>Q</small>${num(p[5])}</span></div>
         <span class="reg-note">Este artículo está a precio normal. No forma parte del Bazar de Descuentos.</span>
       </div>`}
+      ${fichaHueco(p)}
       ${stockBlock(p)}
       ${tomosBlock(p)}
       ${out.length ? `<div class="advice">
@@ -808,6 +947,7 @@ function showItem(p, repintar) {
       </div>` : ""}
       ${moreBlock(p)}`;
   }
+  if (FICHA_ABIERTA && FICHAS.has(FICHA_ABIERTA)) pintarFicha(p, FICHAS.get(FICHA_ABIERTA));
   if (repintar) return;
   addHistory(p[0] || p[1], p);
 }

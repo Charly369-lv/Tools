@@ -4,7 +4,7 @@
    - bazar.json, promocion.json, extra.json, existencias: intenta internet (hasta 4 s); si no hay, usa la última copia.
    - Partes del catálogo (c/ y r/): llevan versión en la dirección; se guardan y se reutilizan.
    - catalogo.json no se guarda aquí: la página ya lo guarda en el equipo (IndexedDB). */
-const VERSION = "checador-v3";
+const VERSION = "checador-v4";
 const FIJOS = [
   "./", "logo.png", "sonido-normal.mp3", "sonido-bazar.mp3",
   "../fuentes/fuentes.css",
@@ -17,7 +17,7 @@ const FIJOS = [
   "../favicon-32.png", "../icono-180.png"
 ];
 const DATOS = /\/(bazar\.json|promocion\.json|extra\.json|existencias\.enc)$/;
-const PARTES = /\/checador\/[cr]\/\w+\.json$/;
+const PARTES = /\/checador\/[crs]\/\w+\.json$/;
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(VERSION).then(c => Promise.all(FIJOS.map(u => c.add(new Request(u, { cache: "reload" })).catch(() => {})))).then(() => self.skipWaiting()));
