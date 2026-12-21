@@ -693,10 +693,29 @@ def otif(pag, ctx):
     pag.goto(base + "/OTIFIntlScore/summary", wait_until="domcontentloaded"); pag.wait_for_timeout(15000)
     D("OTIF pantalla:", " ; ".join(x.strip() for x in (pag.inner_text("body") or "").splitlines() if x.strip())[:4000])
     D("OTIF controles:", " | ".join((e.inner_text() or e.get_attribute("aria-label") or "").strip()[:30] for e in pag.locator("button, [role=button], mat-select, select, [role=tab]").all()[:60]))
+    pag.wait_for_timeout(15000)
+    D("OTIF pantalla 2:", " ; ".join(x.strip() for x in (pag.inner_text("body") or "").splitlines() if x.strip())[:3000])
+    resp = []
+    oye = lambda r: resp.append(f"{r.status} {r.request.method} {r.url.split('?')[0][-70:]} {(r.headers.get('content-type') or '')[:40]}")
+    ctx.on("response", oye)
+    bajadas = []
+    ctx.on("download", bajadas.append) if hasattr(ctx, "on") else None
+    pag.on("download", bajadas.append)
+    antes = len(ctx.pages)
     try:
-        with pag.expect_download(timeout=60000) as dl:
-            pag.get_by_text("EXPORT REPORT", exact=False).first.click(timeout=10000)
-        d = dl.value; ruta = os.path.join(tempfile.mkdtemp(), d.suggested_filename or "otif")
+        pag.get_by_text("EXPORT REPORT", exact=False).first.click(timeout=10000)
+        for _ in range(60):
+            pag.wait_for_timeout(1000)
+            if bajadas or len(ctx.pages) > antes:
+                break
+        ctx.remove_listener("response", oye)
+        D("OTIF respuestas tras exportar:", " || ".join(resp[-25:]))
+        for p in ctx.pages[antes:]:
+            p.on("download", bajadas.append); p.wait_for_timeout(15000)
+            D("OTIF ventana nueva:", p.url[:150], " ; ".join(x.strip() for x in (p.inner_text("body") or "").splitlines() if x.strip())[:1500])
+        if not bajadas:
+            raise RuntimeError("sin descarga")
+        d = bajadas[-1]; ruta = os.path.join(tempfile.mkdtemp(), d.suggested_filename or "otif")
         d.save_as(ruta)
         D("OTIF archivo:", d.suggested_filename, os.path.getsize(ruta), "bytes")
         if ruta.lower().endswith((".xlsx", ".xls")):
