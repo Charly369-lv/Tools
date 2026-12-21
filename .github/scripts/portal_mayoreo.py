@@ -194,6 +194,12 @@ REPORTES = {
 }
 # Prueba liviana del inventario: solo tienda, artículo y existencia
 REPORTES_PRUEBA = {
+    "articulos": {
+        "titulo": "Bot articulos",
+        "carpetas": ["Business Unit Information", "Supplier Information", "Item Codes and Flags"],
+        "columnas": COMUN_COLS[:1] + ["• Item Nbr", "• Vendor Stk Nbr", "• UPC", "• Item Desc 1", "• Item Status", "• Create Date", "• Status Chg Date", "• Order book Flag", "• Corp Cancel When Out Flag", "• POS Qty"],
+        "tiempo": "• Time Range 1 Last Week",
+    },
     "piso corto": {
         "carpetas": ["Business Unit Information", "Store Information", "Inventory", "Store Inventory", "Store On Hand"],
         "columnas": COMUN_COLS + ["• Item Nbr"],
@@ -782,6 +788,11 @@ def bajar_datos(pag, ctx):
             print("   Ritmo de venta guardado:", len(ritmo["f"]), "filas", flush=True)
         else:
             print("   El ritmo de venta llegó incompleto; no se guarda", flush=True)
+    if res.get("articulos"):
+        D("ARCHIVO_ART_INICIO")
+        for f in res["articulos"]:
+            D("\t".join(x.strip() for x in f))
+        D("ARCHIVO_ART_FIN")
     if res.get("piso"):
         D("ARCHIVO_PISO_INICIO")
         for f in res["piso"]:
