@@ -382,7 +382,8 @@ async function misEntregas() {
     app.innerHTML = `<section class="card"><h1>Mis entregas</h1>
       <p class="muted">Cajas a tu cargo. En cada tienda, toca la tienda, escanea cada caja que entregas y pide al encargado que confirme con su código.</p>
       ${FLASH ? `<div class="flash ${FLASH.t}">${FLASH.h}${FLASH.s ? `<small>${FLASH.s}</small>` : ""}</div>` : ""}
-      <div class="list">${Object.keys(por).sort().map(t => `<button type="button" class="item" data-ti="${t}" style="text-align:left"><span><b style="font-size:22px">${esc(t)}</b></span><span class="chip">${por[t].length} ${por[t].length === 1 ? "caja" : "cajas"}</span></button>`).join("") || '<p class="muted">No tienes cajas pendientes de entregar. ✓</p>'}</div></section>`;
+      <div class="list">${Object.keys(por).sort().map(t => `<button type="button" class="item" data-ti="${t}" style="text-align:left"><span><b style="font-size:22px">${esc(t)}</b></span><span class="chip">${por[t].length} ${por[t].length === 1 ? "caja" : "cajas"}</span></button>`).join("") || '<p class="muted">No tienes cajas pendientes de entregar. ✓</p>'}</div>
+      ${cs.length ? '<p class="small"><b>¿Una caja se quedó en el CEDIS?</b> Entrega las demás y avisa a un supervisor del CEDIS: con la caja en la mano, la regresa desde Despachos y deja de estar a tu cargo.</p>' : ""}</section>`;
     app.querySelectorAll("[data-ti]").forEach(b => b.onclick = () => { ENT = { tienda: b.dataset.ti, escaneadas: [], cajas: por[b.dataset.ti] }; FLASH = null; pintarEntrega(); });
   } catch (e) { error(e, misEntregas); }
 }

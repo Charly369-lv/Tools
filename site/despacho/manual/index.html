@@ -29,14 +29,16 @@
   <section id="menu">
     <div class="head"><h2>Tu menú depende de tu rol</h2><p class="muted">Entra con tu código de operador y tu PIN. Tras 60 minutos sin uso, la sesión se cierra sola. ¿Trabajas en una tienda? Tu manual es <a href="tienda.html">Despachos en la tienda</a>.</p></div>
     <div class="split">
-      <figure class="shot narrow"><a href="menu-operador.jpg" title="Ver la captura en grande"><img src="menu-operador.jpg" width="760" height="588" alt="Menú del operador del CEDIS: surtir varias tiendas, empacar pedidos, recibir devoluciones, enviar sin pedido y consultar un documento." loading="lazy"></a><figcaption>Menú del operador del CEDIS.</figcaption></figure>
-      <figure class="shot narrow"><a href="menu-supervisor.jpg" title="Ver la captura en grande"><img src="menu-supervisor.jpg" width="760" height="1109" alt="Menú del supervisor: además de lo del operador, auditar cajas, aprobar envíos, llegada del piloto, recibir cajas, indicadores y gafetes; al final, cargar camión como respaldo y el manifiesto." loading="lazy"></a><figcaption>Menú del supervisor.</figcaption></figure>
+      <figure class="shot narrow"><a href="menu-operador.jpg" title="Ver la captura en grande"><img src="menu-operador.jpg" width="760" height="565" alt="Menú del operador del CEDIS: surtir varias tiendas, empacar pedidos, recibir devoluciones, enviar sin pedido y consultar un documento." loading="lazy"></a><figcaption>Menú del operador del CEDIS.</figcaption></figure>
+      <figure class="shot narrow"><a href="menu-supervisor.jpg" title="Ver la captura en grande"><img src="menu-supervisor.jpg" width="760" height="1069" alt="Menú del supervisor: además de lo del operador, auditar cajas, aprobar envíos, llegada del piloto, recibir cajas, indicadores y gafetes; al final, cargar camión como respaldo y el manifiesto." loading="lazy"></a><figcaption>Menú del supervisor.</figcaption></figure>
     </div>
     <table style="margin-top:40px"><thead><tr><th>Tarea</th><th>Operador</th><th>Supervisor</th></tr></thead><tbody>
       <tr><td>Surtir varias tiendas, empacar pedidos, enviar sin pedido, consultar un documento</td><td>Sí</td><td>Sí</td></tr>
       <tr><td>Recibir devoluciones y traslados</td><td>Sí</td><td>Sí, como «Recibir cajas»</td></tr>
       <tr><td>Auditar cajas</td><td>No</td><td>Sí</td></tr>
       <tr><td>Aprobar envíos sin pedido, indicadores, gafetes</td><td>No</td><td>Sí</td></tr>
+      <tr><td>Regresar una caja que se quedó en el CEDIS</td><td>No</td><td>Sí, con su PIN</td></tr>
+      <tr><td>Elegir el tamaño de la etiqueta del equipo</td><td>Sí</td><td>Sí</td></tr>
       <tr><td>Autorizar la salida del camión</td><td>No</td><td>Sí, con su código y PIN</td></tr>
       <tr><td>Cargar el camión</td><td>No</td><td>Solo de respaldo. Es tarea del piloto</td></tr>
     </tbody></table>
@@ -48,7 +50,9 @@
     <div class="split">
       <figure class="shot"><img src="empacar.jpg" width="1080" height="416" alt="Cuadro verde después de escanear: nombre del libro, PLU y PVP." loading="lazy"></figure>
       <div><h3>PLU y precio al escanear</h3><p>El cuadro verde muestra el nombre, el <b>PLU</b> y el <b>PVP</b> del artículo que escaneaste, para validar que es el correcto.</p>
-        <h3>Quitar cualquier artículo</h3><p>En la caja abierta, cada producto tiene un botón <b>−</b> que quita una unidad. Sirve cuando algo no cabe o hay que sacarlo. «Quitar el último» sigue funcionando igual.</p></div>
+        <h3>Quitar cualquier artículo</h3><p>En la caja abierta, cada producto tiene un botón <b>−</b> que quita una unidad. Sirve cuando algo no cabe o hay que sacarlo. «Quitar el último» quita solo el último escaneo y se apaga hasta que escanees otra vez.</p>
+        <h3>Cuánto hay en bodega</h3><p>Al escanear ves la existencia del sistema, por ejemplo <b>En BOD: 12</b>. Si llevas más de lo que hay, sale en rojo. No te detiene: revisa el conteo y avisa a tu supervisor.</p>
+        <h3>Paquetes</h3><p>Si escaneas el código de un paquete, se cuentan todas sus unidades. Si al pedido le faltan menos de las que trae, ábrelo y escanea las piezas sueltas.</p></div>
     </div>
     <div class="split" style="margin-top:56px">
       <figure class="shot"><img src="reabrir.jpg" width="1080" height="612" alt="Caja 1 reabierta, con su contenido y el botón para quitar una unidad." loading="lazy"></figure>
@@ -77,6 +81,7 @@
       <li><span class="k">✓</span><p><b>Quién recolectó:</b> cada caja guarda quién la recogió y quién la empacó. Así, si una tienda reporta un faltante, se sabe en qué paso pasó. También se pregunta al cerrar caja en <b>Empacar pedidos del sistema</b>.</p></li>
       <li><span class="k">A</span><p><b>Por tandas:</b> si el proveedor es muy grande, recoge unas ubicaciones y toca <b>Repartir lo que llevo</b>. Después regresa a Recolectar y sigue. Todo queda guardado en ese equipo.</p></li>
       <li><span class="k">B</span><p><b>Cuando falta mercadería</b> se quita primero a las tiendas que todavía tienen existencia y venden menos. Ninguna tienda agotada se queda sin nada mientras otra reciba más de 1.</p></li>
+      <li><span class="k">−</span><p><b>Quitar algo de una caja:</b> en el cuadro de la tienda toca <b>Ver la caja abierta</b> y usa el botón <b>−</b> del producto.</p></li>
       <li><span class="k">C</span><p>Lo que no se escaneó se toma como completo. Si no lo encontraste, usa <b>Solo hay…</b> antes de terminar.</p></li>
     </ul>
   </section>
@@ -86,7 +91,7 @@
     <div>
       <div class="head"><h2>Enviar sin pedido: revisar y corregir</h2></div>
       <p>Elige de la lista de dónde sale y a dónde va. Ya no se escribe el código de la tienda.</p>
-      <p>Al escanear, el cuadro verde muestra el <b>PLU</b> y el <b>PVP</b>. También salen en la lista de la caja.</p>
+      <p>Al escanear, el cuadro verde muestra el <b>PLU</b> y el <b>PVP</b>. También salen en la lista de la caja. Debajo ves cuánto hay en la bodega de donde sale y cuánto está apartado para otros pedidos. El código de un paquete cuenta todas sus unidades.</p>
       <h3>Corregir la caja abierta</h3><p>Toca <b>−</b> o <b>+</b> junto al producto y escribe cuántas unidades deben quedar. Un <b>supervisor</b> confirma con su código y su PIN.</p>
       <h3>Corregir una caja cerrada</h3>
       <ul class="keys">
@@ -104,7 +109,9 @@
     <div>
       <div class="head"><h2>Consultar un documento</h2></div>
       <p>Para el CEDIS y gerencia. En el menú, <b>Consultar un documento</b>: escanea el número del pedido o la etiqueta de cualquier caja.</p>
-      <p>Verás cada caja con su sello, quién la armó, si está en el CEDIS, en camino o recibida, y lo que lleva. Si alguna se reabrió, aparece el sello anulado. Con <b>Descargar PDF</b> lo imprimes o lo guardas. Solo se consulta: no cambia nada.</p>
+      <p>Verás cada caja con su sello, quién la armó, si está en el CEDIS, en camino o recibida, y lo que lleva. Si alguna se reabrió, aparece el sello anulado. Con <b>Descargar PDF</b> lo imprimes o lo guardas.</p>
+      <h3>Reimprimir una etiqueta</h3><p>Toca la caja y elige <b>Reimprimir etiqueta</b>. Un supervisor pone su código y su PIN. Sale la misma etiqueta, con el mismo sello.</p>
+      <h3>Agregar o quitar unidades</h3><p>El botón aparece solo mientras el pedido se está empacando. El supervisor autoriza, el sello viejo queda anulado y la caja se cierra con uno nuevo. Después de «Terminar pedido» ya no se puede, porque la salida ya está registrada.</p>
     </div>
   </section>
 
@@ -152,6 +159,7 @@
     <div class="who" style="margin-top:56px">
       <div><b>Autorizar la salida</b><p>Cuando el piloto termina de cargar, pones tu código y tu PIN en su teléfono. Sin eso el camión no sale.</p></div>
       <div><b>Reabrir cajas y corregir</b><p>Cada reapertura y cada ajuste de unidades pide tu código y tu PIN.</p></div>
+      <div><b>Una caja se quedó en el CEDIS</b><p>Si el piloto la escaneó pero no la subió, abre «Una caja cargada se quedó en el CEDIS», escanea su etiqueta y su sello y pon tu PIN. Vuelve a la lista por cargar y deja de estar a cargo del piloto. Queda registrado.</p></div>
       <div><b>Gafetes</b><p>«Imprimir gafetes de operadores» arma una hoja con el código de barras de cada persona. Los operadores se agregan en la hoja de cálculo del servidor.</p></div>
     </div>
   </section>
@@ -161,6 +169,8 @@
     <dl class="fail">
       <div><dt>Solo hay X</dt><dd>Al recoger no encontraste todo. Pon cuántas encontraste: la app vuelve a repartir y avisa si una tienda se queda sin nada.</dd></div>
       <div><dt>Falta preparar la entrega a la tienda</dt><dd>Sale al terminar un pedido. La mercadería ya está en tránsito y la carga sigue normal; el supervisor lo reintenta.</dd></div>
+      <div><dt>La etiqueta sale cortada o muy chica</dt><dd>En el menú abre «Tamaño de la etiqueta de caja», elige el de tu impresora (4 × 6 o 2.36 × 4 pulgadas) e imprime una prueba. En la ventana de impresión usa el mismo papel, sin márgenes y a escala 100 %.</dd></div>
+      <div><dt>No se pudieron leer los códigos de paquete</dt><dd>Escanea pieza por pieza y avisa a sistemas.</dd></div>
       <div><dt>Usa un sello nuevo</dt><dd>El sello de una caja reabierta ya no sirve. Pon otro.</dd></div>
       <div><dt>No puedes auditar una caja que armaste tú</dt><dd>Pídele a otro supervisor que la audite.</dd></div>
       <div><dt>El destino no existe en el sistema</dt><dd>Rechaza el envío sin pedido y pide que lo hagan de nuevo eligiendo la tienda de la lista.</dd></div>

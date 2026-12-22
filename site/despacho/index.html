@@ -134,6 +134,18 @@ dialog form { display: grid; gap: 12px; }
   #etiqueta { display: block !important; position: static; width: 4in; height: 5.95in; overflow: hidden; padding: .25in; color: #000; background: var(--blanco);
     font-family: Arial, sans-serif; break-after: avoid; page-break-after: avoid; break-inside: avoid; }
 }
+/* Etiqueta chica (2.36 x 4 pulgadas): se elige en cada equipo desde el menú */
+#etiqueta.chica .et-top { border-bottom-width: 2px; padding-bottom: 3px; }
+#etiqueta.chica .et-top b { font-size: 13px; }
+#etiqueta.chica .et-top span { font-size: 11px; }
+#etiqueta.chica .et-tienda { font-size: 44px; margin: 8px 0 2px; }
+#etiqueta.chica .et-caja { font-size: 28px; }
+#etiqueta.chica .et-l { font-size: 11px; margin: 2px 0; }
+#etiqueta.chica .et-sello { font-size: 15px; border-width: 2px; padding: 3px 6px; margin: 6px 0; }
+#etiqueta.chica svg { height: 1in; width: 94%; display: block; margin: 0 auto; }
+.exi { display: block; }
+.exi.mal { color: var(--fill-red); font-weight: 700; }
+.exi.ojo { font-weight: 700; }
 .et-top { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 3px solid #000; padding-bottom: 6px; }
 .et-top b { font-size: 22px; letter-spacing: .1em; }
 .et-tienda { font-size: 64px; font-weight: 900; line-height: 1; margin: 14px 0 4px; }
@@ -303,16 +315,18 @@ const OPCIONES = {
   ent: ["Mis entregas", () => misEntregas()],
   lle: ["Llegada del piloto (checklist de cajas)", () => llegadaPiloto()],
   man: ["Reimprimir el último manifiesto de carga (si se cargó desde este equipo)", () => { const m = lsGet("despacho-ultimo-manifiesto", null); m ? pantallaManifiesto(m) : (FLASH = { t: "err", h: "No hay manifiesto guardado en este equipo" }, menu()); }],
+  etq: ["Tamaño de la etiqueta de caja (este equipo)", () => elegirEtiqueta()],
   gaf: ["Imprimir gafetes de operadores", () => gafetes()],
   aud: ["Auditar cajas (revisión al azar antes de cargar)", () => listaAuditar()],
   con: ["Consultar un documento (cajas, sellos y contenido)", () => consultaDoc()],
+  qdo: ["Una caja cargada se quedó en el CEDIS (regresarla a «por cargar»)", () => cajaOlvidada()],
   mis: ["Mis diferencias (faltantes y sobrantes de mis cajas)", () => misDiferencias()],
   rcn: ["Recontar productos que el CEDIS dice que envió", () => listaRecontar()],
   cer: ["Certificar cajas con diferencias (encargado)", () => listaCertificar()],
 };
 function menu() {
   if (OP.rol === "PILOTO") return misEntregas();
-  const ks = OP.rol === "TIENDA" ? ["lle", "rec", "cer", "rcn", "empT", "sp"] : OP.rol === "SUPERVISOR" ? ["ola", "emp", "aud", "apr", "lle", "rec", "cer", "sp", "con", "mis", "ind", "gaf", "car", "man"] : ["mis", "ola", "emp", "dev", "sp", "con"];   // operador: auditar, cargar camión y el manifiesto son del supervisor y del piloto
+  const ks = OP.rol === "TIENDA" ? ["lle", "rec", "cer", "rcn", "empT", "sp"] : OP.rol === "SUPERVISOR" ? ["ola", "emp", "aud", "apr", "lle", "rec", "cer", "sp", "con", "qdo", "mis", "ind", "gaf", "car", "man", "etq"] : ["mis", "ola", "emp", "dev", "sp", "con", "etq"];   // operador: auditar, cargar camión y el manifiesto son del supervisor y del piloto
   const sp = lsGet("despacho-sp-actual", null);
   const olaG = OP.rol !== "TIENDA" ? lsGet("despacho-ola", null) : null;
   const av = OP.avisos || {};
@@ -412,6 +426,23 @@ async function listaEmpacar() {
   } catch (e) { error(e, listaEmpacar); }
 }
 
+// ---------------------------------------------------------------- existencia de la bodega al escanear
+// Solo avisa, nunca bloquea: si el producto está en la mano y el sistema dice 0, lo que hay que revisar es el inventario.
+const EXI = new Map(); let sinProducto = 0;   // sinProducto: el servidor todavía no tiene la consulta (se reintenta a los 10 min)
+const lleva_ = (n, u) => `${n} ${n === 1 ? u : u + "s"}`;
+function htmlExi(e, bodega, van) {
+  if (!e) return "";
+  const hay = Math.round(e.hay), ap = Math.max(0, Math.round(e.apartado || 0)), libre = hay - ap;
+  const mal = van > hay, ojo = !mal && e.sp && van > libre;
+  return `<small class="exi ${mal ? "mal" : ojo ? "ojo" : ""}">En ${esc(bodega)}: <b>${hay}</b>${e.sp && ap ? ` (${ap} ${ap === 1 ? "apartada" : "apartadas"} para otros pedidos)` : ""}${mal ? ` · llevas ${van}: el sistema no tiene suficientes. Revisa el conteo y avisa a tu supervisor.` : ojo ? ` · llevas ${van}: estás tomando lo apartado para otros pedidos.` : ""}</small>`;
+}
+async function consultarProducto(codigo, origen) {
+  const k = origen + "|" + codigo, c = EXI.get(k);
+  if (c && Date.now() - c.t < 3 * 60000) return c.r;
+  if (Date.now() - sinProducto < 10 * 60000) return null;
+  try { const r = await api("producto", { codigo, origen }); EXI.set(k, { t: Date.now(), r }); return r; }
+  catch (e) { if (/Acción desconocida/.test(e.message)) sinProducto = Date.now(); return null; }
+}
 // ---------------------------------------------------------------- CEDIS: empacar por caja
 let T = null;       // traslado abierto { id, nombre, tienda, lineas, cajas }
 let BOX = null;     // caja abierta { items: {pid: {...,qty, manual}}, inicio, hist: [] }
@@ -459,6 +490,7 @@ function pintarEmpaque() {
       <div class="kpi"><span>Cajas cerradas</span><b>${T.cajas.length}</b></div>
     </div>
     <div class="bar"><i style="width:${pide ? Math.round(lleva / pide * 100) : 0}%"></i></div>
+    ${T.avisoPaquetes ? '<p class="notice bad">No se pudieron leer los códigos de paquete: escanea pieza por pieza y avisa a sistemas.</p>' : ""}
     <form class="scan" id="fScan" autocomplete="off"><input id="sc" placeholder="Escanea cada unidad" inputmode="none"><button type="submit">+1</button></form>
     ${FLASH ? `<div class="flash ${FLASH.t}" id="eFlash">${FLASH.h}${FLASH.s ? `<small>${FLASH.s}</small>` : ""}${FLASH.precio || ""}</div>` : '<div class="flash info">Escanea una unidad a la vez. Si algo no va en el pedido, la app te avisa.</div>'}
     <div class="row">
@@ -472,7 +504,7 @@ function pintarEmpaque() {
     <section class="card"><h2>Lo que pide el pedido</h2><div class="tbl"><table>
       <thead><tr><th>Producto</th><th class="n">Pide</th><th class="n">Cajas cerradas</th><th class="n">Esta caja</th><th class="n">Falta</th></tr></thead>
       <tbody>${orden.map(l => { const c = enCajas(l.pid), b = enBox(l.pid), f = l.pide - c - b;
-        return `<tr class="${f < 0 ? "over" : f === 0 ? "done" : b ? "cur" : ""}"><td><b>${esc(l.nombre)}</b><div class="small mono">${esc(l.codigo)}${l.ref ? " · " + esc(l.ref) : ""}</div></td>
+        return `<tr class="${f < 0 ? "over" : f === 0 ? "done" : b ? "cur" : ""}"><td><b>${esc(l.nombre)}</b><div class="small mono">${esc(l.codigo)}${l.ref ? " · " + esc(l.ref) : ""}</div>${l.existencia ? `<div class="small ${l.existencia.hay < l.pide ? "exi mal" : ""}">En ${esc(T.origen || "BOD")}: ${Math.round(l.existencia.hay)}</div>` : ""}</td>
         <td class="n">${l.pide}</td><td class="n">${c}</td><td class="n">${b}</td><td class="n big">${f > 0 ? f : f === 0 ? "✓" : "+" + -f}</td></tr>`; }).join("")}</tbody></table></div></section>
     <section class="card"><h2>Caja ${nCaja}${BOX.caja ? ' <span class="chip a">reabierta</span>' : ""}</h2>${uBox ? `<div class="tbl"><table><tbody>${Object.values(BOX.items).map(i => `<tr><td>${esc(i.nombre)}${i.manual ? ' <span class="chip a">a mano</span>' : ""}<div class="small mono">${esc(i.ref || i.codigo || "")}</div></td><td class="n big">${i.qty}</td><td class="n"><button type="button" class="ghost sm" data-menos="${i.pid}" title="Quitar una unidad" aria-label="Quitar una unidad de ${esc(i.nombre)}">−</button></td></tr>`).join("")}</tbody></table></div>` : '<p class="muted">Vacía. Empieza a escanear.</p>'}
       ${T.cajas.length ? `<h3>Cajas cerradas</h3><div class="list">${T.cajas.map(c => `<details class="cjc"><summary><span>Caja ${c.caja} · ${c.unidades} uds. · sello <b class="mono">${esc(c.sello)}</b></span></summary>
@@ -500,6 +532,15 @@ function quitarUno(pid) {
   guardarBox(); sonar("ok");
   FLASH = { t: "info", h: `Quitado: 1 ${esc(it.nombre)}`, s: "Sácalo de la caja." }; pintarEmpaque();
 }
+// Botón − de las listas contadas (auditoría y recepción): quita una unidad de cualquier producto
+const btnMenos = (k, x) => `<td class="n"><button type="button" class="ghost sm" data-un="${esc(k)}" title="Quitar una unidad" aria-label="Quitar una unidad de ${esc(x.nombre)}">−</button></td>`;
+function menosDe(E, listo) {
+  app.querySelectorAll("[data-un]").forEach(b => b.onclick = () => {
+    const k = b.dataset.un, x = E.items[k]; if (!x) return;
+    x.qty -= 1; if (x.qty <= 0) delete E.items[k];
+    E.hist = []; sonar("ok"); FLASH = { t: "info", h: "Quitado: 1 " + esc(x.nombre) }; listo();
+  });
+}
 const pintarCaja = () => (T.sinPedido ? pintarSP : pintarEmpaque)();
 // Reabrir una caja cerrada mientras el pedido se empaca: pide el PIN de un supervisor y después un sello nuevo
 function reabrir(n) {
@@ -523,7 +564,6 @@ function reabrir(n) {
       for (const i of r.items || []) {
         const l = (T.lineas || []).find(x => x.pid === i.pid) || {}, k = T.sinPedido ? claveSP(i) : i.pid;
         BOX.items[k] = { pid: i.pid, codigo: i.codigo, ref: i.ref || l.ref, nombre: i.nombre, alternos: i.alternos || l.alternos || [], cajas: i.cajas || l.cajas || [], qty: Number(i.qty), manual: !!i.manual, motivo: i.motivo };
-        BOX.hist.push({ pid: k, qty: Number(i.qty) });
       }
       if (T.sinPedido) lsSet("despacho-sp-actual", T);
       guardarBox(); d.close(); sonar("bien");
@@ -548,6 +588,7 @@ function agregar(l, qty, manual, motivo) {
   const f = falta - qty;
   sonar("ok");
   FLASH = { t: "ok", h: `+${qty} ${esc(l.nombre)}${qty > 1 && !manual ? " (caja cerrada)" : ""}`, s: (l.ref ? `PLU <b class="mono">${esc(l.ref)}</b> · ` : "") + (f ? `Faltan ${f} de ${l.pide}` : `Completo (${l.pide} de ${l.pide}) ✓`) };
+  if (l.existencia) FLASH.s += htmlExi(l.existencia, T.origen || "BOD", enCajas(l.pid) + enBox(l.pid));
   if (!T.sinPedido) mostrarPrecio(FLASH, codsDe(l), "eFlash", "PVP");
   pintarEmpaque();
 }
@@ -559,9 +600,9 @@ function escanear(v) {
   agregar(l, 1, false);
 }
 function deshacer() {
-  const h = BOX.hist.pop(); if (!h) return;
+  const h = BOX.hist.pop(); if (!h) return; BOX.hist = [];   // solo el último escaneo: se apaga hasta el siguiente
   const it = BOX.items[h.pid]; it.qty -= h.qty; if (it.qty <= 0) delete BOX.items[h.pid];
-  guardarBox(); FLASH = { t: "info", h: `Quitado: ${it.nombre}`, s: "Sácalo de la caja." }; pintarEmpaque();
+  guardarBox(); FLASH = { t: "info", h: `Quitado: ${it.nombre}`, s: "Sácalo de la caja. Para quitar otro, usa el botón − de la lista." }; pintarEmpaque();
 }
 function dialogo(html, alAbrir) {
   $("dlgForm").innerHTML = html; const d = $("dlg");
@@ -608,7 +649,24 @@ function cerrarCaja() {
   };
 }
 function codigoEtiqueta(id, caja) { return "77" + String(id).padStart(8, "0") + String(caja).padStart(3, "0"); }
+const ETIQUETAS = { grande: "4 × 6 pulgadas", chica: "2.36 × 4 pulgadas" };
+const tamEtiqueta = () => lsGet("despacho-etiqueta", "grande") === "chica" ? "chica" : "grande";
+function prepararEtiqueta() {
+  const ch = tamEtiqueta() === "chica"; $("etiqueta").className = ch ? "chica" : "";
+  let st = $("etTam"); if (!st) { st = document.createElement("style"); st.id = "etTam"; document.head.appendChild(st); }
+  st.textContent = ch ? "@media print { @page { size: 2.36in 4in; margin: 0; } #etiqueta { width: 2.36in; height: 3.95in; padding: .12in; } }" : "";
+}
+function elegirEtiqueta() {
+  const d = dialogo(`<h2>Tamaño de la etiqueta de caja</h2><p class="small">Se guarda solo en este equipo. En la ventana de impresión elige la impresora de etiquetas y el mismo tamaño de papel, sin márgenes y a escala 100 %.</p>
+    <label class="f">Tamaño<select id="etS">${Object.entries(ETIQUETAS).map(([k, t]) => `<option value="${k}" ${k === tamEtiqueta() ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="etNo">Cancelar</button><button type="button" class="ghost" id="etPr">Guardar e imprimir prueba</button><button type="submit">Guardar</button></div>`);
+  const guardar = () => { lsSet("despacho-etiqueta", $("etS").value); d.close(); menu(); };
+  $("etNo").onclick = () => d.close();
+  $("etPr").onclick = () => { guardar(); const prev = T; T = { id: 0, nombre: "PRUEBA", tienda: "PRUEBA" }; imprimirEtiqueta(0, "PRUEBA", OP.codigo, 0); T = prev; };
+  $("dlgForm").onsubmit = e => { e.preventDefault(); guardar(); };
+}
 function imprimirEtiqueta(caja, sello, armo, unidades) {
+  prepararEtiqueta();
   const cod = codigoEtiqueta(T.id, caja);
   $("etiqueta").innerHTML = `<div class="et-top"><b>DE MUSEO</b><span>${esc(new Date().toLocaleDateString("es-GT"))}</span></div>
     <div class="et-tienda">${esc(T.tienda)}</div><div class="et-caja">CAJA ${caja}</div>
@@ -646,11 +704,36 @@ function terminar() {
   };
 }
 
-// ---------------------------------------------------------------- consulta de un documento (solo lectura, CEDIS y gerencia)
+// ---------------------------------------------------------------- una caja escaneada al cargar que se quedó en el CEDIS (supervisor)
+function cajaOlvidada() {
+  app.innerHTML = `<section class="card"><h1>Caja que se quedó en el CEDIS</h1>
+    <p class="muted">Úsalo cuando el piloto escaneó una caja al cargar, pero no la subió al camión. Con la caja en la mano, escanea su etiqueta y su sello. Deja de estar a cargo del piloto y vuelve a la lista de cajas por cargar.</p>
+    ${FLASH ? `<div class="flash ${FLASH.t}">${FLASH.h}${FLASH.s ? `<small>${FLASH.s}</small>` : ""}</div>` : ""}
+    <form id="fQ" autocomplete="off" style="display:grid;gap:12px">
+      <label class="f">Etiqueta de la caja<input id="qE" inputmode="none" placeholder="Escanea la etiqueta" required></label>
+      <label class="f">Sello de la caja<input id="qS" placeholder="Escanea el sello" required></label>
+      <label class="f">Tu PIN de supervisor<input id="qP" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required></label>
+      <p class="notice bad" id="qErr" hidden></p>
+      <div class="row"><button type="submit">Regresar la caja</button><button type="button" class="ghost" id="qNo">Menú</button></div></form></section>`;
+  FLASH = null; $("qE").focus(); $("qNo").onclick = menu;
+  $("qE").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("qS").focus(); } };
+  $("qS").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("qP").focus(); } };
+  const mal = t => { sonar("err"); $("qErr").textContent = t; $("qErr").hidden = false; };
+  $("fQ").onsubmit = async e => {
+    e.preventDefault(); const m = limpio($("qE").value).match(/^77(\d{8})(\d{3})$/);
+    if (!m) return mal("Esa no es una etiqueta de caja. Escanea el código de barras de la etiqueta.");
+    const bt = $("fQ").querySelector("[type=submit]"); bt.disabled = true;
+    try {
+      const r = await api("regresarCaja", { trasladoId: +m[1], caja: +m[2], sello: limpio($("qS").value), autoriza: OP.codigo, pinAutoriza: $("qP").value.trim() });
+      sonar("bien"); FLASH = { t: "ok", h: `Caja ${r.caja} de ${esc(r.traslado)} lista para cargarse otra vez`, s: `Va para ${esc(r.tienda)}. Ya no está a cargo del piloto.` }; cajaOlvidada();
+    } catch (er) { bt.disabled = false; mal(/Acción desconocida/.test(er.message) ? "El servidor todavía no tiene esta función. Avisa a sistemas." : er.message); }
+  };
+}
+// ---------------------------------------------------------------- consulta de un documento (CEDIS y gerencia)
 let DOC = null;
 function consultaDoc(valor) {
   app.innerHTML = `<section class="card"><h1>Consultar un documento</h1>
-    <p class="muted">Escanea el número del pedido o la etiqueta de cualquier caja. Verás las cajas, los sellos y lo que lleva cada una. Solo lectura.</p>
+    <p class="muted">Escanea el número del pedido o la etiqueta de cualquier caja. Verás las cajas, los sellos y lo que lleva cada una. Reimprimir una etiqueta o cambiar unidades pide el PIN de un supervisor.</p>
     <form class="scan" id="fDoc" autocomplete="off"><input id="dDoc" placeholder="Ej. BOD/INT/106604 o etiqueta de caja" value="${esc(valor || "")}"><button type="submit">Buscar</button></form>
     <div id="dRes"></div></section>`;
   $("dDoc").focus();
@@ -672,8 +755,38 @@ function pintarDoc() {
     ${d.reaperturas.length ? `<p class="notice">Cajas reabiertas: ${d.reaperturas.map(x => esc(x.fecha + " · " + x.detalle.replace(d.traslado + " ", ""))).join("<br>")}</p>` : ""}
     <div class="list">${d.cajas.map(c => `<details class="cjc"><summary>Caja ${c.caja} · ${c.unidades} uds. · sello <b class="mono">${esc(c.sello)}</b> <span class="chip ${c.estado === "recibida" ? (c.faltantes || c.sobrantes ? "a" : "") : ""}">${estadoCaja(c)}</span></summary>
       <p class="small" style="margin-top:6px">Armó ${esc(c.armoNombre || c.armo)} · cerrada ${esc(c.cierre)}${c.piloto ? " · piloto " + esc(c.pilotoNombre || c.piloto) : ""}${c.recibio ? ` · recibió ${esc(c.recibioNombre || c.recibio)} ${esc(c.finRecepcion)} · sello ${c.selloOk === "SI" ? "OK" : "con incidente"}` : ""}${c.faltantes || c.sobrantes ? ` · <b>faltantes ${c.faltantes}, sobrantes ${c.sobrantes}</b>` : ""}</p>
-      <div class="tbl"><table><thead><tr><th>Producto</th><th>PLU</th><th class="n">Empacado</th>${c.estado === "recibida" ? '<th class="n">Recibido</th>' : ""}</tr></thead><tbody>${filasDoc(c).map(x => `<tr class="${x.r != null && x.r !== x.q ? "over" : ""}"><td>${esc(x.nombre)}<div class="small mono">${esc(x.codigo)}</div></td><td class="mono">${esc(x.ref)}</td><td class="n">${x.q}</td>${c.estado === "recibida" ? `<td class="n">${x.r}</td>` : ""}</tr>`).join("")}</tbody></table></div></details>`).join("")}</div>`;
+      <div class="tbl"><table><thead><tr><th>Producto</th><th>PLU</th><th class="n">Empacado</th>${c.estado === "recibida" ? '<th class="n">Recibido</th>' : ""}</tr></thead><tbody>${filasDoc(c).map(x => `<tr class="${x.r != null && x.r !== x.q ? "over" : ""}"><td>${esc(x.nombre)}<div class="small mono">${esc(x.codigo)}</div></td><td class="mono">${esc(x.ref)}</td><td class="n">${x.q}</td>${c.estado === "recibida" ? `<td class="n">${x.r}</td>` : ""}</tr>`).join("")}</tbody></table></div>${accionesDoc(d, c)}</details>`).join("")}</div>`;
   $("bPdf").onclick = pdfDoc;
+  $("dRes").querySelectorAll("[data-rim]").forEach(b => b.onclick = () => reimprimir(+b.dataset.rim));
+  $("dRes").querySelectorAll("[data-edi]").forEach(b => b.onclick = async () => {
+    const n = +b.dataset.edi; b.disabled = true; b.textContent = "Abriendo…";
+    await empacar(d.trasladoId);
+    if (T && T.id === d.trasladoId && T.cajas.some(c => c.caja === n)) reabrir(n);
+  });
+}
+// Acciones de una caja en la consulta. Las unidades solo se cambian antes de «Terminar pedido»: después la salida ya está en el sistema.
+function accionesDoc(d, c) {
+  if (!d.trasladoId) return "";   // servidor anterior
+  const edita = d.estado === "en empaque" && c.estado === "cerrada" && !c.cargada;
+  return `<div class="row" style="margin-top:8px"><button type="button" class="ghost sm" data-rim="${c.caja}">Reimprimir etiqueta</button>${edita && d.tipo !== "sin pedido" ? `<button type="button" class="ghost sm" data-edi="${c.caja}">Agregar o quitar unidades</button>` : ""}</div>
+    ${edita ? (d.tipo === "sin pedido" ? '<p class="small">Las unidades de un envío sin pedido se cambian en el equipo donde se está armando.</p>' : "")
+      : c.estado === "cerrada" ? '<p class="small">El pedido ya se terminó y su salida está registrada: las unidades de esta caja ya no se cambian aquí.</p>' : ""}`;
+}
+function reimprimir(n) {
+  const d0 = DOC, d = dialogo(`<h2>Reimprimir la etiqueta de la caja ${n}</h2><p class="small">Sale la misma etiqueta, con el mismo sello. Un supervisor lo autoriza y queda registrado.</p>
+    <label class="f">Motivo<select id="riM"><option>Se dañó o se despegó</option><option>No se imprimió bien</option><option>El lector no la lee</option></select></label>
+    <label class="f">Código del supervisor<input id="riS" autocomplete="off" required value="${OP.rol === "SUPERVISOR" ? esc(OP.codigo) : ""}"></label>
+    <label class="f">PIN del supervisor<input id="riP" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required></label>
+    <p class="notice bad" id="riErr" hidden></p>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="riNo">Cancelar</button><button type="submit">Reimprimir</button></div>`, () => $(OP.rol === "SUPERVISOR" ? "riP" : "riS").focus());
+  $("riNo").onclick = () => d.close();
+  $("dlgForm").onsubmit = async e => {
+    e.preventDefault(); const bt = $("dlgForm").querySelector("[type=submit]"); bt.disabled = true; bt.textContent = "Autorizando…";
+    try {
+      const r = await api("reimprimirEtiqueta", { traslado: d0.traslado, trasladoId: d0.trasladoId, caja: n, motivo: $("riM").value, autoriza: limpio($("riS").value), pinAutoriza: $("riP").value.trim() });
+      d.close(); const prev = T; T = { id: r.trasladoId, nombre: r.traslado, tienda: r.tienda }; imprimirEtiqueta(r.caja, r.sello, r.armo, r.unidades); T = prev;
+    } catch (er) { sonar("err"); $("riErr").textContent = er.message; $("riErr").hidden = false; bt.disabled = false; bt.textContent = "Reimprimir"; $("riP").value = ""; }
+  };
 }
 // Junta lo empacado y lo recibido de una caja por producto
 function filasDoc(c) {
@@ -707,11 +820,12 @@ function pdfDoc() {
 function hojaEnvio(pedidos) {
   const w = window.open("", "_blank");
   if (!w) { alert("Permite las ventanas emergentes para imprimir la hoja de envío."); return; }
-  const f = new Date().toLocaleString("es-GT");
+  const f = new Date().toLocaleString("es-GT"), chica = tamEtiqueta() === "chica";
   w.document.write(`<!doctype html><meta charset="utf-8"><title>Hoja de envío</title>
   <style>@page{size:4in 6in;margin:0}body{margin:0;font:12px Arial,sans-serif;color:#000}.h{width:4in;height:5.95in;box-sizing:border-box;padding:.2in;page-break-after:always;display:flex;flex-direction:column;gap:6px}
   .t{font:900 34px Arial}.k{font-size:10px;text-transform:uppercase;letter-spacing:.08em}table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #000;padding:4px 2px;text-align:left}th{font-size:9px;text-transform:uppercase}.n{text-align:right}
-  .tot{border:2px solid #000;padding:6px;font:800 16px Arial;text-align:center}</style>
+  .tot{border:2px solid #000;padding:6px;font:800 16px Arial;text-align:center}
+  ${chica ? "@page{size:2.36in 4in;margin:0}body{font-size:10px}.h{width:2.36in;height:auto;min-height:3.95in;padding:.12in;gap:4px}.t{font-size:26px}.k{font-size:8px}td,th{padding:2px 1px}th{font-size:7px}tr{break-inside:avoid}.tot{font-size:12px;padding:4px}" : ""}</style>
   ${pedidos.map(p => { const u = p.cajas.reduce((a, c) => a + Number(c.unidades || 0), 0), N = p.cajas.length; return `<div class="h">
     <div class="k">De Museo · Hoja de envío · va pegada en la caja 1</div><div class="t">${esc(p.tienda)}</div>
     <div><b>${esc(p.nombre)}</b><br>${esc(f)}</div>
@@ -919,6 +1033,7 @@ function pintarRepartir() {
     <form class="scan" id="fScan" autocomplete="off"><input id="sc" placeholder="Escanea cada unidad" inputmode="none"><button type="submit">+1</button></form>
     ${FLASH ? `<div class="flash ${FLASH.t}" ${FLASH.tienda ? 'style="font-size:22px"' : ""}>${FLASH.tienda ? `<span style="font-size:clamp(44px,9vw,72px);line-height:1;font-weight:900">→ ${esc(FLASH.tienda)}${FLASH.cuenta ? ` <span class="cuenta">· ${FLASH.cuenta}</span>` : ""}</span>` : ""}${FLASH.h}${FLASH.s ? `<small>${FLASH.s}</small>` : ""}</div>`
       : '<div class="flash info">Escanea una unidad y ponla en la caja de la tienda que te indique la pantalla.</div>'}
+    ${OLA.pedidos.some(p => p.avisoPaquetes) ? '<p class="notice bad">No se pudieron leer los códigos de paquete: escanea pieza por pieza y avisa a sistemas.</p>' : ""}
     ${OLA.prod && repartoDe(OLA.prod).length ? `<div class="reparto"><span class="small">Reparto de este producto · escanea cada unidad</span><div class="rp">${repartoDe(OLA.prod).map(x => `<span class="rpi ${OLA.activo && OLA.activo[OLA.prod] === x.p.id ? "on" : ""} ${x.lleva >= x.pide ? "full" : ""}"><b>${esc(x.p.tienda)}</b> <span class="n">${x.lleva}/${x.pide}</span></span>`).join("")}</div></div>` : ""}
     <div class="row"><button type="button" class="ghost" id="oDeshacer" ${OLA.hist.length ? "" : "disabled"}>Quitar el último</button><button type="button" class="ghost" id="oManual">Ingresar a mano</button><button type="button" id="oTerminar" ${OLA.fin ? "" : 'title="Primero termina de recoger"'}>Terminar ola</button></div>
   </section>
@@ -928,7 +1043,8 @@ function pintarRepartir() {
     return `<div class="tile ${ult === p.id ? "on" : ""} ${lleva >= pide ? "full" : ""}"><div class="row between"><b class="tt">${esc(p.tienda)}</b><span class="small mono">${esc(p.nombre)}</span></div>
       <div class="small">${lleva} de ${pide} · caja ${p.cajas.length + 1}: <b>${u}</b> uds.${p.cajas.length ? ` · ${p.cajas.length} cerradas` : ""}</div>
       <div class="bar"><i style="width:${pide ? Math.round(lleva / pide * 100) : 0}%"></i></div>
-      <div class="row"><button type="button" class="ok sm" data-cerrar="${p.id}" ${u ? "" : "disabled"}>Cerrar caja y sellar</button>${p.cajas.length ? `<button type="button" class="ghost sm" data-et="${p.id}">Etiquetas</button>` : ""}</div></div>`;
+      <div class="row"><button type="button" class="ok sm" data-cerrar="${p.id}" ${u ? "" : "disabled"}>Cerrar caja y sellar</button>${p.cajas.length ? `<button type="button" class="ghost sm" data-et="${p.id}">Etiquetas</button>` : ""}</div>
+      ${u ? `<details class="cjc" ${OLA.verCaja === p.id ? "open" : ""} data-vc="${p.id}"><summary>Ver la caja abierta</summary><div class="tbl"><table><tbody>${Object.values(OLA.boxes[p.id].items).map(i => `<tr><td>${esc(i.nombre)}<div class="small mono">${esc(i.ref || i.codigo || "")}</div></td><td class="n big">${i.qty}</td><td class="n"><button type="button" class="ghost sm" data-om="${p.id}:${i.pid}" title="Quitar una unidad" aria-label="Quitar una unidad de ${esc(i.nombre)} de la caja de ${esc(p.tienda)}">−</button></td></tr>`).join("")}</tbody></table></div></details>` : ""}</div>`;
   }).join("")}</section>`;
   const sc = $("sc"); sc.focus();
   $("fScan").onsubmit = e => { e.preventDefault(); const v = sc.value; sc.value = ""; repartir(v); };
@@ -937,6 +1053,13 @@ function pintarRepartir() {
   $("oDeshacer").onclick = olaDeshacer;
   $("oManual").onclick = olaManual;
   $("oTerminar").onclick = olaTerminar;
+  app.querySelectorAll("[data-vc]").forEach(x => x.ontoggle = () => { if (x.open) OLA.verCaja = +x.dataset.vc; else if (OLA.verCaja === +x.dataset.vc) OLA.verCaja = null; });
+  app.querySelectorAll("[data-om]").forEach(b => b.onclick = () => {
+    const [id, pid] = b.dataset.om.split(":").map(Number), it = OLA.boxes[id].items[pid], pe = OLA.pedidos.find(x => x.id === id); if (!it) return;
+    it.qty -= 1; if (it.qty <= 0) delete OLA.boxes[id].items[pid];
+    OLA.hist = []; OLA.activo = OLA.activo || {}; OLA.activo[pid] = id; OLA.prod = pid; olaGuardar(); sonar("ok");
+    FLASH = { t: "info", h: `Quitado de ${esc(pe.tienda)}: 1 ${esc(it.nombre)}`, s: `Sácalo de la caja de ${esc(pe.tienda)}.` }; pintarRepartir();
+  });
   app.querySelectorAll("[data-cerrar]").forEach(b => b.onclick = () => olaCerrar(+b.dataset.cerrar));
   app.querySelectorAll("[data-et]").forEach(b => b.onclick = () => { const p = OLA.pedidos.find(x => x.id === +b.dataset.et); const c = p.cajas[p.cajas.length - 1]; const prev = T; T = p; imprimirEtiqueta(c.caja, c.sello, c.armo || OP.codigo, c.unidades); T = prev; });
 }
@@ -984,10 +1107,11 @@ function repartir(v) {
   sonar("ok");
   const pd = olaPide(d.p, d.l), ll = pd - (d.f - q);
   FLASH = { t: "ok", tienda: d.p.tienda, cuenta: `${ll} de ${pd}`, h: esc(d.l.nombre) + (cj ? ` · caja cerrada de ${q}` : ""), s: d.f - q ? `Sigue con ${esc(d.p.tienda)}: le faltan ${d.f - q}` : `${esc(d.p.tienda)} completo de este producto ✓` };
+  if (d.l.existencia) FLASH.s += htmlExi(d.l.existencia, d.p.origen || "BOD", OLA.pedidos.reduce((t, p) => t + olaCajas(p, pid) + olaBox(p, pid), 0));
   pintarRepartir();
 }
 function olaDeshacer() {
-  const h = OLA.hist.pop(); if (!h) return;
+  const h = OLA.hist.pop(); if (!h) return; OLA.hist = [];
   const b = OLA.boxes[h.id], it = b.items[h.pid]; if (!it) return pintarRepartir();
   it.qty -= h.qty; if (it.qty <= 0) delete b.items[h.pid];
   const p = OLA.pedidos.find(x => x.id === h.id);
@@ -1385,7 +1509,7 @@ function pintarAuditoria() {
     <form class="scan" id="fA" autocomplete="off"><input id="ac" placeholder="Escanea cada unidad" inputmode="none"><button type="submit">+1</button></form>
     ${FLASH ? `<div class="flash ${FLASH.t}">${FLASH.h}${FLASH.s ? `<small>${FLASH.s}</small>` : ""}</div>` : ""}
     <div class="row"><button type="button" class="ok" id="aFin" ${u ? "" : "disabled"}>Comparar</button><button type="button" class="ghost" id="aUndo" ${AU.hist.length ? "" : "disabled"}>Quitar el último</button><button type="button" class="ghost" id="aOmit">No se puede auditar ahora</button><button type="button" class="ghost" id="aVol">Volver</button></div></section>
-    <section class="card"><h2>Contado</h2>${u ? `<div class="tbl"><table><tbody>${Object.values(AU.items).map(x => `<tr><td>${esc(x.nombre)}${x.extra ? ' <span class="chip r">no viene en la caja</span>' : ""}</td><td class="n big">${x.qty}</td></tr>`).join("")}</tbody></table></div>` : '<p class="muted">Todavía nada.</p>'}</section>`;
+    <section class="card"><h2>Contado</h2>${u ? `<div class="tbl"><table><tbody>${Object.entries(AU.items).map(([k, x]) => `<tr><td>${esc(x.nombre)}${x.extra ? ' <span class="chip r">no viene en la caja</span>' : ""}</td><td class="n big">${x.qty}</td>${btnMenos(k, x)}</tr>`).join("")}</tbody></table></div>` : '<p class="muted">Todavía nada.</p>'}</section>`;
   const ac = $("ac"); ac.focus();
   $("fA").onsubmit = e => { e.preventDefault(); const v = limpio(ac.value); ac.value = ""; if (!v) return;
     const cj = ACJ.get(v);
@@ -1394,7 +1518,8 @@ function pintarAuditoria() {
       if (p) { auSumar(p.pid || "x:" + p.codigo, { pid: p.pid, codigo: p.codigo, nombre: p.nombre }, 1); sonar("ok"); FLASH = { t: "ok", h: "+1 " + p.nombre }; }
       else { auSumar("x:" + v, { pid: null, codigo: v, nombre: "Código " + v, extra: true }, 1); sonar("err"); FLASH = { t: "err", h: "Este producto no viene en la caja", s: "Se cuenta como sobrante." }; } }
     pintarAuditoria(); };
-  $("aUndo").onclick = () => { const h = AU.hist.pop(); if (!h) return; const x = AU.items[h.k]; x.qty -= h.qty; if (x.qty <= 0) delete AU.items[h.k]; lsSet(auKey(), AU); FLASH = null; pintarAuditoria(); };
+  $("aUndo").onclick = () => { const h = AU.hist.pop(); if (!h) return; AU.hist = []; const x = AU.items[h.k]; x.qty -= h.qty; if (x.qty <= 0) delete AU.items[h.k]; lsSet(auKey(), AU); FLASH = null; pintarAuditoria(); };
+  menosDe(AU, () => { lsSet(auKey(), AU); pintarAuditoria(); });
   $("aVol").onclick = listaAuditar;
   $("aOmit").onclick = async () => { const m = prompt("¿Por qué no se puede auditar? (ej. ya salió el camión)"); if (m == null) return;
     try { await api("auditar", { trasladoId: c.trasladoId, traslado: c.traslado, caja: c.caja, omitir: true, motivo: m }); lsDel(auKey()); listaAuditar(); } catch (er) { sonar("err"); FLASH = { t: "err", h: esc(er.message) }; pintarAuditoria(); } };
@@ -1530,10 +1655,11 @@ function pintarRecepcion() {
     ${FLASH ? `<div class="flash ${FLASH.t}" id="rFlash">${FLASH.h}${FLASH.s ? `<small>${FLASH.s}</small>` : ""}${FLASH.precio || ""}</div>` : '<div class="flash info">Escanea todo lo que trae la caja, una unidad a la vez. Al terminar, la app compara con lo que se envió. Con cada producto verás su PLU y su precio para revisar la etiqueta.</div>'}
     <div class="row"><button type="button" class="ok" id="bFin" ${u && (!i.fotoObligatoria || RC.foto || i.foto) ? "" : "disabled"}>Terminar caja</button><button type="button" class="ghost" id="bUndo" ${RC.hist.length ? "" : "disabled"}>Quitar el último</button><button type="button" class="ghost" id="bMan">Ingresar a mano</button><button type="button" class="ghost" id="bVol">Dejar para después</button></div>
   </section>
-  <section class="card"><h2>Contado en esta caja</h2>${u ? `<div class="tbl"><table><tbody>${Object.values(RC.items).map(x => `<tr><td>${esc(x.nombre)}${x.ref ? `<br><span class="small">${pluTxt(x.ref)}</span>` : ""}${x.manual ? ' <span class="chip a">a mano</span>' : ""}${x.extra ? ' <span class="chip r">no viene en la lista</span>' : ""}</td><td class="n big">${x.qty}</td></tr>`).join("")}</tbody></table></div>` : '<p class="muted">Todavía nada.</p>'}</section>`;
+  <section class="card"><h2>Contado en esta caja</h2>${u ? `<div class="tbl"><table><tbody>${Object.entries(RC.items).map(([k, x]) => `<tr><td>${esc(x.nombre)}${x.ref ? `<br><span class="small">${pluTxt(x.ref)}</span>` : ""}${x.manual ? ' <span class="chip a">a mano</span>' : ""}${x.extra ? ' <span class="chip r">no viene en la lista</span>' : ""}</td><td class="n big">${x.qty}</td>${btnMenos(k, x)}</tr>`).join("")}</tbody></table></div>` : '<p class="muted">Todavía nada.</p>'}</section>`;
   const rc = $("rc"); rc.focus();
   $("fR").onsubmit = e => { e.preventDefault(); const v = rc.value; rc.value = ""; contar(v); };
-  $("bUndo").onclick = () => { const h = RC.hist.pop(); if (!h) return; const x = RC.items[h.k]; x.qty -= h.qty; if (x.qty <= 0) delete RC.items[h.k]; lsSet(rcKey(), RC); FLASH = { t: "info", h: "Quitado: " + x.nombre }; pintarRecepcion(); };
+  $("bUndo").onclick = () => { const h = RC.hist.pop(); if (!h) return; RC.hist = []; const x = RC.items[h.k]; x.qty -= h.qty; if (x.qty <= 0) delete RC.items[h.k]; lsSet(rcKey(), RC); FLASH = { t: "info", h: "Quitado: " + x.nombre }; pintarRecepcion(); };
+  menosDe(RC, () => { lsSet(rcKey(), RC); pintarRecepcion(); });
   $("bMan").onclick = recManual;
   $("bFin").onclick = finCaja;
   $("rFoto").onchange = e => subirFoto(e.target.files && e.target.files[0]);
@@ -1641,6 +1767,7 @@ let CER = null;
 function abrirCertificar(c) {
   CER = { c, n: {} };
   const idx = new Map(); c.productos.forEach((p, i) => [p.codigo, p.ref, ...(p.alternos || [])].forEach(k => { if (k) idx.set(limpio(String(k)), i); }));
+  const paq = new Map(); c.productos.forEach((p, i) => (p.cajas || []).forEach(x => { if (x.codigo && x.qty > 1) paq.set(limpio(x.codigo), { i, qty: x.qty }); }));
   const pintar = msg => {
     app.innerHTML = `<section class="card"><h3>${esc(c.traslado)} · caja ${c.caja}</h3><h1>Segundo conteo</h1>
       <p class="muted">Escanea cada pieza de estos productos que esté en la caja y en la tienda (bodega, piso y lo que ya acomodaron). Solo cuentan estos productos.</p>
@@ -1652,8 +1779,8 @@ function abrirCertificar(c) {
       <div class="row"><button type="button" id="bCerOk">Certificar (encargado)</button><button type="button" class="ghost" id="bCerNo">Cancelar</button></div></section>`;
     const inp = $("cerScan"); inp.focus();
     inp.onkeydown = e => { if (e.key !== "Enter") return; e.preventDefault(); const v = limpio(inp.value); inp.value = ""; if (!v) return;
-      const i = idx.get(v); if (i == null) { sonar("err"); return pintar({ t: "err", h: "Ese código no es de los productos en duda." }); }
-      CER.n[i] = (CER.n[i] || 0) + 1; sonar("ok"); pintar({ t: "ok", h: "+1 " + c.productos[i].nombre }); };
+      const pq = paq.get(v), i = pq ? pq.i : idx.get(v), n = pq ? pq.qty : 1; if (i == null) { sonar("err"); return pintar({ t: "err", h: "Ese código no es de los productos en duda." }); }
+      CER.n[i] = (CER.n[i] || 0) + n; sonar("ok"); pintar({ t: "ok", h: "+" + n + " " + c.productos[i].nombre + (pq ? " (paquete)" : "") }); };
     app.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { CER.n[b.dataset.p] = (CER.n[b.dataset.p] || 0) + 1; pintar(); });
     app.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { CER.n[b.dataset.m] = Math.max(0, (CER.n[b.dataset.m] || 0) - 1); pintar(); });
     $("bCerNo").onclick = menu;
@@ -1821,7 +1948,7 @@ function pintarSP() {
   $("fScan").onsubmit = async e => { e.preventDefault(); const v = limpio(sc.value); sc.value = ""; if (v) agregarSP(v, 1, false); };
   $("bMenu").onclick = menu;
   if ($("spFix")) $("spFix").onchange = e => { const v = e.target.value; if (!v || v === T.origen) return; T.tienda = v; lsSet("despacho-sp-actual", T); pintarSP(); };
-  $("bDeshacer").onclick = () => { const h = BOX.hist.pop(); if (!h) return; const it = BOX.items[h.pid]; it.qty -= h.qty; if (it.qty <= 0) delete BOX.items[h.pid]; guardarBox(); FLASH = { t: "info", h: "Quitado: " + esc(it.nombre), s: "Sácalo de la caja." }; pintarSP(); };
+  $("bDeshacer").onclick = () => { const h = BOX.hist.pop(); if (!h) return; BOX.hist = []; const it = BOX.items[h.pid]; it.qty -= h.qty; if (it.qty <= 0) delete BOX.items[h.pid]; guardarBox(); FLASH = { t: "info", h: "Quitado: " + esc(it.nombre), s: "Sácalo de la caja." }; pintarSP(); };
   app.querySelectorAll("[data-aj]").forEach(b => b.onclick = () => ajustarSP(b.dataset.aj, +b.dataset.d));
   app.querySelectorAll("[data-reabrir]").forEach(b => b.onclick = () => reabrir(+b.dataset.reabrir));
   ponerPrecios();
@@ -1839,7 +1966,11 @@ function pintarSP() {
   app.querySelectorAll("[data-re]").forEach(b => b.onclick = () => { const c = T.cajas.find(x => x.caja === +b.dataset.re); imprimirEtiqueta(c.caja, c.sello, c.armo || OP.codigo, c.unidades); });
 }
 async function agregarSP(c, qty, manual, motivo) {
-  const p = await buscarProducto(c);
+  let p = await buscarProducto(c), paquete = 0;
+  if (!p) {   // no es pieza del catálogo: puede ser un paquete o un producto dado de alta hoy
+    const x = await consultarProducto(c, T.origen);
+    if (x && x.existe) { p = { codigo: x.codigo, ref: x.ref, nombre: x.nombre, alterno: null }; if (x.qty > 1) { paquete = x.qty; qty *= x.qty; } }
+  }
   if (!p) { sonar("err"); FLASH = { t: "err", h: "Este código no existe en el catálogo", s: `Código ${esc(c)}. Apártalo y avisa a tu supervisor.` }; return pintarSP(); }
   if (!BOX.inicio) BOX.inicio = new Date().toISOString();
   const k = claveSP(p);
@@ -1847,8 +1978,12 @@ async function agregarSP(c, qty, manual, motivo) {
   if (p.alterno && !it.alternos.includes(p.alterno)) it.alternos.push(p.alterno);
   it.qty += qty; if (manual) { it.manual = true; it.motivo = motivo; }
   BOX.hist.push({ pid: k, qty }); guardarBox();
-  sonar("ok"); FLASH = { t: "ok", h: `+${qty} ${esc(p.nombre)}`, s: (p.ref ? pluTxt(p.ref) + " · " : "") + `Llevas ${it.qty} en esta caja` };
+  sonar("ok"); FLASH = { t: "ok", h: `+${qty} ${esc(p.nombre)}${paquete ? ` (${lleva_(qty / paquete, "paquete")} de ${paquete})` : ""}`, s: (p.ref ? pluTxt(p.ref) + " · " : "") + `Llevas ${it.qty} en esta caja` };
   mostrarPrecio(FLASH, codsDe(it), "eFlash", "PVP"); pintarSP();
+  const f = FLASH, van = it.qty + T.cajas.reduce((s, x) => s + (x.contenido || []).filter(i => claveSP(i) === k).reduce((a, i) => a + Number(i.qty), 0), 0);
+  consultarProducto(p.codigo || p.ref, T.origen).then(x => { if (!x || !x.existencia) return;
+    const h = htmlExi(Object.assign({ sp: true }, x.existencia), T.origen, van), el = $("eFlash"); f.s += h;
+    if (FLASH === f && el && !el.querySelector(".exi")) el.insertAdjacentHTML("beforeend", h); });
 }
 function terminarSP() {
   if (Object.keys(BOX.items).length) { sonar("err"); FLASH = { t: "err", h: "Primero cierra la caja abierta", s: "" }; return pintarSP(); }
