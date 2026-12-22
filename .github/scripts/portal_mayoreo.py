@@ -778,9 +778,8 @@ def bajar_datos(pag, ctx):
     ahora = datetime.datetime.utcnow() - datetime.timedelta(hours=6)
     solo = [x for x in os.environ.get("P_SOLO", "").split(",") if x]
     if not solo:
-        solo = ["piso", "articulos"]
-        if ahora.weekday() in (5, 6) or not os.path.exists("site/mayoreo/ritmo.enc"):
-            solo.insert(0, "ventas")
+        # Las ventas se piden cada noche: son livianas (unos 3 minutos) y el inventario necesita las de la misma corrida
+        solo = ["ventas", "piso", "articulos"]
     construidos = set()
     res, cols, trabajos = {}, {}, {}
     # Si ya hay un trabajo reciente de un reporte (terminado o en curso), se aprovecha en vez de pedirlo otra vez
