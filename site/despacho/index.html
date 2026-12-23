@@ -219,10 +219,10 @@ async function api(accion, datos) {
       ? await fetch(CFG.url + (CFG.url.includes("?") ? "&" : "?") + "q=" + encodeURIComponent(body), { method: "GET", redirect: "follow" })
       : await fetch(CFG.url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body, redirect: "follow" });
   } catch (e) {
-    throw new Error("No hay conexión con el servidor. Revisa el internet; si sigue, revisa que la implementación tenga acceso para \"Cualquier persona\".");
+    throw new Error("No hay conexión con el servidor. Revisa el internet e intenta otra vez. Si sigue igual, avisa a informática.");
   }
   let j;
-  try { j = await r.json(); } catch (e) { throw new Error("El servidor no respondió bien. Avisa a sistemas. Detalle técnico: la dirección debe terminar en /exec y el código debe estar implementado como nueva versión."); }
+  try { j = await r.json(); } catch (e) { throw new Error("El servidor no respondió bien. Intenta otra vez. Si sigue igual, avisa a informática: «respuesta no válida del servidor»."); }
   if (!j.ok) {
     const m = String(j.error || "Error del servidor");
     if (/^SESION\|/.test(m)) { OP = null; lsDel("despacho-op"); pantallaLogin(m.slice(7)); throw new Error(m.slice(7)); }
@@ -490,7 +490,7 @@ function pintarEmpaque() {
       <div class="kpi"><span>Cajas cerradas</span><b>${T.cajas.length}</b></div>
     </div>
     <div class="bar"><i style="width:${pide ? Math.round(lleva / pide * 100) : 0}%"></i></div>
-    ${T.avisoPaquetes ? '<p class="notice bad">No se pudieron leer los códigos de paquete: escanea pieza por pieza y avisa a sistemas.</p>' : ""}
+    ${T.avisoPaquetes ? '<p class="notice bad">No se pudieron leer los códigos de paquete: escanea pieza por pieza y avisa a informática.</p>' : ""}
     <form class="scan" id="fScan" autocomplete="off"><input id="sc" placeholder="Escanea cada unidad" inputmode="none"><button type="submit">+1</button></form>
     ${FLASH ? `<div class="flash ${FLASH.t}" id="eFlash">${FLASH.h}${FLASH.s ? `<small>${FLASH.s}</small>` : ""}${FLASH.precio || ""}</div>` : '<div class="flash info">Escanea una unidad a la vez. Si algo no va en el pedido, la app te avisa.</div>'}
     <div class="row">
@@ -726,7 +726,7 @@ function cajaOlvidada() {
     try {
       const r = await api("regresarCaja", { trasladoId: +m[1], caja: +m[2], sello: limpio($("qS").value), autoriza: OP.codigo, pinAutoriza: $("qP").value.trim() });
       sonar("bien"); FLASH = { t: "ok", h: `Caja ${r.caja} de ${esc(r.traslado)} lista para cargarse otra vez`, s: `Va para ${esc(r.tienda)}. Ya no está a cargo del piloto.` }; cajaOlvidada();
-    } catch (er) { bt.disabled = false; mal(/Acción desconocida/.test(er.message) ? "El servidor todavía no tiene esta función. Avisa a sistemas." : er.message); }
+    } catch (er) { bt.disabled = false; mal(/Acción desconocida/.test(er.message) ? "El servidor todavía no tiene esta función. Avisa a informática." : er.message); }
   };
 }
 // ---------------------------------------------------------------- consulta de un documento (CEDIS y gerencia)
@@ -1033,7 +1033,7 @@ function pintarRepartir() {
     <form class="scan" id="fScan" autocomplete="off"><input id="sc" placeholder="Escanea cada unidad" inputmode="none"><button type="submit">+1</button></form>
     ${FLASH ? `<div class="flash ${FLASH.t}" ${FLASH.tienda ? 'style="font-size:22px"' : ""}>${FLASH.tienda ? `<span style="font-size:clamp(44px,9vw,72px);line-height:1;font-weight:900">→ ${esc(FLASH.tienda)}${FLASH.cuenta ? ` <span class="cuenta">· ${FLASH.cuenta}</span>` : ""}</span>` : ""}${FLASH.h}${FLASH.s ? `<small>${FLASH.s}</small>` : ""}</div>`
       : '<div class="flash info">Escanea una unidad y ponla en la caja de la tienda que te indique la pantalla.</div>'}
-    ${OLA.pedidos.some(p => p.avisoPaquetes) ? '<p class="notice bad">No se pudieron leer los códigos de paquete: escanea pieza por pieza y avisa a sistemas.</p>' : ""}
+    ${OLA.pedidos.some(p => p.avisoPaquetes) ? '<p class="notice bad">No se pudieron leer los códigos de paquete: escanea pieza por pieza y avisa a informática.</p>' : ""}
     ${OLA.prod && repartoDe(OLA.prod).length ? `<div class="reparto"><span class="small">Reparto de este producto · escanea cada unidad</span><div class="rp">${repartoDe(OLA.prod).map(x => `<span class="rpi ${OLA.activo && OLA.activo[OLA.prod] === x.p.id ? "on" : ""} ${x.lleva >= x.pide ? "full" : ""}"><b>${esc(x.p.tienda)}</b> <span class="n">${x.lleva}/${x.pide}</span></span>`).join("")}</div></div>` : ""}
     <div class="row"><button type="button" class="ghost" id="oDeshacer" ${OLA.hist.length ? "" : "disabled"}>Quitar el último</button><button type="button" class="ghost" id="oManual">Ingresar a mano</button><button type="button" id="oTerminar" ${OLA.fin ? "" : 'title="Primero termina de recoger"'}>Terminar ola</button></div>
   </section>
@@ -2004,8 +2004,8 @@ async function resultadoAprobacion(t, r) {
   sonar(bien ? "bien" : "err");
   const d = dialogo(`<h2>${esc(t.traslado)} aprobado</h2>
     ${bien ? `<p class="notice good">La salida quedó registrada en el sistema${doc ? `: <b class="mono">${esc(doc)}</b>` : ""}. ✓</p>`
-      : `<p class="notice bad"><b>${pude ? "La salida NO quedó registrada en el sistema." : "No se pudo comprobar si la salida quedó registrada."}</b> No repitas el envío ni hagas el traslado a mano: avisa a sistemas con este número.</p>${sal ? `<p class="small">${esc(sal)}</p>` : ""}`}
-    ${/^ERROR/.test(lle) ? `<p class="notice">Falta preparar la entrega a la tienda. Avisa a sistemas.</p><p class="small">${esc(lle)}</p>` : ""}
+      : `<p class="notice bad"><b>${pude ? "La salida NO quedó registrada en el sistema." : "No se pudo comprobar si la salida quedó registrada."}</b> No repitas el envío ni hagas el traslado a mano: avisa a informática con este número.</p>${sal ? `<p class="small">${esc(sal)}</p>` : ""}`}
+    ${/^ERROR/.test(lle) ? `<p class="notice">Falta preparar la entrega a la tienda. Avisa a informática.</p><p class="small">${esc(lle)}</p>` : ""}
     <div class="row" style="justify-content:flex-end"><button type="submit">Entendido</button></div>`);
   $("dlgForm").onsubmit = e => { e.preventDefault(); d.close(); };
 }

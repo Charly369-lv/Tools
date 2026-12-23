@@ -119,7 +119,7 @@ async function api(accion, datos) {
       : await fetch(CFG.url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body, redirect: "follow" });
   } catch (e) { throw new Error("No hay conexión con el servidor. Revisa el internet."); }
   let j;
-  try { j = await r.json(); } catch (e) { throw new Error("El servidor no respondió bien. Revisa que esté implementada la versión 3."); }
+  try { j = await r.json(); } catch (e) { throw new Error("El servidor no respondió bien. Intenta otra vez. Si sigue igual, avisa a informática: «respuesta no válida del servidor»."); }
   if (!j.ok) {
     const m = String(j.error || "Error del servidor");
     if (/^SESION\|/.test(m)) { OP = null; lsDel("diferencias-op"); pantallaLogin(m.slice(7)); throw new Error(m.slice(7)); }
@@ -283,7 +283,7 @@ function abrir(id) {
       ${d.nota ? `<dt>Nota</dt><dd>${esc(d.nota)}</dd>` : ""}
       <dt>Respuesta de quien armó</dt><dd>${respChip(d)}${d.fechaResp ? `<div class="small">${esc(d.respondioNombre || d.respondio)} · ${fecha(d.fechaResp)}</div>` : ""}</dd>
       ${d.foto ? `<dt>Foto del sello</dt><dd><a href="${esc(d.foto)}" target="_blank" rel="noopener">Ver foto</a></dd>` : ""}
-      <dt>el sistema</dt><dd class="small">${esc(d.sistema || d.llegada || "—")}</dd>
+      <dt>Sistema</dt><dd class="small">${esc(d.sistema || d.llegada || "—")}</dd>
     </dl>
     ${pend ? `
     ${d.tipo === "FALTANTE" && !/^OK/.test(d.llegada) ? `<p class="notice bad">La llegada de este envío todavía no está registrada en el sistema (${esc(d.llegada || "sin registrar")}). Los ajustes del faltante esperan a que se registre.</p>` : ""}

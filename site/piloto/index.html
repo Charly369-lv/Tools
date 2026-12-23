@@ -184,10 +184,10 @@ async function api(accion, datos) {
       ? await fetch(CFG.url + (CFG.url.includes("?") ? "&" : "?") + "q=" + encodeURIComponent(body), { method: "GET", redirect: "follow" })
       : await fetch(CFG.url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body, redirect: "follow" });
   } catch (e) {
-    throw new Error("No hay conexión con el servidor. Revisa el internet; si sigue, revisa que la implementación tenga acceso para \"Cualquier persona\".");
+    throw new Error("No hay conexión con el servidor. Revisa el internet e intenta otra vez. Si sigue igual, avisa a informática.");
   }
   let j;
-  try { j = await r.json(); } catch (e) { throw new Error("El servidor no respondió bien. Avisa a sistemas. Detalle técnico: la dirección debe terminar en /exec y el código debe estar implementado como nueva versión."); }
+  try { j = await r.json(); } catch (e) { throw new Error("El servidor no respondió bien. Intenta otra vez. Si sigue igual, avisa a informática: «respuesta no válida del servidor»."); }
   if (!j.ok) {
     const m = String(j.error || "Error del servidor");
     if (/^SESION\|/.test(m)) { OP = null; lsDel("piloto-op"); pantallaLogin(m.slice(7)); throw new Error(m.slice(7)); }

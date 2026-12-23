@@ -257,7 +257,7 @@ $("claveForm").addEventListener("submit", e => { e.preventDefault(); const c = $
     if (!r.ok) throw new Error();
     SOBRE = await r.json();
   } catch (e) {
-    $("stStatus").textContent = "Todavía no están las ventas del sistema. Se generan con la sincronización de cada noche (o con «Run workflow» en GitHub).";
+    $("stStatus").textContent = "Los datos de hoy todavía no llegan. Si siguen sin aparecer en una hora, avisa a informática.";
     $("stStatus").className = "status bad"; return;
   }
   let c = null; try { c = localStorage.getItem("surtido-clave"); } catch (e) {}

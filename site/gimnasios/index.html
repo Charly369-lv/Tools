@@ -547,7 +547,7 @@ $("xls").addEventListener("click", () => {
   add("Para facturar", fs.map(x => ({ "Código de barras": x.barra, "Cantidad": x.u, "Precio unitario": +(x.it.pvp * f).toFixed(2) })), [15, 9, 13]);
   XLSX.writeFile(wb, `${CLI().nombre} - ${SUC} - ${new Date().toISOString().slice(0, 10)}.xlsx`);
 });
-// Para el cliente: hoja lista para importar en su el sistema + ficha con la metadata
+// Para el cliente: hoja lista para importar en su sistema + ficha con la metadata
 $("xlsFit").addEventListener("click", () => {
   const fs = filas().filter(x => x.u > 0); if (!fs.length) return;
   const nom = id => (CF.temas.find(t => t.id === id) || { nombre: "Otros" }).nombre;
@@ -573,7 +573,7 @@ $("xlsFit").addEventListener("click", () => {
     ["3. Revisar que cada columna quede ligada a su campo: Nombre, Código de barras, Precio de venta, Costo, Categoría del producto, Imagen, Proveedores."],
     ["4. Después de importar, marcar los productos como almacenables (con seguimiento de inventario) si su versión del sistema no lo hace por defecto."],
     [""],
-    ["Precios: el precio de venta (list_price) YA INCLUYE IVA. Si en su el sistema el impuesto de venta no está configurado como \"incluido en el precio\", ajústenlo para no cobrar el IVA dos veces."],
+    ["Precios: el precio de venta (list_price) YA INCLUYE IVA. Si en su sistema el impuesto de venta no está configurado como \"incluido en el precio\", ajústenlo para no cobrar el IVA dos veces."],
     ["Costo: PVP menos " + CF.margen + "% de descuento."],
     ["Imágenes: la columna image_1920 trae el enlace a la portada en el servidor de De Museo; el sistema la descarga al importar. Los libros sin enlace quedan sin imagen."],
   ], [110]);

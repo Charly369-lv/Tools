@@ -272,7 +272,7 @@ async function abrir(clave, silencioso) {
     ir("inicio");
   } catch (e) {
     if (silencioso) { lsDel("surtido-clave"); return; }
-    $("claveErr").textContent = e.message === "clave" ? "Clave incorrecta." : e.message === "falta" ? "Todavía no se ha calculado el resurtido. Corre la sincronización en GitHub." : "No se pudieron abrir los datos en este navegador.";
+    $("claveErr").textContent = e.message === "clave" ? "Clave incorrecta." : e.message === "falta" ? "Los datos de hoy todavía no llegan. Si siguen sin aparecer en una hora, avisa a informática." : "No se pudieron abrir los datos en este navegador.";
     $("claveErr").hidden = false;
   }
 }
@@ -442,7 +442,7 @@ function seccionCostos() {
   const B = borrador(), c = costos();
   return `<details class="card" id="costos" ${B ? "open" : ""}><summary>Costos por proveedor (administración)</summary>
     <p class="muted" style="margin-top:8px">Costo puesto en CEDIS como % del precio de venta. Todos empiezan en ${c.def} %. Solo desempata la lista "Por dónde empezar hoy".</p>
-    ${B ? `<p class="notice">Tienes cambios <b>sin publicar</b>: solo se ven en este equipo. Para que cuenten para todos, descarga <b>costos.enc</b> y súbelo a <span class="mono">site/resurtido/</span> en GitHub.</p>` : ""}
+    ${B ? `<p class="notice">Tienes cambios <b>sin publicar</b>: solo se ven en este equipo. Para que cuenten para todos, descarga <b>costos.enc</b> y entrégalo a quien administra las herramientas.</p>` : ""}
     <div class="row"><label class="small" style="font-weight:700">Costo por defecto <input type="number" id="cDef" min="1" max="99" value="${c.def}" style="width:80px"> %</label>
       <button type="button" class="ghost sm" id="cBajar" ${B ? "" : "disabled"}>Descargar costos.enc</button>
       ${B ? `<button type="button" class="ghost sm" id="cDesc">Descartar cambios</button>` : ""}</div>
@@ -463,8 +463,8 @@ function eventosCostos(repintar) {
     let clave = ""; try { clave = localStorage.getItem("surtido-clave") || ""; try { clave = JSON.parse(clave); } catch (e) {} } catch (e) {}
     const sobre = await cifrarJS(costos(), String(clave));
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(sobre)], { type: "application/json" })); a.download = "costos.enc"; a.click();
-    dialogo(`<h2>Sube el archivo a GitHub</h2><p class="muted">Se descargó <b>costos.enc</b>. Súbelo a <span class="mono">site/resurtido/</span> en el repo. Cuando esté publicado, toca <b>Ya lo subí</b> y los cambios contarán para todos.</p>
-      <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="cOk">Todavía no</button><button type="submit">Ya lo subí</button></div>`);
+    dialogo(`<h2>Falta publicar el archivo</h2><p class="muted">Se descargó <b>costos.enc</b>. Entrégalo a quien administra las herramientas para que lo publique. Cuando te confirme, toca <b>Ya se publicó</b> y los cambios contarán para todos.</p>
+      <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="cOk">Todavía no</button><button type="submit">Ya se publicó</button></div>`);
     $("cOk").onclick = () => $("dlg").close();
     $("dlgForm").onsubmit = ev => { ev.preventDefault(); lsDel(BKEY); $("dlg").close(); location.reload(); };
   };

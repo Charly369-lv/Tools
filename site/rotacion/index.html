@@ -245,7 +245,7 @@ async function abrir(clave, silencioso) {
     $("nav").hidden = false; ir(VIEW);
   } catch (e) {
     if (silencioso) return;
-    $("claveErr").textContent = e.message === "clave" ? "Clave incorrecta." : e.message === "falta" ? "Todavía no se ha calculado la rotación. Corre la sincronización en GitHub." : "No se pudieron abrir los datos en este navegador.";
+    $("claveErr").textContent = e.message === "clave" ? "Clave incorrecta." : e.message === "falta" ? "Los datos de hoy todavía no llegan. Si siguen sin aparecer en una hora, avisa a informática." : "No se pudieron abrir los datos en este navegador.";
     $("claveErr").hidden = false;
   }
 }

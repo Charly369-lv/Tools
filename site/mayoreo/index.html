@@ -288,16 +288,21 @@ details.mano summary, #ajustes summary { cursor: pointer; font-weight: 700; padd
           <label>Días sin venta para "no se mueve"<input type="number" id="cfDias" min="15" max="365" value="90"></label>
           <label>Mínimo por título cuando el reporte no trae ventas<input type="number" id="cfMin" min="1" max="20" value="2"></label>
         </div>
-        <div style="display:grid;gap:6px"><h3>Tiendas Walmart</h3><div class="sets">
+        <div style="display:grid;gap:6px"><h3 id="hW"></h3><div class="sets">
           <label>Títulos nuevos sugeridos por tienda<input type="number" id="cfNuevos" min="0" max="200" value="25"></label>
           <label>Unidades por título nuevo<input type="number" id="cfUN" min="1" max="20" value="2"></label>
           <label>Tope de unidades al reponer un título<input type="number" id="cfTopeW" min="1" max="12" value="4"></label>
         </div></div>
-        <div style="display:grid;gap:6px"><h3>Tiendas Paiz y Maxi Despensa</h3><div class="sets">
+        <div style="display:grid;gap:6px"><h3 id="hP"></h3><div class="sets">
           <label>Títulos nuevos sugeridos por tienda<input type="number" id="cfNuevosP" min="0" max="200" value="8"></label>
           <label>Unidades por título nuevo<input type="number" id="cfUNP" min="1" max="20" value="2"></label>
           <label>Tope de unidades al reponer un título<input type="number" id="cfTopeP" min="1" max="12" value="2"></label>
         </div><p class="small-t">Al reponer se manda lo que el título vende en cuatro semanas, hasta el tope. En las demás tiendas solo se sugieren títulos nuevos que ya se venden en otras.</p></div>
+        <div style="display:grid;gap:6px"><h3>Nombre de cada cadena</h3><div class="sets">
+          <label>Tiendas grandes<input type="text" id="cfNomW" style="width:100%;font:inherit;padding:7px 10px;border:2px solid var(--line);border-radius:8px;background:var(--card,#fff);color:var(--ink)" maxlength="30" placeholder="Cadena A"></label>
+          <label>Tiendas medianas<input type="text" id="cfNomP" style="width:100%;font:inherit;padding:7px 10px;border:2px solid var(--line);border-radius:8px;background:var(--card,#fff);color:var(--ink)" maxlength="30" placeholder="Cadena B"></label>
+          <label>Tiendas de descuento<input type="text" id="cfNomM" style="width:100%;font:inherit;padding:7px 10px;border:2px solid var(--line);border-radius:8px;background:var(--card,#fff);color:var(--ink)" maxlength="30" placeholder="Cadena C"></label>
+        </div><p class="small-t">Salen así en pantalla y en el Excel. Se guardan solo en este equipo.</p></div>
         <div style="display:grid;gap:6px"><h3>Lo que la página recuerda de cada tienda</h3><p class="small-t" id="memTxt"></p><div class="row"><button type="button" class="ghost small" id="memBorrar">Borrar lo recordado</button></div></div>
         <div style="display:grid;gap:6px"><h3>Bodegas de donde se puede surtir</h3><div class="locs" id="cfLocs"><span class="muted">Se muestran al abrir las existencias.</span></div></div>
       </div>
@@ -347,10 +352,11 @@ function isoDe(v) {
 }
 const fechaCorta = iso => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("es-GT", { day: "numeric", month: "short", year: "numeric" }); };
 // Formato de tienda: las grandes (su nombre empieza con WM) y las demás
-// Cadena de la tienda: Walmart (W), Paiz (P) o Maxi Despensa (M). Cada cadena tiene su propia lista de aprobados.
-// Maxi Despensa usa los mismos topes que Paiz (tiendas chicas).
+// Cadena de la tienda: grandes (W), medianas (P) o de descuento (M). Cada cadena tiene su propia lista de aprobados.
+// Las de descuento usan los mismos topes que las medianas. El nombre de cada cadena lo escribe el usuario en Ajustes.
 const formato = nombre => { const n = String(nombre || "").trim(); return /^W(M\b|AL)/i.test(n) ? "W" : /^(MD\b|MAXI)/i.test(n) ? "M" : "P"; };
-const FMT_TXT = { W: "tiendas Walmart", P: "tiendas Paiz", M: "tiendas Maxi Despensa" }, FMT_EN = { W: "tiendas Walmart", P: "tiendas Paiz", M: "tiendas Maxi Despensa" };
+const NOMC = k => String((CF.nomC || {})[k] || "").trim() || { W: "Cadena A", P: "Cadena B", M: "Cadena C" }[k];
+const FMT_TXT = k => "tiendas de " + NOMC(k);
 let RES = null, SEL = null, TAB = "sug";
 let ELEG = lsGet("surtido-elegidos", {});   // { tienda: { barra: unidades } } nuevos elegidos a mano
 let FILTRO = "";
@@ -917,7 +923,7 @@ function txtGusto(af) {
 }
 function motivoNuevo(q, fmt) {
   const p = [];
-  if (q.s.v) p.push(`se vende en ${q.s.v} ${FMT_EN[fmt]}`);
+  if (q.s.v) p.push(`se vende en ${q.s.v} ${FMT_TXT(fmt)}`);
   if (q.o.v) p.push(`${q.s.v ? "y en" : "se vende en"} ${q.o.v} tiendas de otras cadenas`);
   if (!p.length) p.push("todavía sin ventas vistas en otras tiendas");
   if (q.s.p) p.push(`parado en ${q.s.p}`);
@@ -1164,7 +1170,7 @@ function pintarDetalle() {
     head = `<tr><th style="width:42px"></th><th>Título</th><th class="n">Nuestra existencia</th><th class="hide-sm">Por bodega</th><th class="hide-sm">En tiendas de su formato</th><th class="n">Mandar</th></tr>`;
     body = `<tr><td colspan="6" style="background:var(--soft)"><div class="row">
         <input type="search" id="filtro" placeholder="Buscar título, autor o editorial" value="${esc(FILTRO)}" style="flex:1;min-width:180px">
-        <span class="small-t">${t.manual ? "Selección hecha a mano." : `Sugerencia automática: hasta ${t.nN} de los mejor calificados para ${FMT_TXT[t.fmt]}.`} Ordenados por cómo se venden en tiendas del mismo formato.</span>
+        <span class="small-t">${t.manual ? "Selección hecha a mano." : `Sugerencia automática: hasta ${t.nN} de los mejor calificados para ${FMT_TXT(t.fmt)}.`} Ordenados por cómo se venden en tiendas del mismo formato.</span>
         ${t.manual ? '<button type="button" class="ghost small" data-reset="1">Volver a la sugerencia automática</button>' : ""}</div></td></tr>` +
       lista.slice(0, 300).map(c => {
         const n = t.elegidos.get(c.a.barra) || 0;
@@ -1238,6 +1244,15 @@ for (const [id, k] of [["cfMin", "min"], ["cfDias", "dias"], ["cfNuevos", "nuevo
   $(id).addEventListener("change", () => { const v = Math.max(+$(id).min, Math.min(+$(id).max, Math.round(+$(id).value || 0))); $(id).value = v; CF[k] = v; lsSet("surtido-ajustes", CF); recalcular(); });
 }
 
+// Nombre de cada cadena: dos cadenas no pueden llamarse igual, porque se perdería una columna del Excel
+function pintarCadenas() { $("hW").textContent = "Tiendas de " + NOMC("W"); $("hP").textContent = `Tiendas de ${NOMC("P")} y ${NOMC("M")}`; }
+for (const k of ["W", "P", "M"]) {
+  const el = $("cfNom" + k); el.value = (CF.nomC || {})[k] || "";
+  el.addEventListener("change", () => { const v = el.value.trim(); if (v && ["W", "P", "M"].some(o => o !== k && NOMC(o).toLowerCase() === v.toLowerCase())) { el.value = (CF.nomC || {})[k] || ""; return; }
+    CF.nomC = Object.assign({}, CF.nomC, { [k]: v }); lsSet("surtido-ajustes", CF); pintarCadenas(); recalcular(); });
+}
+pintarCadenas();
+
 // ---------------------------------------------------------------- Excel
 function filasSug(t) {
   return t.sug.map(x => ({ "Tienda": t.tienda, "Nombre tienda": t.nombre, "Tipo": x.tipo, "Item Nbr": x.r?.item || "", "Código de barras": x.a.barra, "PLU": x.a.plu,
@@ -1273,9 +1288,12 @@ function libro(ts) {
   const eq = new Map();
   for (const r of WM) if (!eq.has(r.item)) { const id = identificar(r); eq.set(r.item, { "Item Nbr": r.item, "Descripción en tienda": r.desc, "Código de barras": id.a?.barra || "", "PLU": id.a?.plu || "", "Título aprobado": id.a?.titulo || "", "Identificado": id.como }); }
   add("Equivalencias", [...eq.values()], [11, 26, 15, 9, 44, 18]);
-  if (PF) add("Aprobados por cadena", APX.map(a => { const e = PF.get(a.barra) || { W: new Set(), P: new Set(), M: new Set() }, si = k => aprobadoEn(a.barra, k) ? "Sí" : "";
-    return { "Título": a.titulo, "Código": a.barra, "PLU": a.plu || "", "Tiendas Walmart con el título": e.W.size, "Tiendas Paiz con el título": e.P.size, "Tiendas Maxi Despensa con el título": e.M.size,
-      "Walmart": si("W"), "Paiz": si("P"), "Maxi Despensa": si("M"), "Estado en el portal": { A: "Activo", I: "Inactivo" }[estadoPortal(a)] || (ARTB.size ? "No aparece" : "") }; }).sort((x, y) => y["Tiendas Walmart con el título"] - x["Tiendas Walmart con el título"] || y["Tiendas Paiz con el título"] - x["Tiendas Paiz con el título"]), [44, 15, 9, 12, 12, 12, 9, 9, 11, 14]);
+  if (PF) {
+    const col = k => `Tiendas de ${NOMC(k)} con el título`;
+    add("Aprobados por cadena", APX.map(a => { const e = PF.get(a.barra) || { W: new Set(), P: new Set(), M: new Set() }, si = k => aprobadoEn(a.barra, k) ? "Sí" : "";
+      return { "Título": a.titulo, "Código": a.barra, "PLU": a.plu || "", [col("W")]: e.W.size, [col("P")]: e.P.size, [col("M")]: e.M.size,
+        [NOMC("W")]: si("W"), [NOMC("P")]: si("P"), [NOMC("M")]: si("M"), "Estado en el portal": { A: "Activo", I: "Inactivo" }[estadoPortal(a)] || (ARTB.size ? "No aparece" : "") }; }).sort((x, y) => y[col("W")] - x[col("W")] || y[col("P")] - x[col("P")]), [44, 15, 9, 12, 12, 12, 9, 9, 11, 14]);
+  }
   return wb;
 }
 const fechaArchivo = () => new Date().toISOString().slice(0, 10);
