@@ -146,6 +146,15 @@ details.mano summary, #ajustes summary { cursor: pointer; font-weight: 700; padd
 .tema i { display: block; height: 10px; border-radius: 5px; background: var(--navy); }
 .tema i.cad { background: var(--line); margin-top: 3px; }
 .stores label.on .small-t { color: var(--on-navy); opacity: .85; background: none; }
+#prImp { display: none; }
+@media print {
+  @page { size: letter landscape; margin: 12mm; }
+  body.imprime-pr { background: #fff; color: #111; }
+  body.imprime-pr header, body.imprime-pr main .inner > :not(#prImp) { display: none !important; }
+  body.imprime-pr #prImp { display: block; font-size: 10px; }
+  #prImp section + section { break-before: page; } #prImp h2 { font-size: 18px; } #prImp h3 { margin: 12px 0 4px; color: #111; }
+  #prImp table { font-size: 9px; } #prImp th { position: static; white-space: normal; font-size: 9px; background: #fff; color: #111; } #prImp td, #prImp th { padding: 3px 5px; border-bottom: 1px solid #ccc; } #prImp tr { break-inside: avoid; }
+}
 </style>
 <style>
 .man-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 14px 6px 10px; margin-left: auto; border: 1.5px solid rgba(242,189,60,.75); border-radius: 999px;
@@ -248,6 +257,33 @@ details.mano summary, #ajustes summary { cursor: pointer; font-weight: 700; padd
       <tbody id="pcBody"></tbody>
     </table></div>
   </section>
+
+  <!-- Propuestas de títulos nuevos para aprobación -->
+  <section class="card" id="pr" hidden>
+    <div class="row" style="justify-content:space-between">
+      <h2>Proponer títulos nuevos</h2>
+      <div class="row"><button type="button" id="prGo">Preparar propuesta</button>
+        <button type="button" class="ghost" id="prXls" hidden>Excel para el comprador</button>
+        <button type="button" class="ghost" id="prPdf" hidden>Imprimir o guardar PDF</button></div>
+    </div>
+    <p class="muted" id="prNota">Arma una lista corta para cada cadena con libros nuestros que todavía no tiene aprobados. Por cada uno que entra, propone uno que sale. Nada se envía solo.</p>
+    <div id="prCuerpo" hidden style="display:grid;gap:14px">
+      <div class="tabs" id="prTabs"></div>
+      <div class="sets" id="prSets">
+        <label>Títulos que se proponen<input type="number" id="prN" min="1" max="40"></label>
+        <label>De esos, máximo de apuestas (%)<input type="number" id="prPct" min="0" max="50"></label>
+        <label>Tiendas para la prueba<input type="number" id="prT" min="1" max="40"></label>
+        <label>Unidades por tienda<input type="number" id="prU" min="1" max="10"></label>
+      </div>
+      <p id="prRes" class="muted"></p>
+      <h3>Entran</h3>
+      <div class="tbl"><table><thead><tr><th>Proponer</th><th>Título</th><th>Por qué</th><th>Tiendas de prueba</th><th class="n">Unidades</th><th class="n">Disponible</th></tr></thead><tbody id="prIn"></tbody></table></div>
+      <h3>Salen a cambio</h3>
+      <div class="tbl"><table><thead><tr><th>Título</th><th>Por qué</th><th class="n">Unidades en piso</th></tr></thead><tbody id="prOut"></tbody></table></div>
+      <p class="small-t">«Probado» se vende bien en nuestras tiendas o en otra cadena. «Apuesta» se parece a algo que esa cadena ya vende y ha tenido poca visibilidad. «Disponible» es lo que hay en bodega después de guardar cuatro semanas de venta para nuestras tiendas; no sale en el archivo del comprador. No se proponen infantiles. Si quitas un título, entra el siguiente de la lista.</p>
+    </div>
+  </section>
+  <div id="prImp" aria-hidden="true"></div>
 
   <!-- Ritmo de venta por tienda -->
   <section class="card" id="rt" hidden>
@@ -385,6 +421,7 @@ async function abrirExistencias(clave, silencioso) {
     abrirTiendas(clave);
     abrirRitmo(clave);
     abrirArticulos(clave);
+    abrirPropuestas(clave);
   } catch (e) {
     if (!silencioso) { $("stErr").textContent = e.message === "clave" ? "Clave incorrecta. Revísala e intenta de nuevo." : "No se pudieron abrir las existencias en este navegador."; $("stErr").hidden = false; }
     $("claveForm").hidden = false;
@@ -1296,6 +1333,174 @@ function libro(ts) {
   }
   return wb;
 }
+// ---------------------------------------------------------------- proponer títulos nuevos (propuestas.enc): lista corta por cadena, uno entra y uno sale
+let PROP = null, PRR = null, PRK = "W";
+const PR_DEF = { W: { n: 20, pct: 25, t: 6, u: 3 }, P: { n: 10, pct: 25, t: 8, u: 2 }, M: { n: 8, pct: 25, t: 1, u: 2 } }, PR_SEM = 12;
+const prCfg = k => Object.assign({}, PR_DEF[k], (CF.prop || {})[k]);
+let PRNO = lsGet("surtido-propuesta-no", {});      // títulos desmarcados a mano, por cadena
+async function abrirPropuestas(clave) {
+  try {
+    const r = await fetch("propuestas.enc?t=" + Date.now(), { cache: "no-store" }); if (!r.ok) return;
+    const s = await r.json();
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(clave), "PBKDF2", false, ["deriveKey"]);
+    const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64(s.s), iterations: s.it, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    PROP = JSON.parse(await new Response(new Blob([await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(s.iv) }, key, b64(s.d))]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+    PROP.x = Object.entries(PROP.p).map(([barra, f]) => { const o = { barra }; PROP.c.forEach((n, i) => o[n] = f[i]); return o; });
+    $("pr").hidden = false;
+  } catch (e) { PROP = null; }
+}
+const prTit = t => String(t || "").replace(/^([^,()]+), (EL|LA|LOS|LAS|UN|UNA)(?=$|[\s.(])/, "$2 $1").replace(/^PREVENTA\s+/, "").replace(/\(([^)]*)$/, "").trim();
+// Para saber si es la misma obra en otra edición no cuentan los paréntesis (salvo el tomo) ni la letra de la serie de bolsillo
+const prObra = t => familia(prTit(t).replace(/\(([^)]*)\)/g, (m, d) => /TOMO|VOL|LIBRO|#/.test(d) && /\d/.test(d) ? " " + d.match(/\d+/)[0] + " " : " ").replace(/\.?\s+SERIE [A-Z]$/, ""));
+// Mismo autor y casi las mismas palabras: es la misma obra con el título escrito de otra forma (los tomos numerados no cuentan)
+const prCasi = (f, g) => { if (f === g) return true; if (/#/.test(f + g)) return false; const a = new Set(f.split(" ")), b = new Set(g.split(" ")), n = [...a].filter(x => b.has(x)).length; return Math.min(a.size, b.size) > 1 && n / (a.size + b.size - n) >= 0.5; };
+const PEDIDO = /DIARIO DE GREG/;                    // entra solo cuando lo pide el comprador: ni se propone ni se propone retirarlo
+const GEN_AUT = /^(SIN AUTOR|VARIOS|V\.?V|ANONIMO|S\/)/;
+const prAut = s => String(s || "").split(" / ").map(x => x.trim()).filter(x => x && !GEN_AUT.test(x));
+const prLog = (x, tope) => Math.min(1, Math.log(1 + Math.max(0, x)) / Math.log(1 + tope));
+const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+function prCadenas() {
+  // Lo que cada cadena tiene o tuvo, y lo que vendió en 26 semanas por autor, serie y tema
+  const K = {}; for (const k of ["W", "P", "M"]) K[k] = { ts: new Map(), pres: new Map(), fam: new Set(), obras: new Set(), aut: new Map(), ser: new Map(), tem: new Map(), tit: new Map(), tomos: new Set(), u: 0, pr: [] };
+  const suma = (m, c, n) => { if (c) m.set(c, (m.get(c) || 0) + n); };
+  const pluDe = r => { const it = ART && ART.i && ART.i[r.item]; return (it && it[0]) || ""; };
+  const visto = (tienda, plu, barra) => { const c = K[formato(nombreTienda(tienda))]; for (const id of [plu && "p" + plu, barra]) if (id) { if (!c.pres.has(id)) c.pres.set(id, new Set()); c.pres.get(id).add(tienda); } return c; };
+  for (const x of RIT.x) {
+    const c = visto(x.tienda, x.plu, barraDeFila(x)), y = PROP.y[x.plu], u = x.u13 + x.p13;
+    if (!c.ts.has(x.tienda)) c.ts.set(x.tienda, { u: 0, tem: new Map() });
+    if (!y) continue;                                   // incienso, agendas y demás no cuentan aquí
+    const [tit, aut, , tema, serie, tomo] = y, T = c.ts.get(x.tienda);
+    T.u += u; suma(T.tem, tema, u); c.u += u; suma(c.tem, tema, u); suma(c.ser, serie, u); suma(c.tit, x.plu, u);
+    prAut(aut).forEach(a => suma(c.aut, a, u)); c.fam.add(prObra(tit)); prAut(aut).forEach(a => c.obras.add(a + "|" + prObra(tit))); if (serie && tomo) c.tomos.add(serie + "|" + tomo);
+  }
+  for (const r of WM) { const plu = pluDe(r), c = visto(r.tienda, plu, barraDeFila(r)), y = PROP.y[plu]; if (y) { c.fam.add(prObra(y[0])); prAut(y[1]).forEach(a => c.obras.add(a + "|" + prObra(y[0]))); if (y[4] && y[5]) c.tomos.add(y[4] + "|" + y[5]); } if ((r.u13 || 0) > 0 && y && +y[6] > 0) c.pr.push(+y[6]); }
+  for (const c of Object.values(K)) { c.fam.delete(""); c.pr.sort((a, b) => a - b); c.p90 = c.pr.length > 20 ? c.pr[Math.floor(c.pr.length * 0.9)] : 0; }
+  return K;
+}
+function prSalen(k, n) {
+  // Lo que más estorba: títulos parados en la mayoría de las tiendas donde están y que ya tuvieron tiempo de venderse
+  const m = new Map();
+  for (const r of WM) {
+    if (formato(nombreTienda(r.tienda)) !== k || !(r.oh > 0)) continue;
+    const it = ART && ART.i && ART.i[r.item]; if (it && it[2] === "I") continue;
+    const id = identificar(r), a = id.a, plu = (a && a.plu) || (it && it[0]) || "", y = PROP.y[plu];
+    if (!y && !a) continue;
+    const tema = (y && y[3]) || temaDe(a); if (/^infantil/i.test(tema) || PEDIDO.test(normTxt((y ? y[0] + " " + y[4] : a.titulo)))) continue;
+    let e = m.get(r.item); if (!e) m.set(r.item, e = { item: r.item, plu, barra: a ? a.barra : barraDeFila(r), titulo: y ? prTit(y[0]) : a.titulo, tema, t: 0, p: 0, oh: 0, u: 0, jov: 0 });
+    const st = estado(r, a); e.t++; e.oh += r.oh; e.u += r.u13 || 0; if (st.viejo) e.p++; if (st.prueba) e.jov++;
+  }
+  return [...m.values()].filter(e => e.p >= Math.max(1, e.t * 0.5) && !e.jov && e.u <= e.t * 0.5)
+    .sort((a, b) => b.p / b.t * Math.sqrt(b.oh) - a.p / a.t * Math.sqrt(a.oh) || a.u - b.u).slice(0, n);
+}
+function prCalcular() {
+  const K = prCadenas(), nt = PROP.nt, out = {}, usado = new Map();
+  const esta = (c, x) => Math.max((c.pres.get("p" + x.plu) || new Set()).size, (c.pres.get(x.barra) || new Set()).size);
+  for (const k of ["W", "P", "M"]) {
+    const c = K[k], cf = prCfg(k), nT = Math.min(cf.t, c.ts.size), no = PRNO[k] || {};
+    if (!c.ts.size || !c.u) { out[k] = null; continue; }
+    const temas = [...c.tem.values()].reduce((s, u) => s + u, 0) || 1, necesita = Math.ceil(nT * cf.u * 1.5);
+    let cand = [];
+    for (const x of PROP.x) {
+      if (esta(c, x) >= PF_MIN[k] || (PF && aprobadoEn(x.barra, k)) || estadoPortal(x) === "I") continue;
+      const tit = prTit(x.titulo), f = prObra(x.titulo); if (!f || c.fam.has(f) || PEDIDO.test(x.serie + " " + tit)) continue;
+      if (c.p90 && x.pvp > c.p90 * 1.5) continue;
+      if (prAut(x.autor).some(a => [...c.obras].some(o => o.startsWith(a + "|") && prCasi(f, o.slice(a.length + 1))))) continue;
+      const guarda = Math.ceil(x.v13 / 13 * 4), disp = x.may + Math.max(0, x.bod - guarda) - (usado.get(x.barra) || 0);
+      if (disp < necesita) continue;
+      const parte = (c.tem.get(x.tema) || 0) / temas, uS = x.serie ? c.ser.get(x.serie) || 0 : 0;
+      const [aN, uA] = prAut(x.autor).map(a => [a, c.aut.get(a) || 0]).sort((a, b) => b[1] - a[1])[0] || ["", 0];
+      const otras = ["W", "P", "M"].filter(q => q !== k).map(q => ({ q, u: K[q].tit.get(x.plu) || 0 })).sort((a, b) => b.u - a.u)[0];
+      const uO = otras.u;
+      if (parte < 0.01 && uA + uS < 5 && uO < 10) continue;       // nada parecido se vende ahí
+      const probado = (x.vendieron >= Math.ceil(nt * 0.66) && x.v13 >= nt * 0.75) || uO >= 15;
+      const pocaVista = x.tiendas <= nt * 0.66 || x.entiendas <= nt || (x.dias != null && x.dias <= 90);
+      const apuesta = !probado && pocaVista && x.v26 > 0 && uA + uS >= 8;
+      if (!probado && !apuesta) continue;
+      const sT = Math.max(0.5, Math.min(1.3, 0.6 + parte * 3)), sP = c.p90 && x.pvp > c.p90 ? 0.7 : 1;
+      cand.push({ ...x, titulo: tit, fam: f, tipo: probado ? "Probado" : "Apuesta", disp, uA, aN, uS, uO, qO: otras.q, parte, caro: sP < 1,
+        pts: (0.45 * prLog(x.v13, 100) + 0.3 * prLog(Math.max(uA, uS), 150) + 0.35 * prLog(uO, 150)) * sT * sP });
+    }
+    cand.sort((a, b) => b.pts - a.pts || b.v13 - a.v13);
+    // Variedad: no más de 2 del mismo autor o serie ni más del 35 % de un tema; de una serie, primero el tomo que toca
+    const max = { a: 2, t: Math.max(2, Math.ceil(cf.n * 0.35)) }, cA = new Map(), cT = new Map(), fams = new Set(), nAp = Math.floor(cf.n * cf.pct / 100), sel = [];
+    const tomos = new Set(c.tomos);
+    const cabe = x => {
+      if (fams.has(x.fam) || no[x.barra] || sel.some(s => s.autor === x.autor && prCasi(s.fam, x.fam))) return false;
+      const ks = [...prAut(x.autor), x.serie].filter(Boolean);
+      if (ks.some(q => (cA.get(q) || 0) >= max.a) || (cT.get(x.tema) || 0) >= max.t) return false;
+      if (x.serie && +x.tomo > 1 && !tomos.has(x.serie + "|" + (+x.tomo - 1))) return false;
+      return true;
+    };
+    const mete = x => { sel.push(x); fams.add(x.fam); new Set([...prAut(x.autor), x.serie].filter(Boolean)).forEach(q => cA.set(q, (cA.get(q) || 0) + 1)); cT.set(x.tema, (cT.get(x.tema) || 0) + 1); if (x.serie && x.tomo) tomos.add(x.serie + "|" + x.tomo); };
+    const llena = (tipo, tope) => { let n = 0; for (let v = 0; v < 3; v++) for (const x of cand) { if (n >= tope || sel.length >= cf.n) return n; if (x.tipo === tipo && !sel.includes(x) && cabe(x)) { mete(x); n++; } } return n; };
+    const ap = llena("Apuesta", nAp); llena("Probado", cf.n - ap);
+    sel.sort((a, b) => (a.tipo === b.tipo ? 0 : a.tipo === "Probado" ? -1 : 1) || b.pts - a.pts);
+    for (const x of sel) {
+      // Tiendas de prueba: las que más venden ese tema
+      x.ts = [...c.ts].map(([t, g]) => ({ t, s: (g.tem.get(x.tema) || 0) + g.u * 0.1 })).sort((a, b) => b.s - a.s).slice(0, nT).map(q => nombreTienda(q.t));
+      x.un = nT * cf.u; usado.set(x.barra, (usado.get(x.barra) || 0) + Math.ceil(x.un * 1.5));
+      const e = [];
+      if (x.uO >= 10) e.push(`Ya se vende en ${NOMC(x.qO)}: ${x.uO} unidades en 26 semanas`);
+      if (x.uS >= 10) e.push(`de la serie ${x.serie} se vendieron ${x.uS} unidades en 26 semanas en esta cadena`);
+      else if (x.uA >= 10) e.push(`del mismo autor se vendieron ${x.uA} unidades en 26 semanas en esta cadena`);
+      if (x.vendieron) e.push(`se vendió en ${x.vendieron} de ${nt} librerías nuestras en 26 semanas`);
+      if (x.parte >= 0.05) e.push(`su tema es el ${Math.round(x.parte * 100)} % de lo que vende la cadena en libros`);
+      x.ev = e.join("; "); x.ev = x.ev.charAt(0).toUpperCase() + x.ev.slice(1) + ".";
+    }
+    out[k] = { sel, sale: prSalen(k, sel.length), cf, nT, cand: cand.length, no: Object.keys(no).length };
+  }
+  PRR = out;
+}
+function prPintar() {
+  if (!PRR) return;
+  if (!PRR[PRK]) PRK = ["W", "P", "M"].find(k => PRR[k]) || "W";
+  const R = PRR[PRK]; $("prCuerpo").hidden = !R; $("prXls").hidden = $("prPdf").hidden = !R; $("prGo").textContent = "Volver a calcular";
+  if (!R) { $("prNota").textContent = "Los datos de ventas todavía no llegan. Si siguen sin aparecer en una hora, avisa a informática."; return; }
+  $("prTabs").innerHTML = ["W", "P", "M"].filter(k => PRR[k]).map(k => `<button type="button" data-prk="${k}" aria-pressed="${k === PRK}">${esc(NOMC(k))} (${PRR[k].sel.length})</button>`).join("");
+  const c = prCfg(PRK); $("prN").value = c.n; $("prPct").value = c.pct; $("prT").value = c.t; $("prU").value = c.u;
+  const ap = R.sel.filter(x => x.tipo === "Apuesta").length, sinN = !Object.values(CF.nomC || {}).some(Boolean);
+  $("prRes").innerHTML = `${plural(R.sel.length, "título entra", "títulos entran")} (${plural(R.sel.length - ap, "probado", "probados")} y ${plural(ap, "apuesta", "apuestas")}) y ${plural(R.sale.length, "sale", "salen")}. La prueba dura ${PR_SEM} semanas.` +
+    (R.sel.length < c.n ? ` Se pidieron ${c.n}: no hay más libros con existencia suficiente que se parezcan a lo que esta cadena vende.` : "") +
+    (R.no ? ` Quitaste ${R.no} a mano. <button type="button" class="ghost small" id="prVolver">Volver a incluirlos</button>` : "") +
+    (sinN ? " <b>Antes de mandar el archivo, escribe el nombre de cada cadena en Ajustes.</b>" : "");
+  $("prIn").innerHTML = R.sel.map(x => `<tr><td><input type="checkbox" checked data-prno="${esc(x.barra)}" aria-label="Proponer ${esc(x.titulo)}" style="width:20px;height:20px"></td>
+    <td><span class="chip ${x.tipo === "Probado" ? "c-new" : "c-sin"}">${x.tipo}</span> <b>${esc(x.titulo)}</b><div class="small-t">${esc([x.autor, x.sello].filter(Boolean).join(", "))}. PLU <span class="mono">${esc(x.plu)}</span>, Q\u00a0${numTxt(x.pvp)}${x.caro ? ". Precio más alto de lo que suele vender esta cadena" : ""}</div><div class="small-t">${esc(x.tema)}</div></td>
+    <td class="from">${esc(x.ev)}</td><td class="from">${esc(x.ts.join(", "))}</td><td class="n big">${x.un}</td><td class="n">${x.disp}</td></tr>`).join("") || `<tr><td colspan="6" class="muted">No hay títulos que cumplan las reglas.</td></tr>`;
+  $("prOut").innerHTML = R.sale.map(x => `<tr><td><b>${esc(x.titulo)}</b><div class="small-t">Item <span class="mono">${esc(x.item)}</span>${x.plu ? `, PLU <span class="mono">${esc(x.plu)}</span>` : ""}</div></td><td class="from">${esc(prPorqueSale(x))}</td><td class="n">${x.oh}</td></tr>`).join("") || `<tr><td colspan="3" class="muted">No hay títulos parados para cambiar.</td></tr>`;
+}
+const prPorqueSale = x => `Sin venta en ${CF.dias} días o más en ${x.t === 1 ? "la única tienda" : `${x.p} de las ${x.t} tiendas`} donde está; ${x.u ? plural(x.u, "unidad vendida", "unidades vendidas") : "ninguna venta"} en 13 semanas.`;
+const PR_NOTA = $("prNota").textContent;
+const PR_REGLA = `Prueba de ${PR_SEM} semanas. Si al terminar un título no se vendió en al menos la mitad de las tiendas de prueba, lo retiramos.`;
+function prEntra(k) { return PRR[k].sel.map((x, i) => ({ "No.": i + 1, "Título": x.titulo, "Autor": GEN_AUT.test(x.autor) ? "" : x.autor, "Editorial": x.sello, "Código de barras": x.barra, "PLU": x.plu, "Tema": x.tema, "Precio de venta Q": x.pvp,
+  "Tipo": x.tipo === "Probado" ? "Venta comprobada" : "A prueba", "Por qué lo proponemos": x.ev, "Tiendas": x.ts.join(", "), "Unidades por tienda": prCfg(k).u, "Unidades en total": x.un, "Aprobado (sí o no)": "", "Comentario": "" })); }
+function prSale(k) { return PRR[k].sale.map((x, i) => ({ "No.": i + 1, "Título": x.titulo, "Item Nbr": x.item, "Código de barras": x.barra, "Por qué sale": prPorqueSale(x), "Tiendas donde está": x.t, "Unidades en piso": x.oh, "Aprobado (sí o no)": "" })); }
+$("prGo").addEventListener("click", () => {
+  if (!APX.length) { $("prNota").innerHTML = "<b>Sube primero la lista de aprobados (paso 2).</b> Hace falta para no proponer algo que ya está aprobado."; return; }
+  if (!RIT || !WM.length) { $("prNota").textContent = "Los datos de ventas todavía no llegan. Si siguen sin aparecer en una hora, avisa a informática."; return; }
+  $("prNota").textContent = PR_NOTA; prCalcular(); prPintar();
+});
+$("prTabs").addEventListener("click", e => { const b = e.target.closest("[data-prk]"); if (b) { PRK = b.dataset.prk; prPintar(); } });
+for (const [id, q] of [["prN", "n"], ["prPct", "pct"], ["prT", "t"], ["prU", "u"]]) $(id).addEventListener("change", () => {
+  const e = $(id), v = Math.max(+e.min, Math.min(+e.max, Math.round(+e.value || 0)));
+  CF.prop = Object.assign({}, CF.prop, { [PRK]: Object.assign({}, prCfg(PRK), { [q]: v }) }); lsSet("surtido-ajustes", CF); prCalcular(); prPintar();
+});
+$("prIn").addEventListener("change", e => { const b = e.target.closest("[data-prno]"); if (!b) return; (PRNO[PRK] = PRNO[PRK] || {})[b.dataset.prno] = 1; lsSet("surtido-propuesta-no", PRNO); prCalcular(); prPintar(); });
+$("prRes").addEventListener("click", e => { if (e.target.id === "prVolver") { delete PRNO[PRK]; lsSet("surtido-propuesta-no", PRNO); prCalcular(); prPintar(); } });
+$("prXls").addEventListener("click", async () => {
+  await window.excelListo;
+  const wb = XLSX.utils.book_new(), hoja = (n, f, w) => { const ws = XLSX.utils.json_to_sheet(f.length ? f : [{ "": "Sin títulos" }]); ws["!cols"] = w.map(x => ({ wch: x })); XLSX.utils.book_append_sheet(wb, ws, n.replace(/[\\/?*[\]:]/g, " ").slice(0, 31)); };
+  const ks = ["W", "P", "M"].filter(k => PRR[k]);
+  hoja("Resumen", ks.map(k => ({ "Cadena": NOMC(k), "Títulos que entran": PRR[k].sel.length, "Títulos que salen": PRR[k].sale.length, "Tiendas de prueba por título": PRR[k].nT, "Unidades por tienda": prCfg(k).u, "Condición": PR_REGLA })), [22, 18, 18, 26, 19, 110]);
+  for (const k of ks) { hoja("Entran " + NOMC(k), prEntra(k), [5, 44, 28, 18, 16, 9, 30, 16, 17, 90, 70, 18, 16, 18, 24]); hoja("Salen " + NOMC(k), prSale(k), [5, 44, 12, 16, 80, 18, 16, 18]); }
+  XLSX.writeFile(wb, `Propuesta_titulos_${fechaArchivo()}.xlsx`);
+});
+$("prPdf").addEventListener("click", () => {
+  const tabla = (f, cols) => f.length ? `<table><thead><tr>${cols.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${f.map(r => `<tr>${cols.map(c => `<td>${esc(r[c])}</td>`).join("")}</tr>`).join("")}</tbody></table>` : "<p>Sin títulos.</p>";
+  $("prImp").innerHTML = ["W", "P", "M"].filter(k => PRR[k]).map(k => `<section><h2>Propuesta de títulos nuevos para ${esc(NOMC(k))}</h2><p>De Museo, ${esc(hoy())}. ${esc(PR_REGLA)}</p><h3>Entran</h3>${tabla(prEntra(k), ["No.", "Título", "Autor", "Código de barras", "Precio de venta Q", "Tipo", "Por qué lo proponemos", "Tiendas", "Unidades en total"])}<h3>Salen a cambio</h3>${tabla(prSale(k), ["No.", "Título", "Item Nbr", "Por qué sale", "Unidades en piso"])}</section>`).join("");
+  document.body.classList.add("imprime-pr"); window.print();
+});
+window.addEventListener("afterprint", () => { document.body.classList.remove("imprime-pr"); $("prImp").innerHTML = ""; });
+
 const fechaArchivo = () => new Date().toISOString().slice(0, 10);
 $("xlsAll").addEventListener("click", () => XLSX.writeFile(libro(RES.tiendas), `Surtido_todas_${fechaArchivo()}.xlsx`));
 $("xlsOne").addEventListener("click", () => { const t = RES.tiendas.find(x => x.tienda === SEL); if (t) XLSX.writeFile(libro([t]), `Surtido_${(t.nombre || t.tienda).replace(/[^\w]+/g, "_")}_${fechaArchivo()}.xlsx`); });
