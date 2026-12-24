@@ -320,57 +320,72 @@ def construir(cr, nombre, cfg):
     if False:
         D("SIN columna de existencia; no se envía", nombre)
         return None, puestas
-    # Paso 5: fechas
-    menu.evaluate("() => setMenu(5)")
-    cr.wait_for_timeout(4000)
-    clic_izq("Time Range 1", "Time Range 1")
-    cr.wait_for_timeout(6000)
-    expande(cr, "F1000010_frame", "Expand('FuzzyF1000010','Fuzzy','',1)")
-    cr.wait_for_timeout(7000)
-    doble(cr, "F1000010_frame", cfg["tiempo"])
-    cr.wait_for_timeout(3000)
-    # Paso 4: tiendas
-    menu.evaluate("() => setMenu(4)")
-    cr.wait_for_timeout(4000)
-    clic_izq("Store Groups", "Stores")
-    cr.wait_for_timeout(6000)
-    expande(cr, "F101025_frame", "Expand('DSS0F101025','DSS0','',1)")
-    cr.wait_for_timeout(7000)
-    try:
-        D("PASO TIENDAS izquierda:", " ; ".join(x.strip() for x in (marco(cr, "Bot_Wiz_Left", "Store Groups").inner_text("body") or "").splitlines() if x.strip())[:600])
-    except Exception:
-        pass
-    doble(cr, "F101025_frame", "• All Stores")
-    cr.wait_for_timeout(3000)
-    # Paso 3: departamentos
-    menu.evaluate("() => setMenu(3)")
-    cr.wait_for_timeout(4000)
-    clic_izq("Acct Depts", "Acct Depts")
-    cr.wait_for_timeout(7000)
-    expande(cr, "F1010124_frame", "Expand('D3commaD53commaD73F1010124','D3commaD53commaD73','',1)")
-    cr.wait_for_timeout(7000)
-    for dep in ("03 STATIONERY AND BOOKS", "53 CARDS / BOOKS / MAGAZINES", "73 BOOKS/MAGAZINES/SUB DEPARTMENT"):
-        doble(cr, "F1010124_frame", dep)
-        cr.wait_for_timeout(2500)
-    # Paso 7: enviar en formato de texto
-    menu.evaluate("() => setMenu(7)")
-    cr.wait_for_timeout(8000)
-    # El resumen debe traer todo lo elegido: con la página lenta las selecciones pueden quedar vacías y no se debe enviar así
-    resumen, faltan = "", ["resumen"]
-    for _ in range(10):
-        sw = nm(cr, "SubmitWindow")
-        try:
-            resumen = " ".join((sw.inner_text("body") or "").split()) if sw else ""
-        except Exception:
-            resumen = ""
-        esperado = {"país": "Country Is Like GT", "tiendas": "All Stores", "fechas": cfg["tiempo"].lstrip("• ").strip(),
-                    "depto 03": "03 STATIONERY", "depto 53": "53 CARDS", "depto 73": "73 BOOKS"}
-        esperado.update({"columna " + c: c.lstrip("• ").strip() for c in puestas})
-        faltan = [k for k, v in esperado.items() if v not in resumen]
-        if not faltan:
-            break
+    def paso_fechas(solo=None):
+        menu.evaluate("() => setMenu(5)")
+        cr.wait_for_timeout(4000)
+        clic_izq("Time Range 1", "Time Range 1")
+        cr.wait_for_timeout(6000)
+        expande(cr, "F1000010_frame", "Expand('FuzzyF1000010','Fuzzy','',1)")
+        cr.wait_for_timeout(7000)
+        doble(cr, "F1000010_frame", cfg["tiempo"])
         cr.wait_for_timeout(3000)
-    D("RESUMEN", nombre, ":", resumen[:1500])
+
+    def paso_tiendas(solo=None):
+        menu.evaluate("() => setMenu(4)")
+        cr.wait_for_timeout(4000)
+        clic_izq("Store Groups", "Stores")
+        cr.wait_for_timeout(6000)
+        expande(cr, "F101025_frame", "Expand('DSS0F101025','DSS0','',1)")
+        cr.wait_for_timeout(7000)
+        doble(cr, "F101025_frame", "• All Stores")
+        cr.wait_for_timeout(3000)
+
+    DEPTOS = {"depto 03": "03 STATIONERY AND BOOKS", "depto 53": "53 CARDS / BOOKS / MAGAZINES", "depto 73": "73 BOOKS/MAGAZINES/SUB DEPARTMENT"}
+
+    def paso_deptos(solo=None):
+        menu.evaluate("() => setMenu(3)")
+        cr.wait_for_timeout(4000)
+        clic_izq("Acct Depts", "Acct Depts")
+        cr.wait_for_timeout(7000)
+        expande(cr, "F1010124_frame", "Expand('D3commaD53commaD73F1010124','D3commaD53commaD73','',1)")
+        cr.wait_for_timeout(7000)
+        for clave, dep in DEPTOS.items():
+            if solo is None or clave in solo:
+                doble(cr, "F1010124_frame", dep)
+                cr.wait_for_timeout(2500)
+
+    paso_fechas()
+    paso_tiendas()
+    paso_deptos()
+    # Paso 7: revisar el resumen y enviar en formato de texto.
+    # Con el portal lento una selección puede quedar vacía: se repite solo ese paso, y nunca se envía incompleto.
+    esperado = {"país": "Country Is Like GT", "tiendas": "All Stores", "fechas": cfg["tiempo"].lstrip("• ").strip(),
+                "depto 03": "--> 03 STATIONERY AND BOOKS", "depto 53": "53 CARDS / BOOKS / MAGAZINES", "depto 73": "73 BOOKS/MAGAZINES/SUB DEPARTMENT"}
+    esperado.update({"columna " + c: c.lstrip("• ").strip() for c in puestas})
+    for arreglo in range(3):
+        menu.evaluate("() => setMenu(7)")
+        cr.wait_for_timeout(8000)
+        resumen, faltan, sw = "", list(esperado), None
+        for _ in range(6):
+            sw = nm(cr, "SubmitWindow")
+            try:
+                resumen = " ".join((sw.inner_text("body") or "").split()) if sw else ""
+            except Exception:
+                resumen = ""
+            faltan = [k for k, v in esperado.items() if v not in resumen]
+            if not faltan:
+                break
+            cr.wait_for_timeout(2500)
+        D("RESUMEN", nombre, arreglo, ":", resumen[:1500])
+        if not faltan or "Country Selection" not in resumen or any(k == "país" or k.startswith("columna") for k in faltan):
+            break
+        D("SE REPITE", nombre, ":", ", ".join(faltan))
+        if "fechas" in faltan:
+            paso_fechas()
+        if "tiendas" in faltan:
+            paso_tiendas()
+        if any(k.startswith("depto") for k in faltan):
+            paso_deptos([k for k in faltan if k.startswith("depto")])
     if faltan:
         raise RuntimeError("selección incompleta: " + ", ".join(faltan)[:300])
     pf = sw.parent_frame
