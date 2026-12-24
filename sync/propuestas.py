@@ -125,7 +125,7 @@ def main():
             base = [plu, titulo, t("x_studio_variedad"), t("brand_id"), tema, t("x_serie").upper(), t("x_tomo")]
             pid = p["id"]
             if pid in ya and plu:
-                Y[plu] = base[1:]
+                Y[plu] = base[1:] + [round(float(p.get("lst_price") or 0), 2)]
             if pid not in cand or not barra or not p.get("active") or "LIBRO" not in cat or "LIBRERIA" in cat or FUERA.search(cat) or FUERA.search(tema):
                 continue
             c, a13, b13 = ex[pid], v1.get(pid, {}), v2.get(pid, {})
