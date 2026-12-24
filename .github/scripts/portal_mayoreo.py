@@ -355,15 +355,35 @@ def construir(cr, nombre, cfg):
     # Paso 7: enviar en formato de texto
     menu.evaluate("() => setMenu(7)")
     cr.wait_for_timeout(8000)
-    sw = nm(cr, "SubmitWindow")
+    # El resumen debe traer todo lo elegido: con la página lenta las selecciones pueden quedar vacías y no se debe enviar así
+    resumen, faltan = "", ["resumen"]
+    for _ in range(10):
+        sw = nm(cr, "SubmitWindow")
+        try:
+            resumen = " ".join((sw.inner_text("body") or "").split()) if sw else ""
+        except Exception:
+            resumen = ""
+        esperado = {"país": "Country Is Like GT", "tiendas": "All Stores", "fechas": cfg["tiempo"].lstrip("• ").strip(),
+                    "depto 03": "03 STATIONERY", "depto 53": "53 CARDS", "depto 73": "73 BOOKS"}
+        esperado.update({"columna " + c: c.lstrip("• ").strip() for c in puestas})
+        faltan = [k for k, v in esperado.items() if v not in resumen]
+        if not faltan:
+            break
+        cr.wait_for_timeout(3000)
+    D("RESUMEN", nombre, ":", resumen[:1500])
+    if faltan:
+        raise RuntimeError("selección incompleta: " + ", ".join(faltan)[:300])
     pf = sw.parent_frame
-    D("RESUMEN", nombre, ":", " / ".join((sw.inner_text("body") or "").split("\n"))[:1500])
     pf.locator("#title").fill(cfg.get("titulo", "Bot " + nombre))
     pf.locator("#rdoTransTextFile").check()
     cr.wait_for_timeout(1500)
     pf.locator("#subnow").click(timeout=8000)
     cr.wait_for_timeout(12000)
-    tras = nm(cr, "SubmitWindow").inner_text("body") or ""
+    # Desde aquí el reporte pudo quedar pedido: un tropiezo no debe provocar otro envío
+    try:
+        tras = nm(cr, "SubmitWindow").inner_text("body") or ""
+    except Exception as ex:
+        tras = "sin respuesta " + type(ex).__name__
     m = re.search(r"Job Id\s*=\s*(\d+)", tras)
     D("ENVIADO", nombre, ":", m.group(1) if m else "sin número · " + " ".join(tras.split())[:300])
     return (m.group(1) if m else None), puestas
@@ -774,7 +794,7 @@ def bajar_datos(pag, ctx):
     if quitar:
         cancelar_trabajos(pag, ctx, quitar)
         return False
-    limite = time.time() + 12 * 60
+    limite = time.time() + 22 * 60
     ahora = datetime.datetime.utcnow() - datetime.timedelta(hours=6)
     solo = [x for x in os.environ.get("P_SOLO", "").split(",") if x]
     if not solo:
@@ -803,9 +823,27 @@ def bajar_datos(pag, ctx):
         cols[nombre] = cfg["columnas"] + cfg.get("fijas", [])
         if nombre in trabajos:
             continue
-        cr = abrir_asistente(pag)
-        trabajos[nombre], puestas = construir(cr, nombre, cfg)
-        cr.close()
+        # Dos intentos dentro de la misma sesión; si un reporte no sale, se sigue con los demás
+        puestas = []
+        for intento in (1, 2):
+            cr = None
+            try:
+                cr = abrir_asistente(pag)
+                trabajos[nombre], puestas = construir(cr, nombre, cfg)
+                break
+            except Exception as ex:
+                trabajos[nombre] = None
+                D("INTENTO", intento, nombre, type(ex).__name__, str(ex)[:400])
+                print("   Reporte", nombre, ": intento", intento, "sin completar (", type(ex).__name__, ")", flush=True)
+                # Si falló al pulsar enviar no se sabe si quedó pedido: no se repite, para no duplicar
+                if "#subnow" in str(ex):
+                    break
+            finally:
+                if cr:
+                    try:
+                        cr.close()
+                    except Exception:
+                        pass
         cols[nombre] = puestas
         construidos.add(nombre)
         D("COLUMNAS puestas", nombre, ":", puestas)
