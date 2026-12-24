@@ -1,0 +1,39 @@
+name: Revisar propuestas (solo lectura)
+
+# Prueba a mano: calcula los datos de propuestas y deja una copia sellada en el registro. No publica nada.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    env:
+      ODOO_URL: ${{ secrets.ODOO_URL }}
+      ODOO_DB: ${{ secrets.ODOO_DB }}
+      ODOO_USER: ${{ secrets.ODOO_USER }}
+      ODOO_API_KEY: ${{ secrets.ODOO_API_KEY }}
+      CLAVE_EXISTENCIAS: ${{ secrets.CLAVE_EXISTENCIAS }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet cryptography
+      - name: Calcular
+        env:
+          LLAVE_REVISION: |
+            -----BEGIN PUBLIC KEY-----
+            MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAy2hQz2AreNn/JHjfaT8J
+            UXFHx0hxbTyMqfg5AJbIy9o/XLEtXxhjpdTm/6pHG3DMmZGP8R+tN9gKmMcBlyHq
+            ANYagX5bgQTPO/CbBgZLvntwG9A3lIbPhRY+YdeX0HB2Anz8fDlL9JuCQeUHg+3t
+            ekemV4mb6f2ZeiViLOpXfdBB9cmzBS4yI9P6nnyjpKDOAf4DEV0DlAWb/ylLeUBl
+            JTtMdEEjOY+TsX3DRX/fhgpEQYIRI3TPiiIIz3+cF+Y+m1ILVumS8VsDejuyym2t
+            mj3ALSHWFTjiy7yANha43yqFlHzqUIy3CJBRFQkHXlCpm1+E3KOOmaZIQxAj+FhN
+            vMq1UAmILae98DfRHUgjpbWOKSG/x6nVWdyqXaIjaZEq6JKX+tVRWNlZPfkWWMkL
+            sdkR+K8yO9rA4626whhimiqI0IJGstdshMPbqGZBP84Mhcn/1hNHCVz0QQrybLZC
+            AZHOaWhPjgk7Et9Qq2lEsXO+zkUt+j1z7OBX35D3tPR/AgMBAAE=
+            -----END PUBLIC KEY-----
+        run: python sync/propuestas.py --out site

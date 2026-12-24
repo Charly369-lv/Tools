@@ -227,6 +227,9 @@ jobs:
         env:
           EQUIPO_MAYOREO: ${{ secrets.EQUIPO_MAYOREO }}
         run: python sync/ventas_mayoreo.py --out site
+      - name: Propuestas de títulos nuevos para mayoreo
+        continue-on-error: true
+        run: python sync/propuestas.py --out site
       - name: Guardar lo generado
         if: always()
         run: |
