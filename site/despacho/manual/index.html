@@ -13,7 +13,7 @@
 <body>
 <header class="bar"><div class="wrap">
   <a href="../"><img src="../../checador/logo.png" alt="De Museo, volver a Despachos" width="800" height="143"></a>
-  <nav aria-label="Secciones del manual"><a href="#menu">Tu menú</a><a href="#cedis">Empacar</a><a href="#varias">Varias tiendas</a><a href="#sinpedido">Sin pedido</a><a href="#supervisor">Supervisor</a><a href="#problemas">Si algo falla</a></nav>
+  <nav aria-label="Secciones del manual"><a href="#menu">Tu menú</a><a href="#cedis">Empacar</a><a href="#terminar">Terminar</a><a href="#varias">Varias tiendas</a><a href="#sinpedido">Sin pedido</a><a href="#gondolas">Góndolas</a><a href="#supervisor">Supervisor</a><a href="#problemas">Si algo falla</a></nav>
 </div></header>
 
 <main class="wrap">
@@ -64,6 +64,17 @@
           <li><span class="k">4</span><p>Haz el cambio y cierra la caja con un <b>sello nuevo</b>. Conserva su número y sale una etiqueta nueva.</p></li>
         </ul></div>
     </div>
+  </section>
+
+  <section id="terminar">
+    <div class="split rev"><figure class="shot"><a href="terminar.jpg" title="Ver la captura en grande"><img src="terminar.jpg" width="1080" height="972" alt="Terminar un pedido con faltantes: dos opciones y la lista de lo que falta." loading="lazy"></a></figure>
+    <div><div class="head"><h2>Terminar un pedido al que le falta mercadería</h2><p class="muted">Cierra primero la caja abierta y toca «Terminar pedido». La app te pregunta qué haces con lo que falta.</p></div>
+    <ul class="keys">
+      <li><span class="k">1</span><p><b>Enviar lo listo y seguir con lo que falta.</b> Las cajas cerradas ya se pueden cargar. Lo que falta pasa a un documento nuevo para la misma tienda, con el mismo operador asignado. La app te da su número y el botón <b>Seguir con lo que falta</b>.</p></li>
+      <li><span class="k">2</span><p><b>Cerrar el pedido sin lo que falta.</b> Úsalo solo si esa mercadería no se va a mandar: se quita del pedido. Hay que indicar el motivo de cada producto.</p></li>
+    </ul>
+    <p style="margin-top:20px">Si en la primera opción algo está dañado o ya no hay, cámbialo en la lista para que no pase al documento nuevo.</p>
+    <p style="margin-top:12px">En «Pedidos por empacar», el documento nuevo dice de qué pedido viene. En <b>Surtir varias tiendas</b> salen las mismas opciones al terminar. Lo que pase más de 2 días hábiles pendiente sale en el resumen diario.</p></div></div>
   </section>
 
   <section id="varias">
@@ -123,6 +134,18 @@
       <p>Tienes <b>2 días hábiles</b> para responder. Antes, revisa el estante del producto: si a la tienda le falta 1 y no salió, en bodega debe sobrar 1. Pulsa <b>Responder</b>, elige qué pasó y firma con tu PIN.</p>
       <p>Si eliges <b>Lo envié bien: que la tienda recuente</b>, se le pide a la tienda que lo busque. Tu respuesta no cierra el caso: el encargado de diferencias decide. Lo que no respondes a tiempo queda como «No respondió» en el tablero.</p>
     </div>
+  </section>
+
+  <section id="gondolas">
+    <div class="split rev"><figure class="shot"><a href="gondolas.jpg" title="Ver la captura en grande"><img src="gondolas.jpg" width="1080" height="821" alt="Etiquetas de góndola: una por tienda, con su nombre y su código de barras." loading="lazy"></a></figure>
+    <div><div class="head"><h2>Góndolas para traslados entre tiendas</h2><p class="muted">Cuando la recolección está activa, el piloto recoge las cajas en una tienda y las deja aquí hasta que salen en ruta.</p></div>
+    <ul class="keys">
+      <li><span class="k">1</span><p><b>Una góndola por tienda destino.</b> El supervisor imprime las etiquetas en <b>Imprimir etiquetas de góndola</b> y pega cada una en su lugar, a la altura del lector.</p></li>
+      <li><span class="k">2</span><p><b>El piloto escanea la caja y la góndola.</b> Si se equivoca de góndola, la app no la registra.</p></li>
+      <li><span class="k">3</span><p><b>Al cargar una ruta,</b> las cajas de la góndola salen en la misma lista que las del CEDIS. Una caja que no pasó por su góndola no se puede cargar.</p></li>
+      <li><span class="k">4</span><p><b>«Recepción del CEDIS»</b> es para lo que las tiendas devuelven. Después se cuenta en «Recibir devoluciones y traslados».</p></li>
+    </ul>
+    <p style="margin-top:20px">Si una caja llega sin que la hayan registrado en la tienda, el piloto pide el PIN de un supervisor. Lo que pase más de 2 días hábiles sin recoger o en góndola sale en el resumen diario.</p></div></div>
   </section>
 
   <section id="supervisor">

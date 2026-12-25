@@ -147,8 +147,9 @@ footer p { color: var(--on-navy); opacity: .8; font-size: 15px; margin-top: 8px;
           <tbody>
             <tr><td>Faltó de verdad</td><td><span class="tag r">Faltante confirmado</span></td><td>Baja; cuenta en el score.</td></tr>
             <tr><td>Se quedó en el CEDIS</td><td><span class="tag g">Apareció en el CEDIS</span></td><td>Regresa a BOD.</td></tr>
+            <tr><td>La caja la armó otra tienda y el producto nunca salió</td><td><span class="tag g">Apareció en la tienda que envió</span></td><td>Regresa al inventario de esa tienda. Solo sale en traslados entre tiendas.</td></tr>
             <tr><td>La tienda contó mal</td><td><span class="tag g">La tienda lo encontró</span></td><td>Entra a la tienda.</td></tr>
-            <tr><td>Llegó algo de más</td><td><span class="tag a">Se queda en la tienda</span></td><td>Sale de BOD, entra a la tienda.</td></tr>
+            <tr><td>Llegó algo de más</td><td><span class="tag a">Se queda en la tienda</span></td><td>Sale de donde se armó la caja (BOD o la tienda que envió) y entra a la tienda.</td></tr>
             <tr><td>El código no existe</td><td><span class="tag a">No existe en el sistema</span></td><td>Nada; darlo de alta.</td></tr>
             <tr><td>No era sobrante</td><td><span class="tag a">No era sobrante</span></td><td>Nada.</td></tr>
             <tr><td>En la misma caja salen un faltante y un sobrante del mismo producto (se escaneó con otro de sus códigos)</td><td><span class="tag g">Era el mismo producto</span></td><td>Entra a la tienda y se cierran los dos casos juntos. Se elige en cualquiera de los dos.</td></tr>
@@ -170,7 +171,7 @@ footer p { color: var(--on-navy); opacity: .8; font-size: 15px; margin-top: 8px;
   <section id="respuesta">
     <div class="head"><h2>La respuesta del CEDIS</h2><p class="muted">Cada caso le llega a quien armó la caja.</p></div>
     <p>Quien armó tiene <b>2 días hábiles</b> para responder en Despachos con un motivo de la lista. Lo ves en la columna <b>Respuesta del CEDIS</b> y dentro del caso. «No respondió a tiempo» en rojo significa que el plazo venció sin respuesta.</p>
-    <p>Todo caso llega <b>certificado</b>: un encargado de la tienda volvió a contar y firmó (o un supervisor aceptó el conteo después de 4 horas). Lo ves en la nota del caso. Un sobrante certificado con sello intacto <b>ya está en la tienda</b>: si eliges «Se queda en la tienda» no se mueve nada; si eliges «No era sobrante», regresa a la bodega.</p>
+    <p>Todo caso llega <b>certificado</b>: un encargado de la tienda volvió a contar y firmó (o un supervisor aceptó el conteo después de 4 horas). Lo ves en la nota del caso. Un sobrante certificado con sello intacto <b>ya está en la tienda</b>: si eliges «Se queda en la tienda» no se mueve nada; si eliges «No era sobrante», regresa a donde se armó la caja.</p>
     <p>Si responde que lo envió bien, la tienda recibe el pedido de recontar y verás «Esperando reconteo de la tienda» y después lo que encontró. Si la tienda lo encuentra, te llega un correo. La decisión final y el ajuste siguen siendo tuyos.</p>
   </section>
 

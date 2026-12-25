@@ -125,6 +125,10 @@ dialog form { display: grid; gap: 12px; }
 .et-sello { font-size: 22px; font-weight: 900; border: 3px solid #000; padding: 6px 10px; display: inline-block; margin: 10px 0; }
 #etiqueta svg { width: 100%; height: 1.3in; }
 
+/* Teléfono: el campo de escaneo y su botón siempre caben en la tarjeta */
+.card { grid-template-columns: minmax(0, 1fr); }
+.scan input { min-width: 0; }
+@media (max-width: 520px) { .scan input { font-size: 18px; letter-spacing: 0; padding: 14px 12px; } }
 /* Arreglos de la auditoría de diseño (noviembre 2026) */
 :root { --blanco: oklch(99% 0.004 270); --fill-red: #c42318; --fill-green: #157a3d; }
 html, body { overflow-x: clip; }
@@ -154,7 +158,8 @@ body .mast :is(a, button, input, select, textarea, summary, [tabindex]):focus-vi
 <dialog id="dlg"><form id="dlgForm" method="dialog"></form></dialog>
 <script>
 // App de PILOTOS: misma conexión y misma hoja que Despachos, pero solo con lo del piloto:
-// cargar el camión escaneando cada caja (etiqueta + sello), aceptar la carga y entregar en cada tienda.
+// recoger traslados en las tiendas, dejarlos en la góndola de su destino, cargar el camión escaneando cada caja
+// (etiqueta + sello), aceptar la carga y entregar en cada tienda.
 const $ = id => document.getElementById(id);
 const app = $("app");
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -393,7 +398,7 @@ function pintarEntrega() {
     <div class="row between"><div><h3>Entrega</h3><h1>${esc(ENT.tienda)}</h1></div><button type="button" class="ghost sm" id="eVol">Mis entregas</button></div>
     <div class="kpis"><div class="kpi"><span>Escaneadas</span><b>${hechas}</b> <span style="display:inline">de ${tot}</span></div></div>
     <div class="bar"><i style="width:${tot ? Math.round(hechas / tot * 100) : 0}%"></i></div>
-    <form class="scan" id="fEn" autocomplete="off"><input id="en" placeholder="Escanea la etiqueta de cada caja que entregas" inputmode="none"><button type="submit">+1</button></form>
+    <form class="scan" id="fEn" autocomplete="off"><input id="en" placeholder="Etiqueta de la caja" inputmode="none"><button type="submit">+1</button></form>
     ${FLASH ? `<div class="flash ${FLASH.t}">${FLASH.h}${FLASH.s ? `<small>${FLASH.s}</small>` : ""}</div>` : ""}
     <div class="list">${ENT.cajas.map(c => { const ok = ENT.escaneadas.some(x => x.trasladoId === c.trasladoId && x.caja === c.caja); return `<div class="row between"><span>${ok ? "✓" : "○"} <span class="mono">${esc(c.traslado)}</span> caja ${c.caja} de ${c.de || "?"}</span><span class="small">sello ${esc(c.sello)}</span></div>`; }).join("")}</div>
     <div class="row" style="justify-content:flex-end"><button type="button" class="ok" id="eConf" ${hechas ? "" : "disabled"}>El encargado confirma la entrega</button></div></section>`;
@@ -462,18 +467,127 @@ function pantallaManifiesto(m) {
 }
 
 
+// ---------------------------------------------------------------- recolección: el piloto recoge en la tienda y deja cada caja en la góndola de su destino
+let REC = null;   // { origen, origenNombre, cajas, esc:[{trasladoId,caja}] }
+const etqCaja = v => { const m = limpio(v).match(/^77(\d{8})(\d{3})$/); return m ? { trasladoId: +m[1], caja: +m[2] } : null; };
+const mismaCaja = (a, b) => a.trasladoId === b.trasladoId && a.caja === b.caja;
+const nCajas = n => `${n} ${n === 1 ? "caja" : "cajas"}`;
+const flashHTML = () => FLASH ? `<div class="flash ${FLASH.t}">${FLASH.h}${FLASH.s ? `<small>${FLASH.s}</small>` : ""}</div>` : "";
+async function listaRecoger() {
+  cargando("Buscando cajas en las tiendas…");
+  try {
+    const l = (await api("recoleccion", {})).porRecoger, por = {}; l.forEach(c => (por[c.origen] = por[c.origen] || []).push(c));
+    const viejo = cs => Math.max(...cs.map(c => c.dias));
+    app.innerHTML = `<section class="card"><div class="row between"><h1>Recoger en tiendas</h1><button type="button" class="ghost sm" id="rVol">Menú</button></div>
+      <p class="muted">Traslados listos en cada tienda. Toca la tienda donde estás.</p>${flashHTML()}
+      <div class="list">${Object.keys(por).sort((a, b) => viejo(por[b]) - viejo(por[a]) || a.localeCompare(b)).map(o => `<button type="button" class="item" data-o="${esc(o)}" style="text-align:left;min-height:72px"><span><b style="font-size:20px">${esc(por[o][0].origenNombre)}</b>${viejo(por[o]) > 0 ? `<br><span class="small">Esperan desde hace ${viejo(por[o])} ${viejo(por[o]) === 1 ? "día hábil" : "días hábiles"}</span>` : ""}</span><span class="chip ${viejo(por[o]) > 2 ? "r" : ""}">${nCajas(por[o].length)}</span></button>`).join("") || '<p class="muted">No hay cajas por recoger. ✓</p>'}</div></section>`;
+    FLASH = null; $("rVol").onclick = menu;
+    app.querySelectorAll("[data-o]").forEach(b => b.onclick = () => { const cs = por[b.dataset.o]; REC = { origen: b.dataset.o, origenNombre: cs[0].origenNombre, cajas: cs, esc: [] }; pintarRecoger(); });
+  } catch (e) { error(e, listaRecoger); }
+}
+function pintarRecoger() {
+  const n = REC.esc.length, tot = REC.cajas.length;
+  app.innerHTML = `<section class="card">
+    <div class="row between"><div><h3>Recoger en</h3><h1>${esc(REC.origenNombre)}</h1></div><button type="button" class="ghost sm" id="rVol">Tiendas</button></div>
+    <div class="kpis"><div class="kpi"><span>Escaneadas</span><b>${n}</b> <span style="display:inline">de ${tot}</span></div></div>
+    <div class="bar"><i style="width:${tot ? Math.round(n / tot * 100) : 0}%"></i></div>
+    <form class="scan" id="fRe" autocomplete="off"><input id="re" placeholder="Etiqueta de la caja" inputmode="none"><button type="submit">+1</button></form>
+    ${flashHTML()}
+    <p class="small">Antes de llevártela, revisa que el sello esté intacto y sea el de la lista.</p>
+    <div class="list">${REC.cajas.map(c => `<div class="row between"><span>${REC.esc.some(x => mismaCaja(x, c)) ? "✓" : "○"} Para <b>${esc(c.tiendaNombre)}</b><br><span class="small"><span class="mono">${esc(c.traslado)}</span> caja ${c.caja} de ${c.de} · ${c.unidades} uds.</span></span><span class="small">sello ${esc(c.sello)}</span></div>`).join("")}</div>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="ok" id="rConf" ${n ? "" : "disabled"}>La tienda firma la entrega</button></div></section>`;
+  FLASH = null; $("re").focus(); $("rVol").onclick = listaRecoger;
+  $("fRe").onsubmit = e => {
+    e.preventDefault(); const k = etqCaja($("re").value), c = k && REC.cajas.find(x => mismaCaja(x, k));
+    if (!k) { sonar("err"); FLASH = { t: "err", h: "Esa no es una etiqueta de caja" }; }
+    else if (!c) { sonar("err"); FLASH = { t: "err", h: "Esta caja no está lista en " + esc(REC.origenNombre), s: "No te la lleves. Pide a la tienda que termine el envío y que un encargado lo apruebe." }; }
+    else if (REC.esc.some(x => mismaCaja(x, k))) { sonar("err"); FLASH = { t: "err", h: "Esa caja ya la escaneaste" }; }
+    else { REC.esc.push(k); sonar("ok"); FLASH = { t: "ok", h: `✓ Para ${esc(c.tiendaNombre)}`, s: `${esc(c.traslado)} caja ${c.caja} · sello ${esc(c.sello)}` }; }
+    pintarRecoger();
+  };
+  $("rConf").onclick = () => {
+    const d = dialogo(`<h2>Recoges ${nCajas(REC.esc.length)} en ${esc(REC.origenNombre)}</h2>
+      ${tot > n ? `<p class="notice">Quedan ${nCajas(tot - n)} en la tienda para la próxima visita.</p>` : ""}
+      <p class="small">Quien te entrega las cajas en la tienda firma con su código y su PIN. Desde ese momento están a tu cargo, hasta que las dejes en su góndola.</p>
+      <label class="f">Código de quien entrega<input id="rCod" autocomplete="off" style="text-transform:uppercase;font:600 20px var(--f-mono)"></label>
+      <label class="f">PIN de quien entrega<input type="password" inputmode="numeric" autocomplete="off" maxlength="6" id="rPin" style="font:600 20px var(--f-mono);letter-spacing:.3em"></label><p class="notice bad" id="rErr" hidden></p>
+      <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="rNo">Cancelar</button><button type="submit" class="ok">Firmar entrega</button></div>`);
+    setTimeout(() => $("rCod").focus(), 50); $("rNo").onclick = () => d.close();
+    $("rCod").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("rPin").focus(); } };
+    $("dlgForm").onsubmit = async ev => {
+      ev.preventDefault(); const cod = limpio($("rCod").value); if (!cod) return;
+      const bt = $("dlgForm").querySelector("[type=submit]"); bt.disabled = true;
+      try { const r = await api("recogerCajas", { cajas: REC.esc, entrega: cod, pinEntrega: $("rPin").value.trim() }); d.close(); sonar("bien"); FLASH = { t: "ok", h: `Recogiste ${nCajas(r.cajas)}`, s: "Entregó " + esc(r.entrego) + ". Déjalas en su góndola al llegar al CEDIS." }; REC = null; listaRecoger(); }
+      catch (er) { sonar("err"); $("rErr").textContent = er.message; $("rErr").hidden = false; bt.disabled = false; }
+    };
+  };
+}
+let GON = null;   // { cajas (a mi cargo), actual }
+async function iniciarGondola() {
+  cargando("Buscando lo que llevas…");
+  try { GON = { cajas: (await api("recoleccion", {})).aCargo, actual: null }; pintarGondola(); } catch (e) { error(e, iniciarGondola); }
+}
+const nomGondola = c => c.tienda === "BOD" ? "Recepción del CEDIS" : c.tiendaNombre;
+function pintarGondola() {
+  const a = GON.actual;
+  app.innerHTML = `<section class="card"><div class="row between"><div><h3>Dejar en góndola</h3><h1>${a ? "Ahora la góndola" : "Escanea la caja"}</h1></div><button type="button" class="ghost sm" id="gVol">Menú</button></div>
+    <div class="kpis"><div class="kpi"><span>Te faltan</span><b>${GON.cajas.length}</b></div></div>
+    ${a ? `<div class="flash info" style="font-size:20px"><span style="font:900 clamp(32px,8vw,52px)/1.05 var(--f-body)">${esc(nomGondola(a))}</span><small>${a.traslado ? esc(a.traslado) + " · " : ""}caja ${a.caja}. Ponla en esa góndola y escanea su código.</small></div>` : ""}
+    <form class="scan" id="fGo" autocomplete="off"><input id="go" placeholder="${a ? "Código de la góndola" : "Etiqueta de la caja"}" inputmode="none"><button type="submit">${a ? "Dejar" : "Siguiente"}</button></form>
+    ${flashHTML()}
+    ${a ? '<div class="row"><button type="button" class="ghost" id="gNo">Cancelar esta caja</button></div>' : ""}
+    ${GON.cajas.length ? `<h3>A tu cargo</h3><div class="list">${GON.cajas.map(c => `<div class="row between"><span><b>${esc(nomGondola(c))}</b><br><span class="small"><span class="mono">${esc(c.traslado)}</span> caja ${c.caja} · viene de ${esc(c.origenNombre)}</span></span></div>`).join("")}</div>` : '<p class="notice good">No llevas cajas pendientes de góndola. ✓</p>'}</section>`;
+  FLASH = null; $("go").focus(); $("gVol").onclick = menu;
+  if (a) $("gNo").onclick = () => { GON.actual = null; pintarGondola(); };
+  $("fGo").onsubmit = async e => {
+    e.preventDefault(); const v = limpio($("go").value); if (!v) return;
+    if (!a) {
+      const k = etqCaja(v);
+      if (!k) { sonar("err"); FLASH = { t: "err", h: "Esa no es una etiqueta de caja", s: "Primero la caja, después la góndola." }; return pintarGondola(); }
+      const c = GON.cajas.find(x => mismaCaja(x, k)); sonar("ok");
+      GON.actual = c || Object.assign(k, { tienda: "", tiendaNombre: "la de su etiqueta", traslado: "" }); return pintarGondola();
+    }
+    if (etqCaja(v)) { sonar("err"); FLASH = { t: "err", h: "Esa es una caja", s: "Escanea el código de la góndola." }; return pintarGondola(); }
+    dejar(a, v);
+  };
+}
+async function dejar(a, gondola, firma) {
+  try {
+    const r = await api("dejarGondola", Object.assign({ trasladoId: a.trasladoId, caja: a.caja, gondola }, firma || {}));
+    if ($("dlg").open) $("dlg").close();
+    sonar("bien"); GON.cajas = GON.cajas.filter(x => !mismaCaja(x, a)); GON.actual = null;
+    FLASH = { t: "ok", h: r.cedis ? "✓ Entregada al CEDIS" : `✓ En la góndola de ${esc(r.tiendaNombre)}`, s: `${esc(r.traslado)} caja ${r.caja}. Ya no está a tu cargo.` }; pintarGondola();
+  } catch (er) {
+    sonar("err");
+    if (firma) { $("sErr").textContent = er.message.replace(/^SINRECOGER\|/, ""); $("sErr").hidden = false; $("dlgForm").querySelector("[type=submit]").disabled = false; return; }
+    if (!/^SINRECOGER\|/.test(er.message)) { FLASH = { t: "err", h: esc(er.message) }; return pintarGondola(); }
+    const d = dialogo(`<h2>Falta la recolección</h2><p>${esc(er.message.slice(11))}</p>
+      <label class="f">Código del supervisor<input id="sCod" autocomplete="off" style="text-transform:uppercase"></label>
+      <label class="f">PIN del supervisor<input id="sPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label><p class="notice bad" id="sErr" hidden></p>
+      <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="sNo">Cancelar</button><button type="submit">Autorizar</button></div>`);
+    setTimeout(() => $("sCod").focus(), 50); $("sNo").onclick = () => { d.close(); GON.actual = null; pintarGondola(); };
+    $("sCod").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("sPin").focus(); } };
+    $("dlgForm").onsubmit = ev => { ev.preventDefault(); $("dlgForm").querySelector("[type=submit]").disabled = true; dejar(a, gondola, { autoriza: limpio($("sCod").value), pinAutoriza: $("sPin").value.trim() }); };
+  }
+}
+
 // ---------------------------------------------------------------- inicio del piloto
 async function menu() {
   let n = 0; try { n = (await api("misEntregas", {})).length; } catch (e) {}
+  let rc = null; if (OP && OP.recoleccion) try { rc = await api("recoleccion", {}); } catch (e) {}
+  if (!OP) return;
   const carga = lsGet("despacho-carga", null);
   app.innerHTML = `<section class="card"><h1>Hola, ${esc(OP.nombre.split(" ")[0])}</h1>
     ${FLASH ? `<div class="flash ${FLASH.t}">${FLASH.h}${FLASH.s ? `<small>${FLASH.s}</small>` : ""}</div>` : ""}
     <div class="list">
+      ${rc ? `<button type="button" class="item" id="hRec" style="min-height:90px;font-size:22px"><span>Recoger en tiendas<br><span class="small">${rc.porRecoger.length ? nCajas(rc.porRecoger.length) + " por recoger" : "Nada por recoger"}</span></span><span>→</span></button>
+      <button type="button" class="item" id="hGon" style="min-height:90px;font-size:22px"><span>Dejar en góndola<br><span class="small">${rc.aCargo.length ? nCajas(rc.aCargo.length) + " a tu cargo" : "No llevas cajas pendientes"}</span></span><span>→</span></button>` : ""}
       <button type="button" class="item" id="hCar" style="min-height:90px;font-size:22px"><span>${carga ? "Seguir cargando el camión" : "Cargar el camión"}<br><span class="small">Escanea cada caja antes de salir</span></span><span>→</span></button>
       <button type="button" class="item" id="hEnt" style="min-height:90px;font-size:22px"><span>Mis entregas<br><span class="small">${n ? n + " cajas a tu cargo" : "Sin cajas pendientes"}</span></span><span>→</span></button>
       <button type="button" class="item" id="hMan"><span>Ver el último manifiesto</span><span>→</span></button>
     </div></section>`;
   FLASH = null;
+  if (rc) { $("hRec").onclick = listaRecoger; $("hGon").onclick = iniciarGondola; }
   $("hCar").onclick = iniciarCarga; $("hEnt").onclick = misEntregas;
   $("hMan").onclick = () => { const m = lsGet("despacho-ultimo-manifiesto", null); if (m) pantallaManifiesto(m); else { FLASH = { t: "err", h: "Todavía no hay manifiesto en esta tablet" }; menu(); } };
 }
