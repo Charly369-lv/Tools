@@ -305,7 +305,11 @@
    "159123": "¿Cómo ven, leen, recuerdan y deciden las personas? La psicóloga Susan Weinschenk reúne cien respuestas útiles para quien diseña páginas, aplicaciones o productos. Cada idea se explica en pocas páginas, con investigaciones y ejemplos prácticos. Un libro de cabecera para diseñadores, publicistas y emprendedores.",
    "159116": "¿Qué es un gen, cómo se lee el ADN y por qué nos parecemos a nuestros padres? Derek Harvey, naturalista y divulgador, explica la genética desde lo más básico hasta las teorías más recientes, con ilustraciones a color. Para estudiantes y para cualquier lector curioso.",
    "159408": "Un diario interactivo para mirar esas partes de uno mismo que solemos evitar. Keila Shaheen, que lo hizo famoso en redes sociales, propone preguntas y ejercicios para escribir y conocerse mejor. Está pensado para avanzar poco a poco, en privado. No sustituye el acompañamiento de un profesional.",
-   "160283": "Nolia es florista, no tiene dinero y se le acaban las opciones. La salida que encuentra pasa por un matrimonio por conveniencia con Camille, y ninguno de los dos contaba con enamorarse. Morgane Moncomble firma esta novela de la serie Las estaciones, que puede leerse sin haber leído las anteriores."
+   "160283": "Nolia es florista, no tiene dinero y se le acaban las opciones. La salida que encuentra pasa por un matrimonio por conveniencia con Camille, y ninguno de los dos contaba con enamorarse. Morgane Moncomble firma esta novela de la serie Las estaciones, que puede leerse sin haber leído las anteriores.",
+   "90584": "A finales de 2007, Vida Amor de Paz viajó de la selva maya al Polo Norte con una pregunta: ¿se parecen los cambios de clima que afectaron a las antiguas ciudades mayas a los que vivimos hoy? En el camino entrevistó a arqueólogos, geógrafos y otros científicos. El relato de una travesía que también dio origen a una película.",
+   "90587": "A finales de 2007, Vida Amor de Paz viajó de la selva maya al Polo Norte con una pregunta: ¿se parecen los cambios de clima que afectaron a las antiguas ciudades mayas a los que vivimos hoy? En el camino entrevistó a arqueólogos, geógrafos y otros científicos. El relato de una travesía que también dio origen a una película.",
+   "90586": "De la selva maya al Polo Norte: así fue el viaje que Vida Amor de Paz emprendió en 2007 para investigar si los cambios de clima de la época de los mayas se parecen a los actuales. Reúne entrevistas con científicos, aventura y un mensaje de esperanza. Edición en inglés del libro «Aventura extrema».",
+   "125329": "Una guía práctica para cuidar al bebé durante sus primeros doce meses de vida, escrita por el doctor Roger Ramírez. Acompaña a los papás en una etapa llena de dudas y de momentos que no se repiten. Es un libro de apoyo y no sustituye las consultas con el pediatra."
   },
   "cierre": {
    "158477": "Libro de cuentos.",
@@ -318,7 +322,10 @@
    "155395": "Libro de manualidades.",
    "155396": "Libro de manualidades.",
    "158394": "Libro de cuentos de terror.",
-   "160404": "Libro de arte."
+   "160404": "Libro de arte.",
+   "90584": "Libro de viajes.",
+   "90587": "Libro de viajes.",
+   "90586": "Libro en inglés."
   }
  },
  "isbn_por_ref": {
