@@ -459,6 +459,27 @@
    ],
    "antes": "Cuaderno Guate Linda Jaguar. Cómic.",
    "despues": "Cuaderno Guate Linda, con diseño de jaguar."
+  },
+  {
+   "campo": "x_studio_char_field_6jq_1jakal40e",
+   "ids": [
+    279095,
+    279096
+   ],
+   "antes": "Jennifer Kusnier",
+   "despues": "Jennifer Kushnier"
+  }
+ ],
+ "autor_por_ids": [
+  {
+   "id": 279095,
+   "antes": "KUSNIER, JENNIFER",
+   "despues": "KUSHNIER, JENNIFER"
+  },
+  {
+   "id": 279096,
+   "antes": "KUSNIER, JENNIFER",
+   "despues": "KUSHNIER, JENNIFER"
   }
  ]
 }
