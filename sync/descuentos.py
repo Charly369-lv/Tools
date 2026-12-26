@@ -22,6 +22,7 @@ import unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import bazar  # noqa: E402
 from sync_odoo import Odoo, as_text  # noqa: E402
 from existencias import cifrar  # noqa: E402
 from tiendas import nombre  # noqa: E402
@@ -113,10 +114,11 @@ def main():
 
     # Categoría de cada producto con descuento (para saber si es bazar)
     pids = sorted({l["product_id"][0] for l in lineas if l.get("product_id")})
-    cat = {}
+    cat = {}   # producto → ¿está en bazar?
+    etq_bazar = bazar.leer_etiquetas(o)
     for i in range(0, len(pids), 2000):
-        for p in o.call("product.product", "read", [pids[i:i + 2000], ["categ_id"]]):
-            cat[p["id"]] = as_text(p.get("categ_id"))
+        for p in o.call("product.product", "read", [pids[i:i + 2000], ["categ_id", bazar.CAMPO]]):
+            cat[p["id"]] = bool(bazar.pct(p, etq_bazar))
 
     cubo = collections.defaultdict(lambda: [0, 0.0, 0.0])   # (tienda, día, quién, grupo, %) → [líneas, unidades, Q descontado a PVP]
     textos = collections.Counter()
@@ -127,9 +129,9 @@ def main():
             continue
         tienda, dia, quien, mot_o = info[oid]
         pid, pnom = m2o(l["product_id"])
-        bazar = "BAZAR" in (cat.get(pid) or "").upper()
+        en_bazar = cat.get(pid, False)
         mot = ((l.get(f_mot_l) if f_mot_l else "") or mot_o or "").strip()
-        g = grupo(mot, bazar)
+        g = grupo(mot, en_bazar)
         pct = round(float(l["discount"] or 0), 1)
         q = float(l["qty"] or 0)
         pvp = float(l["price_unit"] or 0)

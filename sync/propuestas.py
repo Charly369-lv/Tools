@@ -18,6 +18,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import bazar  # noqa: E402
 from sync_odoo import Odoo, as_text, clean, fields_get_es  # noqa: E402
 from existencias import cifrar  # noqa: E402
 
@@ -37,11 +38,12 @@ def descifrar(sobre, clave):
     return AESGCM(k).decrypt(b(sobre["iv"]), b(sobre["d"]), None)
 
 
-def ventas(o, desde, hasta, cajas):
+def ventas(o, desde, hasta, cajas, etq_bazar):
     """{producto: {tienda: unidades}} de las cajas de tienda, sumado en el sistema."""
     dom = [["date", ">=", desde], ["date", "<", hasta], ["state", "in", ESTADOS], ["config_id", "in", sorted(cajas)],
            ["product_categ_id.complete_name", "ilike", "LIBRO"], ["product_categ_id.complete_name", "not ilike", "LIBRERIA"],
-           ["product_categ_id.complete_name", "not ilike", "BAZAR"]]
+           ["product_categ_id.complete_name", "not ilike", "BAZAR"],
+           bazar.fuera("product_tmpl_id.product_tag_ids", etq_bazar)]
     out = collections.defaultdict(collections.Counter)
     for r in o.call("report.pos.order", "read_group", [], {"domain": dom, "fields": ["product_qty:sum"],
                                                            "groupby": ["product_id", "config_id"], "lazy": False}):
@@ -91,7 +93,8 @@ def main():
 
     ahora = dt.datetime.utcnow()
     f = lambda d: (ahora - dt.timedelta(days=d)).strftime("%Y-%m-%d %H:%M:%S")
-    v1, v2 = ventas(o, f(91), f(0), cajas), ventas(o, f(182), f(91), cajas)
+    etq_bazar = bazar.leer_etiquetas(o)
+    v1, v2 = ventas(o, f(91), f(0), cajas, etq_bazar), ventas(o, f(182), f(91), cajas, etq_bazar)
 
     # Títulos que ya están en el mayoreo, por PLU
     plus = set()
@@ -112,7 +115,7 @@ def main():
     ids = sorted(cand | ya)
     pf = fields_get_es(o, "product.product", ["string", "type"])
     campos = ["barcode", "default_code", "name", "categ_id", "lst_price", "active"] + [
-        x for x in ("x_titulo", "x_formato", "x_studio_variedad", "brand_id", "x_studio_estilo", "x_serie", "x_tomo", "x_edad") if x in pf]
+        x for x in ("x_titulo", "x_formato", "x_studio_variedad", "brand_id", "x_studio_estilo", "x_serie", "x_tomo", "x_edad", bazar.CAMPO) if x in pf]
     P, Y = {}, {}
     for i in range(0, len(ids), 2000):
         for p in o.call("product.product", "read", [ids[i:i + 2000]], {"fields": campos, "context": {"active_test": False, "lang": "es_GT"}}):
@@ -126,7 +129,7 @@ def main():
             pid = p["id"]
             if pid in ya and plu:
                 Y[plu] = base[1:] + [round(float(p.get("lst_price") or 0), 2)]
-            if pid not in cand or not barra or not p.get("active") or "LIBRO" not in cat or "LIBRERIA" in cat or FUERA.search(cat) or FUERA.search(tema):
+            if pid not in cand or not barra or not p.get("active") or "LIBRO" not in cat or "LIBRERIA" in cat or bazar.pct(p, etq_bazar) or FUERA.search(cat) or FUERA.search(tema):
                 continue
             c, a13, b13 = ex[pid], v1.get(pid, {}), v2.get(pid, {})
             vend = {u for u in tiendas if a13.get(u, 0) + b13.get(u, 0) > 0}

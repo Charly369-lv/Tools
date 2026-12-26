@@ -27,10 +27,10 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import bazar  # noqa: E402
 from sync_odoo import Odoo, as_text, clean, find_field, fields_get_es  # noqa: E402
 from existencias import META, cifrar, limpiar_sinopsis  # noqa: E402
 
-BAZAR = re.compile(r"BAZAR\D{0,3}\d{1,2}\s*%", re.I)
 UTC = dt.timezone.utc
 GT = dt.timezone(dt.timedelta(hours=-6))
 MIN_TOTAL = 2   # solo libros con al menos estas unidades disponibles en total
@@ -126,9 +126,10 @@ def main():
     plano = lambda l: [y for x in l for y in (x if isinstance(x, (list, tuple)) else [x]) if isinstance(y, str)]
     f_aut, f_edi, f_tem = plano(f_aut), plano(f_edi), plano(f_tem)
     extra = [x for x in (list(f_aut[:1]) + list(f_edi[:1]) + list(f_tem[:1]) + [m for m in meta.values() if m]) if isinstance(x, str) and x in pf]
-    campos = ["id", "product_tmpl_id", "default_code", "barcode", "name", "categ_id", price] + sorted(set(extra))
+    campos = ["id", "product_tmpl_id", "default_code", "barcode", "name", "categ_id", price, bazar.CAMPO] + sorted(set(extra))
     print("Campos:", ", ".join(campos))
 
+    etq_bazar = bazar.leer_etiquetas(o)
     L = sorted({u for c in ex.values() for u in c} | {u for c in vloc.values() for u in c})
     li = {u: i for i, u in enumerate(L)}
     P, R = {}, {}   # P: candidatos del cliente de gimnasios · R: todos los libros con existencia, para revisar la clasificación
@@ -150,7 +151,7 @@ def main():
                                      g(f_tem[0]) if f_tem else "", g(meta["meta_genero"]), total, max(0, round(v90[pid])),
                                      g(f_aut[0]) if f_aut else "", g(meta["meta_autor"]), as_text(p.get("name")).strip(),
                                      (p.get("product_tmpl_id") or [0])[0], as_text(p.get("categ_id"))]
-            if total < MIN_TOTAL or BAZAR.search(cat):
+            if total < MIN_TOTAL or bazar.pct(p, etq_bazar):
                 continue
             st = [x for u, n in sorted(ex[pid].items(), key=lambda x: -x[1]) if int(n) > 0 for x in (li[u], int(n))]
             vl = [x for u, n in vloc[pid].items() if round(n) > 0 for x in (li[u], round(n))]

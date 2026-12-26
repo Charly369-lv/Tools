@@ -30,12 +30,12 @@ from html import escape
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tiendas import nombre  # noqa: E402
+import bazar  # noqa: E402
 from sync_odoo import Odoo, as_text, clean, find_field, fields_get_es  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ESTADO = os.path.join(HERE, "remarcaje_estado.json")
 LOGO_URL = os.environ.get("LOGO_URL", "https://charly369-lv.github.io/Tools/checador/logo.png")
-BAZAR = re.compile(r"BAZAR\D{0,3}(\d{1,2})\s*%", re.I)
 MAX_FILAS_CORREO = 120  # el resto va en el Excel (Gmail recorta correos muy largos)
 
 ACC = {
@@ -75,16 +75,16 @@ def main():
     price_field = "lst_price" if "lst_price" in pf else "list_price"
     print("Campos: autor", f_aut[:1], "editorial", f_edi[:1], "localidad de estante", f_loc[:1])
 
-    campos = ["id", "default_code", "barcode", "name", "categ_id", price_field] + f_aut[:2] + f_edi[:1] + f_loc[:1]
+    campos = ["id", "default_code", "barcode", "name", "categ_id", price_field, bazar.CAMPO] + f_aut[:2] + f_edi[:1] + f_loc[:1]
     prods = o.search_read_all("product.product", [["active", "=", True]], campos)
 
     # Foto de hoy: {id: [precio, %bazar]}
+    etq_bazar = bazar.leer_etiquetas(o)
     hoy = {}
     info = {}
     for p in prods:
         precio = float(p.get(price_field) or 0)
-        m = BAZAR.search(as_text(p.get("categ_id")))
-        pct = int(m.group(1)) if m and precio else 0
+        pct = bazar.pct(p, etq_bazar) if precio else 0
         hoy[str(p["id"])] = [round(precio, 2), pct]
         info[p["id"]] = p
 

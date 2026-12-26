@@ -34,6 +34,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import bazar  # noqa: E402
 from sync_odoo import Odoo, as_text, clean, find_field, fields_get_es  # noqa: E402
 from existencias import cifrar  # noqa: E402
 
@@ -41,7 +42,6 @@ UTC = dt.timezone.utc
 GT = dt.timezone(dt.timedelta(hours=-6))
 ORIGEN_TXT = "Resurtido automático"
 DIAS = ["lun", "mar", "mie", "jue", "vie", "sab", "dom"]
-BAZAR = re.compile(r"BAZAR\D{0,3}\d{1,2}\s*%", re.I)
 
 DEF = {
     "origen": "BOD",
@@ -162,9 +162,10 @@ def main():
     # En el sistema hay dos campos: x_local (Localidad, el que se usa) y x_localidad (LOCALIDAD, de respaldo si el primero está vacío)
     f_locs = find_field(pf, ["Localidad", "Ubicación en estante", "Estante"], ("char", "text", "many2one", "selection"))[:2]
     print("Campos de localidad:", ", ".join(f_locs) or "(no encontrado)")
-    campos = ["barcode", "default_code", "name", "list_price", "categ_id", "product_tmpl_id", "create_date", "uom_id"] + ([f_edi] if f_edi else []) + f_locs
+    campos = ["barcode", "default_code", "name", "list_price", "categ_id", "product_tmpl_id", "create_date", "uom_id", bazar.CAMPO] + ([f_edi] if f_edi else []) + f_locs
     print(f"Datos de {len(todos):,} productos…")
     P = {}
+    etq_bazar = bazar.leer_etiquetas(o)
     for i in range(0, len(todos), 5000):
         for p in o.call("product.product", "read", [todos[i:i + 5000]], {"fields": campos, "context": {"active_test": False}}):
             P[p["id"]] = p
@@ -218,7 +219,7 @@ def main():
         if c == 0 and ex <= 0:
             c = 1
         return c * u
-    es_bazar = lambda pid: bool(BAZAR.search(as_text((P.get(pid) or {}).get("categ_id"))))
+    es_bazar = lambda pid: bool(bazar.pct(P.get(pid) or {}, etq_bazar))
 
     # ---------------------------------------------------------------- cálculo por tienda
     sA, sB, minA = float(cfg["semanas_A"]), float(cfg["semanas_B"]), int(cfg["minimo_A"])

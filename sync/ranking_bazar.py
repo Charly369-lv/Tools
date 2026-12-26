@@ -34,10 +34,10 @@ from html import escape
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tiendas import nombre  # noqa: E402
+import bazar  # noqa: E402
 from sync_odoo import Odoo, as_text, clean, find_field, fields_get_es  # noqa: E402
 
 LOGO_URL = os.environ.get("LOGO_URL", "https://charly369-lv.github.io/Tools/checador/logo.png")
-BAZAR = re.compile(r"BAZAR\D{0,3}(\d{1,2})\s*%", re.I)
 UTC = dt.timezone.utc
 GT = dt.timezone(dt.timedelta(hours=-6))
 MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
@@ -114,12 +114,13 @@ def main():
     tt = ("char", "text", "many2one", "many2many", "selection")
     f_aut, f_edi = find_field(pf, ["Autor", "AUTOR"], tt), find_field(pf, ["Editorial"], tt)
     price_field = "lst_price" if "lst_price" in pf else "list_price"
+    etq_bazar = bazar.leer_etiquetas(o)
     prods = {}
     for i in range(0, len(pids), 2000):
         for p in o.search_read_all("product.product", [["id", "in", pids[i:i + 2000]], ["active", "in", [True, False]]],
-                                   ["id", "default_code", "barcode", "name", "categ_id", price_field] + f_aut[:1] + f_edi[:1]):
+                                   ["id", "default_code", "barcode", "name", "categ_id", price_field, bazar.CAMPO] + f_aut[:1] + f_edi[:1]):
             prods[p["id"]] = p
-    pcts = sorted({int(mt.group(1)) for p in prods.values() for mt in [BAZAR.search(as_text(p.get("categ_id")))] if mt}) or [40, 60, 75]
+    pcts = sorted({x for p in prods.values() for x in [bazar.pct(p, etq_bazar)] if x}) or [40, 60, 75]
 
     # Clasificar ventas de bazar
     V = collections.defaultdict(lambda: collections.defaultdict(lambda: {"u": 0.0, "q": 0.0}))  # V[mes][tienda]
@@ -131,8 +132,8 @@ def main():
         qty = float(l.get("qty") or 0)
         if not ped or not p or qty == 0:
             continue
-        mb = BAZAR.search(as_text(p.get("categ_id")))
-        if not mb:   # no está en una categoría de bazar: no es venta de bazar
+        mb = bazar.pct(p, etq_bazar)
+        if not mb:   # no está en bazar: no es venta de bazar
             continue
         normal = float(p.get(price_field) or 0)
         if normal <= 0:
@@ -149,12 +150,12 @@ def main():
         V[clave][t]["u"] += qty
         V[clave][t]["q"] += float(l.get("price_subtotal_incl") or 0)
         if ini <= f < fin:
-            pct = int(mb.group(1))
+            pct = mb
             POR_PCT[t][pct] += qty
             TOP[t][p["id"]] += qty
 
     # Existencia actual de bazar por tienda (para el % de liquidación)
-    bz_ids = [p["id"] for p in o.search_read_all("product.product", [["active", "=", True], ["categ_id.complete_name", "ilike", "BAZAR"]], ["id"])]
+    bz_ids = [p["id"] for p in o.search_read_all("product.product", [["active", "=", True], "|", ["categ_id.complete_name", "ilike", "BAZAR"], [bazar.CAMPO, "in", sorted(etq_bazar)]], ["id"])]
     EXB = collections.Counter()
     CON_EX = collections.defaultdict(set)   # tienda → productos de bazar distintos con existencia
     for i in range(0, len(bz_ids), 3000):

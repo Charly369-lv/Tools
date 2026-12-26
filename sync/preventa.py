@@ -19,6 +19,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import bazar  # noqa: E402
 from sync_odoo import Odoo, as_text, norm  # noqa: E402
 from existencias import cifrar  # noqa: E402
 
@@ -26,12 +27,13 @@ UTC = dt.timezone.utc
 ESTADOS = ["paid", "done", "invoiced"]
 
 
-def ventas(o, desde):
+def ventas(o, desde, etq_bazar):
     """Unidades vendidas por plantilla desde una fecha (punto de venta, libros sin bazar)."""
     dom = [["date", ">=", desde], ["state", "in", ESTADOS],
            ["product_categ_id.complete_name", "ilike", "LIBRO"],
            ["product_categ_id.complete_name", "not ilike", "LIBRERIA"],
-           ["product_categ_id.complete_name", "not ilike", "BAZAR"]]
+           ["product_categ_id.complete_name", "not ilike", "BAZAR"],
+           bazar.fuera("product_tmpl_id.product_tag_ids", etq_bazar)]
     g = o.call("report.pos.order", "read_group", [], {
         "domain": dom, "fields": ["product_qty:sum"], "groupby": ["product_tmpl_id"], "lazy": False})
     out = {}
@@ -55,12 +57,14 @@ def main():
 
     hoy = dt.datetime.now(UTC)
     f = lambda d: (hoy - dt.timedelta(days=d)).strftime("%Y-%m-%d")
-    v24, v12, v3 = ventas(o, f(730)), ventas(o, f(365)), ventas(o, f(91))
+    etq_bazar = bazar.leer_etiquetas(o)
+    v24, v12, v3 = (ventas(o, f(d), etq_bazar) for d in (730, 365, 91))
 
     # Libros con existencia aunque no se hayan vendido (para reconocerlos por ISBN)
     con_exist = o.call("product.template", "search", [[["categ_id.complete_name", "ilike", "LIBRO"],
                                                        ["categ_id.complete_name", "not ilike", "LIBRERIA"],
                                                        ["categ_id.complete_name", "not ilike", "BAZAR"],
+                                                       bazar.fuera(bazar.CAMPO, etq_bazar),
                                                        ["qty_available", ">", 0]]])
     ids = sorted(set(v24) | set(con_exist))
     print(f"  libros a leer: {len(ids):,}", flush=True)

@@ -34,6 +34,9 @@ import unicodedata
 import urllib.error
 import urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bazar  # noqa: E402
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAGE = 5000
 
@@ -299,7 +302,7 @@ def main():
         print("\nCampos propios (x_) disponibles:\n  " + "\n  ".join(extra or ["(ninguno)"]))
         return
 
-    fields = ["id", "default_code", "barcode", "name", "display_name", price_field, "categ_id", "active", "product_tmpl_id"]
+    fields = ["id", "default_code", "barcode", "name", "display_name", price_field, "categ_id", "active", "product_tmpl_id", bazar.CAMPO]
     for v in F.values():
         fields += [x for x in v if x in pf]
     # Datos internos limpios: sello (brand), título y formato. La sección sale de la categoría.
@@ -339,7 +342,7 @@ def main():
         return ""
 
     # Busca "BAZAR 75%" en la ruta completa de la categoría, ej. "2006 LIBROS / 30115 #2BAZAR 75%"
-    cat_pct = re.compile(r"BAZAR\D{0,3}(\d{1,2})\s*%", re.I)
+    etq_bazar = bazar.leer_etiquetas(o)   # libros de bazar que ya regresaron a la categoría de su tema
     por_cat = collections.Counter()
     ejemplos = collections.defaultdict(list)
     rows, seen = [], set()
@@ -383,11 +386,11 @@ def main():
         precio = float(p.get(price_field) or 0)
         precio = int(precio) if precio == int(precio) else round(precio, 2)
 
-        # Bazar: precio normal menos el porcentaje de la categoría, redondeado al quetzal
+        # Bazar: precio normal menos el porcentaje de la categoría o de la etiqueta, redondeado al quetzal
         cat = as_text(p.get("categ_id"))
-        m = cat_pct.search(cat)
+        m = bazar.pct(p, etq_bazar)
         row = [code, ref, titulo, autor, editorial, precio, tema]
-        pct = int(m.group(1)) if m else 0
+        pct = m
         pb = 0.0
         if F["precio_bazar"]:
             try:
@@ -404,7 +407,7 @@ def main():
             pbr = max(1, round_half_up(pb))
             row += [pbr, pct]
             stats["en_bazar"] += 1
-            por_cat[cat] += 1
+            por_cat[cat if bazar.CAT_PCT.search(cat) else f"Etiqueta Bazar {pct}%"] += 1
             if len(ejemplos[pct]) < 3:
                 ejemplos[pct].append(f"{code or ref}  Q{precio} − {pct}% = Q{pb:.2f} → Q{pbr}  ({titulo[:40]})")
         rows.append(row)

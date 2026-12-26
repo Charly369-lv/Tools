@@ -30,11 +30,11 @@ from html import escape
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tiendas import nombre  # noqa: E402
+import bazar  # noqa: E402
 from sync_odoo import Odoo, as_text, clean, find_field, fields_get_es  # noqa: E402
 import correo_top25 as C  # noqa: E402
 
 LOGO_URL = os.environ.get("LOGO_URL", "https://charly369-lv.github.io/Tools/checador/logo.png")
-BAZAR = re.compile(r"BAZAR\D{0,3}\d{1,2}\s*%", re.I)
 UTC = dt.timezone.utc
 GT = dt.timezone(dt.timedelta(hours=-6))
 MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
@@ -103,7 +103,8 @@ def main():
     tt = ("char", "text", "many2one", "many2many", "selection")
     f_aut = find_field(pf, ["Autor", "AUTOR", "Autores"], tt)
     f_edi = find_field(pf, ["Editorial"], tt)
-    campos = ["id", "default_code", "barcode", "name", "categ_id"] + f_aut[:2] + f_edi[:1]
+    campos = ["id", "default_code", "barcode", "name", "categ_id", bazar.CAMPO] + f_aut[:2] + f_edi[:1]
+    etq_bazar = bazar.leer_etiquetas(o)
     prods = {}
     for i in range(0, len(pids), 2000):
         for p in o.search_read_all("product.product", [["id", "in", pids[i:i + 2000]], ["active", "in", [True, False]]], campos):
@@ -114,7 +115,7 @@ def main():
         if not p:
             return False
         cat = as_text(p.get("categ_id")).upper()
-        return "LIBRO" in cat and "LIBRERIA" not in cat and not BAZAR.search(cat)
+        return "LIBRO" in cat and "LIBRERIA" not in cat and not bazar.pct(p, etq_bazar)
 
     def total(per, pid):
         return sum(U[per][pid].values())
