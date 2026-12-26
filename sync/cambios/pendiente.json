@@ -311,7 +311,7 @@
    "90586": "De la selva maya al Polo Norte: así fue el viaje que Vida Amor de Paz emprendió en 2007 para investigar si los cambios de clima de la época de los mayas se parecen a los actuales. Reúne entrevistas con científicos, aventura y un mensaje de esperanza. Edición en inglés del libro «Aventura extrema».",
    "125329": "Una guía práctica para cuidar al bebé durante sus primeros doce meses de vida, escrita por el doctor Roger Ramírez. Acompaña a los papás en una etapa llena de dudas y de momentos que no se repiten. Es un libro de apoyo y no sustituye las consultas con el pediatra.",
    "161285": "Hasley y Luke no se parecen en nada: ella es luz y él carga con una tormenta por dentro. Así comienza la historia de amor que hizo famosa a la mexicana Flor M. Salvador en Wattpad. El paquete reúne los tres libros: «Boulevard», «Después de él» y «Antes de ella», que cuenta el pasado de Luke.",
-   "155353": "Con la pareja se habla todos los días, pero pocas veces de lo que de verdad importa. Este juego de The School of Life propone cien tarjetas con preguntas para retomar esas conversaciones, sobre el aprecio, los deseos, el perdón y los planes compartidos. Ideal para una noche tranquila entre dos.",
+   "155353": "Con la pareja se habla todos los días, pero pocas veces de lo que de verdad importa. Este juego de The School of Life trae cien tarjetas con preguntas y un dado para retomar esas conversaciones: lo que valoramos del otro, lo que perdonamos, lo que todavía nos emociona. Ideal para una noche tranquila entre dos.",
    "159661": "Pack de regalo con «Querida yo: tenemos que hablar», de la psicóloga Elizabeth Clapés. Es una invitación a detenerse, conocerse mejor y tratarse con más cariño, con un tono cercano y directo. Un detalle para una amiga, una hermana o para una misma. No sustituye la ayuda de un profesional.",
    "157935": "Sergio y Lorena están en la misma clase y no se soportan, hasta que un trabajo de Mate los obliga a colaborar. De ahí nace una agencia de detectives, y su primer caso es rarísimo: alguien se llevó todos los plátanos del colegio. Misterio y humor de Anaïs Baranda Barrios para primeros lectores.",
    "154853": "En las aguas de Venecia aparece el cuerpo de una mujer vestida de sacerdote. Es el primer asesinato que investiga la capitana Kat Tapo, y las pistas la llevan a una conspiración mucho más grande de lo que imaginaba. Jonathan Holt abre con esta novela una serie de suspenso entre canales, secretos y poder.",
@@ -329,7 +329,8 @@
    "157791": "Un estudio para crear historietas propias. El set trae 31 piezas, entre ellas un cuaderno de cómic grande y uno pequeño, 12 marcadores, sellos de dos caras y almohadillas de tinta. Para niños que inventan personajes y quieren ver sus aventuras en papel. Material en inglés.",
    "157790": "Un set de actividades con los personajes de «Encanto», la película de Disney. Incluye 500 stickers, tatuajes, hojas para dibujar, crayones, marcadores, lapiceros de gel y sellos. Trae de todo para una tarde de colores, en casa o durante un viaje.",
    "157795": "Un set de papelería con los personajes de «Encanto», la película de Disney, con más de 500 piezas para escribir, decorar y crear. Un regalo para niñas y niños que se saben las canciones de memoria y siempre tienen un proyecto entre manos.",
-   "157792": "Un estuche de lata de L.O.L. Surprise! con 200 piezas: hojas para colorear, 168 stickers, 22 tatuajes, crayones, marcadores, lapiceros de gel y un sello gigante. Todo se guarda en el mismo estuche, listo para llevarlo a donde sea."
+   "157792": "Un estuche de lata de L.O.L. Surprise! con 200 piezas: hojas para colorear, 168 stickers, 22 tatuajes, crayones, marcadores, lapiceros de gel y un sello gigante. Todo se guarda en el mismo estuche, listo para llevarlo a donde sea.",
+   "157953": "Un hombre regresa al lugar de su infancia y, con él, vuelven los sueños que anotaba en un cuaderno y las historias que le contaba su abuela. F. Víctor López, autor guatemalteco, escribe sobre la memoria, la familia y lo que decidimos guardar de quienes amamos. Una lectura nostálgica y cercana."
   },
   "cierre": {
    "158477": "Libro de cuentos.",
@@ -375,6 +376,70 @@
   "103818": "9789929591493",
   "150603": "9789993942061",
   "150604": "9789993942269",
-  "103816": "9789929591486"
- }
+  "103816": "9789929591486",
+  "157953": "9789993954279"
+ },
+ "categorias": [
+  {
+   "id": 264914,
+   "titulo": "Café en grano",
+   "antes": "2006 LIBROS / 30027 COCINA",
+   "despues": "2002 HOGAR / 30099 REGALOS VARIOS"
+  },
+  {
+   "id": 264915,
+   "titulo": "Café espresso",
+   "antes": "2006 LIBROS / 30027 COCINA",
+   "despues": "2002 HOGAR / 30099 REGALOS VARIOS"
+  },
+  {
+   "id": 259464,
+   "titulo": "Cuaderno jaguar",
+   "antes": "2006 LIBROS / 30028 COMIC Y NOVELA GRAFICA",
+   "despues": "2005 LIBRERIA VARIOS / 30107 UTILES"
+  }
+ ],
+ "por_ids": [
+  {
+   "campo": "x_studio_estilo",
+   "ids": [
+    264914,
+    264915
+   ],
+   "antes": "COCINA",
+   "despues": "S/E"
+  },
+  {
+   "campo": "x_studio_estilo",
+   "ids": [
+    259464
+   ],
+   "antes": "COMIC Y NOVELA GRAFICA",
+   "despues": "S/E"
+  },
+  {
+   "campo": "x_studio_sinopsis",
+   "ids": [
+    264914
+   ],
+   "antes": "Libro de cocina.",
+   "despues": "Café gourmet en grano, de la marca Bandola."
+  },
+  {
+   "campo": "x_studio_sinopsis",
+   "ids": [
+    264915
+   ],
+   "antes": "Café Espresso. Libro de cocina.",
+   "despues": "Café espresso, de la marca Bandola."
+  },
+  {
+   "campo": "x_studio_sinopsis",
+   "ids": [
+    259464
+   ],
+   "antes": "Cuaderno Guate Linda Jaguar. Cómic.",
+   "despues": "Cuaderno Guate Linda, con diseño de jaguar."
+  }
+ ]
 }
