@@ -316,6 +316,66 @@ def cambio_por_ids(o, w, regla):
     RESUMEN.append(f"Por lista {regla['despues']}: {len(prods):,}")
 
 
+TIPO_LIBRO = re.compile(r"^(novela|libro|literatura|cl[aá]sico|c[oó]mic|edad|saga|narrativa|para beb|tarot y|manga|juego de tronos)", re.I)
+
+
+def cierre_sinopsis(s):
+    """Las frases finales que ya se agregaron (saga y tomo, tipo de libro, edad), para conservarlas al poner la sinopsis."""
+    limpio_s = re.sub(r"<[^>]+>", "", s or "").strip()
+    bloque = [b.strip() for b in re.split(r"\n\s*\n", limpio_s) if b.strip()]
+    ultimo = bloque[-1] if bloque else ""
+    if len(bloque) == 1 and ", de " not in ultimo and ". " not in ultimo and not TIPO_LIBRO.match(ultimo):
+        return ""
+    fin = []
+    for f in reversed(re.split(r"(?<=\.)\s+", ultimo)):
+        if TIPO_LIBRO.match(f) and ", de " not in f and len(f.split()) <= 14:
+            fin.insert(0, f)
+        else:
+            break
+    return " ".join(fin)
+
+
+def sinopsis_por_ref(o, w, regla):
+    """regla: {"textos": {ref: sinopsis}, "cierre": {ref: frase final corregida}}. Solo cambia si la de hoy sigue siendo corta
+    (menos de 45 palabras); si alguien ya la completó, no la toca. Conserva saga, tomo, tipo de libro y edad."""
+    textos, cierre = regla["textos"], regla.get("cierre") or {}
+    prods = o.search_read_all("product.template", [["default_code", "in", list(textos)]], ["default_code", "x_studio_sinopsis"])
+    n = saltados = 0
+    for p in prods:
+        ref, hoy = p["default_code"], p["x_studio_sinopsis"] or ""
+        if len(re.sub(r"<[^>]+>", " ", hoy).split()) >= 45:
+            saltados += 1
+            continue
+        fin = cierre.get(ref) or cierre_sinopsis(hoy)
+        nuevo = textos[ref].strip() + ("\n\n" + fin if fin else "")
+        w.write("product.template", [p["id"]], {"x_studio_sinopsis": nuevo}, {p["id"]: {"x_studio_sinopsis": p["x_studio_sinopsis"]}})
+        n += 1
+    print(f"Sinopsis: {n:,} de {len(textos):,} {'escritas' if w.aplicar else 'por escribir'}; {saltados} ya estaban completas; {len(textos) - len(prods)} sin encontrar.")
+    RESUMEN.append(f"Sinopsis: {n:,}; {saltados} saltadas")
+
+
+def isbn_por_ref(o, w, mapa):
+    """mapa: {ref: isbn}. Pone el ISBN solo donde hoy está vacío o repite la referencia, y si ningún otro producto lo usa.
+    No cambia el código de barras: eso se hace al escanear el libro."""
+    def valido(x):
+        return len(x) == 13 and x.isdigit() and sum(int(c) * (3 if k % 2 else 1) for k, c in enumerate(x)) % 10 == 0
+    prods = o.search_read_all("product.template", [["default_code", "in", list(mapa)]], ["default_code", "x_studio_isbn"])
+    usados = {}
+    for campo in ("barcode", "x_studio_isbn"):
+        for q in o.search_read_all("product.template", [[campo, "in", list(mapa.values())], ["active", "in", [True, False]]], ["default_code", campo]):
+            usados.setdefault(q[campo], set()).add(q["default_code"])
+    n = saltados = 0
+    for p in prods:
+        ref, isbn = p["default_code"], mapa[p["default_code"]]
+        if not valido(isbn) or (p["x_studio_isbn"] or ref) != ref or usados.get(isbn, set()) - {ref}:
+            saltados += 1
+            continue
+        w.write("product.template", [p["id"]], {"x_studio_isbn": isbn}, {p["id"]: {"x_studio_isbn": p["x_studio_isbn"]}})
+        n += 1
+    print(f"ISBN: {n:,} de {len(mapa):,} {'puestos' if w.aplicar else 'por poner'}; {saltados} saltados.")
+    RESUMEN.append(f"ISBN: {n:,}; {saltados} saltados")
+
+
 def fabricante_lista(o, w, regla):
     """Llena "Fabricante (lista)" (x_fabricante_id → x_fabricantes) con el Fabricante de texto, solo donde está vacío.
     No crea fabricantes nuevos: usa la lista que ya existe. regla: {"corregir": {texto: texto bueno}, "omitir": [..]}"""
@@ -980,6 +1040,10 @@ def main():
     # Fabricante (campo interno x_fabricante): unir formas distintas de la misma empresa
     for r in c.get("por_ids") or []:
         cambio_por_ids(o, w, r)
+    if c.get("sinopsis_por_ref"):
+        sinopsis_por_ref(o, w, c["sinopsis_por_ref"])
+    if c.get("isbn_por_ref"):
+        isbn_por_ref(o, w, c["isbn_por_ref"])
     if c.get("autor_interno"):
         reglas_autor_interno(o, w)
     if c.get("fabricante_por_proveedor"):
