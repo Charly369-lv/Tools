@@ -309,6 +309,8 @@ def main():
     fields += [x for x in ("brand_id", "x_titulo", "x_formato") if x in pf]
     # Serie, tomo y edad recomendada: solo los libros que los tienen llenos (van aparte, en extra.json)
     fields += [x for x in ("x_serie", "x_tomo", "x_edad") if x in pf]
+    # Subtema (lista) e idioma: también aparte, en subtemas.json
+    fields += [x for x in ("x_subtema_ids", "x_idioma") if x in pf]
     fields = list(dict.fromkeys(fields))
 
     print("\nDescargando productos…")
@@ -348,6 +350,7 @@ def main():
     rows, seen = [], set()
     cats = []  # categoría de cada fila del catálogo (misma posición), para Recepción de facturas
     extras = {}  # PLU → [serie, tomo, edad] de los productos que tienen alguno de los tres
+    sub_de, idioma_de = {}, {}  # PLU → [ids de subtema], PLU → idioma (solo si no es español)
     fila_de = {}  # id de producto → fila del catálogo
     stats = collections.Counter()
     for p in prods:
@@ -419,6 +422,11 @@ def main():
         edad = int(edad) if edad.isdigit() else -1
         if ref and (serie or tomo or edad >= 0):
             extras[ref] = [serie, tomo, edad]
+        if ref and es_libro:
+            if p.get("x_subtema_ids"):
+                sub_de[ref] = p["x_subtema_ids"]
+            if p.get("x_idioma") and p["x_idioma"] not in ("ES", "OTRO"):
+                idioma_de[ref] = p["x_idioma"]
         fila_de[p["id"]] = row
         stats["productos"] += 1
 
@@ -449,6 +457,11 @@ def main():
         write_extra(os.path.join(a.out, "checador"), extras, version)
     except Exception as e:  # si falla, lo demás se publica igual
         print("  Aviso: no se pudieron publicar serie, tomo y edad para el checador.", e)
+    try:
+        if sub_de:
+            write_subtemas(o, os.path.join(a.out, "checador"), sub_de, idioma_de, version)
+    except (Exception, SystemExit) as e:  # si falla, lo demás se publica igual
+        print("  Aviso: no se pudieron publicar los subtemas para el checador.", e)
     try:
         refs_meta = write_fichas(o, pf, os.path.join(a.out, "checador"), version)
         write_extra(os.path.join(a.out, "checador"), extras, version, refs_meta)
@@ -596,15 +609,17 @@ def write_checador(out, rows, version, alternos=None):
 
 
 def write_fichas(o, pf, out, version):
-    """Portada, sinopsis y páginas (pestaña Metadatos) de los libros con existencia, en partes por PLU
-    (checador/s/NN.json). El checador solo baja la parte de un libro cuando tocan «Ver portada y sinopsis»."""
+    """Portada y sinopsis (pestaña Metadatos), páginas, año, formato e idioma de los libros con existencia,
+    en partes por PLU (checador/s/NN.json): {PLU: [portada, sinopsis, páginas, año, formato, idioma]}. El checador solo baja la parte de un libro cuando tocan «Ver portada y sinopsis»."""
     from existencias import META, limpiar_sinopsis
     campos = {k: META[k][0] for k in ("meta_portada", "meta_sinopsis", "meta_paginas") if META[k][0] in pf}
     if not campos:
         print("  Portada y sinopsis: no se encontraron los campos de Metadatos.")
         return []
     dom = [["categ_id.complete_name", "=like", "2006 LIBROS%"], ["qty_available", ">", 0], ["default_code", "!=", False]]
-    ps = o.search_read_all("product.product", dom, ["default_code"] + list(campos.values()))
+    ps = o.search_read_all("product.product", dom, ["default_code"] + list(campos.values())
+                           + [x for x in ("x_paginas", "x_anio", "x_formato", "x_idioma") if x in pf])
+    anio_max = time.gmtime().tm_year + 1
     S, refs, n_por, n_sin = collections.defaultdict(dict), [], 0, 0
     for p in ps:
         ref = clean(p.get("default_code") or "")
@@ -617,10 +632,13 @@ def write_fichas(o, pf, out, version):
         if len(sin) > 1400:
             sin = sin[:1400].rsplit(" ", 1)[0] + "…"
         pag = re.sub(r"\D", "", as_text(p.get(campos.get("meta_paginas", ""))) if "meta_paginas" in campos else "")
-        pag = int(pag) if pag and 8 <= int(pag) <= 5000 else 0
+        pag = int(p.get("x_paginas") or 0) or int(pag or 0)      # primero el dato interno; si falta, Metadatos
+        pag = pag if 8 <= pag <= 5000 else 0
+        anio = int(p.get("x_anio") or 0)
+        anio = anio if 1900 <= anio <= anio_max else 0
         if not ref or not (por or sin):
             continue
-        S[key2(re.sub(r"\D", "", ref) or "00")][ref] = [por, sin, pag]
+        S[key2(re.sub(r"\D", "", ref) or "00")][ref] = [por, sin, pag, anio, p.get("x_formato") or "", p.get("x_idioma") or ""]
         refs.append(ref)
         n_por += bool(por); n_sin += bool(sin)
     for i in range(100):
@@ -639,6 +657,21 @@ def write_extra(out, extras, version, refs_meta=None):
     dump(f"{out}/extra.json", {"v": version, "s": S, "k": {ref: [Si.get(v[0], -1), v[1], v[2]] for ref, v in extras.items()},
                                "m": ",".join(sorted(refs_meta or []))})   # PLU con portada o sinopsis
     print(f"  Serie, tomo y edad: {len(extras):,} productos, {len(S):,} series")
+
+
+def write_subtemas(o, out, sub_de, idioma_de, version):
+    """Subtemas para el checador: {"t": [[nombre, "PLU,PLU,…"]], "i": {idioma: "PLU,PLU,…"}}.
+    Va por subtema (y no por libro) para que el archivo pese poco. Solo se listan los idiomas distintos del español."""
+    nombres = {s["id"]: clean(s.get("x_name") or "") for s in o.call("x_subtemas", "search_read", [[]], {"fields": ["x_name"]})}
+    T, I = collections.defaultdict(list), collections.defaultdict(list)
+    for ref, ids in sub_de.items():
+        for s in ids:
+            if nombres.get(s):
+                T[s].append(ref)
+    for ref, i in idioma_de.items():
+        I[i].append(ref)
+    dump(f"{out}/subtemas.json", {"v": version, "t": [[nombres[s], ",".join(T[s])] for s in sorted(T)], "i": {k: ",".join(v) for k, v in sorted(I.items())}})
+    print(f"  Subtemas: {len(sub_de):,} libros en {len(T):,} subtemas; {len(idioma_de):,} libros en otro idioma")
 
 
 def write_categorias(o, out, cats, version):

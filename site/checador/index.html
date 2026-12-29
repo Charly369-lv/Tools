@@ -131,6 +131,14 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .ficha .edad { border: 1.5px solid var(--line); color: var(--ink); background: var(--surface); }
 .ficha .edad b { font-family: var(--f-num); font-weight: 800; font-size: 15px; font-variant-numeric: lining-nums; }
 .ficha .edad.adulto { border-color: var(--ink); }
+.ficha .idioma { display: inline-flex; align-items: center; min-height: 30px; padding: 3px 11px; border-radius: 999px; font-size: 13px; font-weight: 700; white-space: nowrap; background: var(--gold); color: var(--gold-ink); }
+/* Subtema: al tocarlo salen los demás libros de ese subtema */
+.subs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 12px; font-size: 14px; color: var(--muted); }
+.sub { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 14px; border-radius: 8px; text-align: left; background: var(--soft); color: var(--ink); border: 1px solid var(--line); font: 700 15px/1.25 var(--f-body); }
+.sub:hover:not(:disabled) { border-color: var(--navy); }
+.sub:disabled { opacity: 1; color: var(--ink); cursor: default; }
+.sub small { font: 600 12px var(--f-mono); color: var(--muted); }
+.volver { min-height: 44px; padding: 0 14px; border-radius: 8px; background: var(--surface); color: var(--navy); border: 1.5px solid var(--navy); font: 700 14px var(--f-body); }
 .tomos { padding: 14px 20px 16px; border-top: 1px solid var(--line); }
 .tomos h3 { margin: 0 0 10px; font-size: 13px; font-weight: 700; color: var(--muted); }
 .tomos h3 em { font-family: var(--f-display); font-weight: 700; font-size: 15px; color: var(--ink); }
@@ -367,7 +375,7 @@ body .mast :is(a, button, input, select, textarea, summary, [tabindex]):focus-vi
         <input id="codigo" name="codigo" placeholder="Escanea o escribe aquí" autofocus spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="search">
         <button type="submit" id="buscar">Buscar</button>
       </div>
-      <p class="hint">Escanea el código, escribe el PLU y presiona Enter, o escribe parte del título o del autor.</p>
+      <p class="hint">Escanea el código, escribe el PLU y presiona Enter, o escribe parte del título, el autor o el subtema (por ejemplo, dinosaurios).</p>
     </form>
 
     <section class="lock" id="lock" hidden>
@@ -407,7 +415,7 @@ const REG = []; // productos mostrados en pantalla (data-i apunta aquí)
 const reg = p => { REG.push(p); return REG.length - 1; };
 
 let BZ = [], TEMA_BZ = new Map(), TOTAL = 0, bzReady = false;
-let CAT = null, TXT = null, catPct = 0, pendingName = null;
+let CAT = null, TXT = null, TXS = null, catPct = 0, pendingName = null;
 const shardCache = new Map();
 const key2 = s => s.slice(-2).padStart(2, "0");
 
@@ -457,16 +465,18 @@ async function loadCatalog() {
   }
   const d = JSON.parse(text);
   try { await extraReady; } catch (e) {}   // la serie también se puede buscar por nombre
+  try { await subReady; } catch (e) {}     // y el subtema
   const A = d.a, E = d.e, T = d.t;
   CAT = d.p.map(r => { const p = [r[0], r[1], r[2], A[r[3]], E[r[4]], r[5], T[r[6]]]; if (r.length > 7) p.push(r[7], r[8]); return p; });
   TXT = CAT.map(p => { const x = extraDe(p); return norm(p[2] + " " + p[3] + " " + p[4] + " " + p[1] + (x && x.s ? " " + x.s : "")); });
+  TXS = CAT.map(p => { const s = subsDe(p); return s.length ? palabras(s.map(i => SUBS[i].n).join(" ")) : ""; });
   // Índices locales: con el catálogo ya guardado, los códigos se buscan sin internet
   LC = new Map(); LR = new Map();
   for (const p of CAT) { if (p[0]) LC.set(String(p[0]), p); if (p[1]) LR.set(String(p[1]), p); }
   for (const [code, i] of Object.entries(d.x || {})) if (CAT[i] && !LC.has(code)) LC.set(code, CAT[i]);
   for (const q of CAT) if (q[6] && q[5] > 0 && !isBz(q)) { if (!TEMA_N.has(q[6])) TEMA_N.set(q[6], []); TEMA_N.get(q[6]).push(q); }
   catPct = 100;
-  if (CUR && extraDe(CUR)) showItem(CUR, true);   // ya se pueden mostrar los demás tomos de la serie
+  if (CUR && (extraDe(CUR) || subsDe(CUR).length)) showItem(CUR, true);   // ya se pueden mostrar los demás tomos y los libros del subtema
   if (pendingName != null) { const q = pendingName; pendingName = null; if (input.value.trim() === q) search(q, false); }
 }
 
@@ -598,6 +608,8 @@ const exTxt = p => { const l = stockDe(p), t = totalDe(l); return MINE ? `${esc(
 const bazarReady = Promise.all([loadBazar(), promoReady]);
 const extraReady = bazarReady.then(loadExtra);
 extraReady.catch(() => {});
+const subReady = extraReady.catch(() => {}).then(loadSubtemas);
+subReady.catch(() => {});
 // Sin internet: sw.js guarda la página y la última copia de los datos para que el checador siga funcionando
 if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 function avisoRed() { const c = $("count"); if (!c) return; const off = !navigator.onLine; c.classList.toggle("offline", off); c.title = off ? "Sin internet: precios de la última sincronización" : ""; }
@@ -624,13 +636,20 @@ function byName(q) {
   const words = norm(q).split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   const out = [];
-  for (let i = 0; i < TXT.length; i++) { const t = TXT[i]; if (words.every(w => t.includes(w))) out.push(i); }
+  // Lo que coincide por título, autor, sello o serie va primero; después, lo que coincide por su subtema
+  const porSub = new Set(), ini = words.map(w => " " + w);
+  for (let i = 0; i < TXT.length; i++) {
+    const t = TXT[i];
+    if (words.every(w => t.includes(w))) out.push(i);
+    else if (TXS[i] && ini.every((w, k) => TXS[i].includes(w) || t.includes(words[k]))) { out.push(i); porSub.add(i); }
+  }
+  const grupo = (a, b) => porSub.has(a) - porSub.has(b);
   const w0 = words[0];
   const score = i => (isBz(CAT[i]) ? 2 : 0) + (TXT[i].startsWith(w0) ? 1 : 0);
   if (STOCK) {   // primero lo que hay en mi tienda, luego lo que más existencia tiene en total; lo agotado al final
     const ex = new Map(out.map(i => { const l = stockDe(CAT[i]); return [i, [MINE ? miDe(l) : 0, totalDe(l)]]; }));
-    out.sort((a, b) => { const A = ex.get(a), B = ex.get(b); return (B[0] > 0) - (A[0] > 0) || (B[1] > 0) - (A[1] > 0) || B[0] - A[0] || B[1] - A[1] || score(b) - score(a) || CAT[a][2].localeCompare(CAT[b][2], "es"); });
-  } else out.sort((a, b) => score(b) - score(a) || CAT[a][2].localeCompare(CAT[b][2], "es"));
+    out.sort((a, b) => { const A = ex.get(a), B = ex.get(b); return grupo(a, b) || (B[0] > 0) - (A[0] > 0) || (B[1] > 0) - (A[1] > 0) || B[0] - A[0] || B[1] - A[1] || score(b) - score(a) || CAT[a][2].localeCompare(CAT[b][2], "es"); });
+  } else out.sort((a, b) => grupo(a, b) || score(b) - score(a) || CAT[a][2].localeCompare(CAT[b][2], "es"));
   return out.map(i => CAT[i]);
 }
 
@@ -680,17 +699,58 @@ async function loadExtra() {
   }
   if (CUR) showItem(CUR, true);
 }
+// Subtema e idioma (subtemas.json). Cada subtema trae la lista de sus PLU.
+const SUBS = [], SUB_DE = new Map(), IDIOMA = new Map();   // [{n: nombre, l: [PLU]}], PLU → [n.º de subtema], PLU → idioma
+const IDIOMA_TXT = { ES: "En español", EN: "En inglés", FR: "En francés", BILINGUE: "Bilingüe", MAYA: "En idioma maya", MULTI: "Varios idiomas", OTRO: "Otro idioma" };
+const FORMATO_TXT = { RUSTICA: "Tapa blanda", TD: "Tapa dura", BOLSILLO: "Bolsillo", CARTONE: "Cartoné", ESTUCHE: "Estuche", "POP-UP": "Pop-up", "+CD": "Con CD", INTERACTIVO: "Interactivo" };
+const palabras = s => " " + norm(s).replace(/[^A-Z0-9+]+/g, " ").trim() + " ";
+async function loadSubtemas() {
+  const r = await fetch("subtemas.json?v=" + encodeURIComponent(CAT_V));
+  if (!r.ok) throw 0;
+  const d = await r.json();
+  for (const [n, l] of d.t || []) {
+    const i = SUBS.push({ n, l: l.split(",").filter(Boolean) }) - 1;
+    for (const ref of SUBS[i].l) { const a = SUB_DE.get(ref); if (a) a.push(i); else SUB_DE.set(ref, [i]); }
+  }
+  for (const [k, l] of Object.entries(d.i || {})) for (const ref of l.split(",")) IDIOMA.set(ref, k);
+  if (CUR && (subsDe(CUR).length || idiomaDe(CUR))) showItem(CUR, true);
+}
+const NADA = [];
+const subsDe = p => (p && p[1] && SUB_DE.get(String(p[1]))) || NADA;
+const idiomaDe = p => (p && p[1] && IDIOMA.get(String(p[1]))) || "";
+const comparteSub = (p, q) => { const a = subsDe(p); return a.length > 0 && subsDe(q).some(i => a.includes(i)); };
+// Se puede recomendar q a quien mira p: mismo idioma, edad parecida, y nunca uno para adultos si p no lo es
+function compatible(p, q) {
+  if (idiomaDe(p) !== idiomaDe(q)) return false;
+  const a = extraDe(p), b = extraDe(q), ea = a ? a.e : -1, eb = b ? b.e : -1;
+  if (eb >= 18 && ea < 18) return false;
+  return ea < 0 || eb < 0 || Math.abs(ea - eb) <= 4;
+}
+function subsBlock(p) {
+  const s = subsDe(p);
+  if (!s.length) return "";
+  return `<div class="subs"><span>${s.length > 1 ? "Subtemas" : "Subtema"}</span>${s.map(i => `<button type="button" class="sub" data-sub="${i}" ${LR && SUBS[i].l.length > 1 ? "" : "disabled"} title="Ver los libros de este subtema">${esc(SUBS[i].n)}${SUBS[i].l.length > 1 ? `<small>${num(SUBS[i].l.length)} libros</small>` : ""}</button>`).join("")}</div>`;
+}
+function showSubtema(i) {
+  const de = CUR, ps = SUBS[i].l.map(r => LR.get(r)).filter(Boolean);
+  const ex = STOCK ? new Map(ps.map(p => { const l = stockDe(p); return [p, [MINE ? miDe(l) : 0, totalDe(l)]]; })) : null;
+  ps.sort((a, b) => { if (ex) { const A = ex.get(a), B = ex.get(b); const d = (B[0] > 0) - (A[0] > 0) || (B[1] > 0) - (A[1] > 0) || B[0] - A[0] || B[1] - A[1]; if (d) return d; } return isBz(b) - isBz(a) || a[2].localeCompare(b[2], "es"); });
+  flash();
+  showList(ps, SUBS[i].n, de);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+result.addEventListener("click", e => { const b = e.target.closest("[data-sub]"); if (b && LR) { e.stopPropagation(); showSubtema(+b.dataset.sub); } });
 const extraDe = p => (p && p[1] && EXTRA.get(String(p[1]))) || null;
 const MENOR = new Set(["de", "del", "la", "las", "el", "los", "y", "e", "en", "a", "al", "o", "con", "por", "para", "the", "of", "and"]);
 const serieTxt = s => s.toLowerCase().split(" ").map((w, i) => i && MENOR.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
 const edadTxt = e => e >= 18 ? `Adulto <b>+18</b>` : `Desde <b>${e}</b> ${e === 1 ? "año" : "años"}`;
 function fichaBlock(p) {
-  const x = extraDe(p);
-  if (!x) return "";
+  const x = extraDe(p) || { s: "", t: "", e: -1 }, idm = idiomaDe(p);
   const h = [];
   if (x.s) h.push(`<span class="serie"><i>Serie</i><b>${esc(serieTxt(x.s))}</b></span>`);
   if (x.t) h.push(`<span class="tomo">Tomo <b>${esc(x.t)}</b></span>`);
   if (x.e >= 0) h.push(`<span class="edad ${x.e >= 18 ? "adulto" : ""}">${edadTxt(x.e)}</span>`);
+  if (idm) h.push(`<span class="idioma">${IDIOMA_TXT[idm] || "Otro idioma"}</span>`);
   return h.length ? `<div class="ficha">${h.join("")}</div>` : "";
 }
 // Los demás tomos de la serie, en orden. De cada tomo se muestra una edición: primero la que hay
@@ -722,7 +782,7 @@ function tomosBlock(p) {
 
 // --- Portada y sinopsis: solo se bajan al tocar el botón, para que el Checador siga igual de rápido ---
 let CON_FICHA = new Set();
-const FICHAS = new Map();          // PLU → [portada, sinopsis, páginas]
+const FICHAS = new Map();          // PLU → [portada, sinopsis, páginas, año, formato, idioma]
 let FICHA_ABIERTA = "";            // PLU del libro con el panel abierto
 const tieneFicha = p => !!(p && p[1] && CON_FICHA.has(String(p[1])));
 const fichaBtn = p => tieneFicha(p) ? `<button type="button" class="ver-ficha" id="verFicha" aria-expanded="${FICHA_ABIERTA === String(p[1])}" aria-controls="fichaLib">
@@ -746,10 +806,13 @@ const REV_K = "dm-revisar-ficha";
 const revLista = () => { try { return JSON.parse(localStorage.getItem(REV_K) || "[]"); } catch (e) { return []; } };
 function pintarFicha(p, f) {
   const el = $("fichaLib"); if (!el) return;
-  const [por, sin, pag] = f, x = extraDe(p);
+  const [por, sin, pag, anio, fto, idm] = f, x = extraDe(p);
   const [gancho, resto] = sin ? separarGancho(sin) : ["", ""];
   const datos = [];
   if (pag) datos.push(`<li><b>${num(pag)}</b> páginas</li>`);
+  if (FORMATO_TXT[fto]) datos.push(`<li>${FORMATO_TXT[fto]}</li>`);
+  if (IDIOMA_TXT[idm] && idm !== "OTRO") datos.push(`<li>${IDIOMA_TXT[idm]}</li>`);
+  if (anio) datos.push(`<li>Edición de <b>${anio}</b></li>`);
   if (x && x.e >= 0) datos.push(`<li>${x.e >= 18 ? "Para <b>adultos</b>" : `Desde <b>${x.e}</b> años`}</li>`);
   if (x && x.s) datos.push(`<li>${x.t ? `Tomo <b>${esc(x.t)}</b> de ` : ""}${esc(serieTxt(x.s))}</li>`);
   if (p[3] && !/^(SIN AUTOR|VARIOS AUTORES|V\.V\.A\.A|ANONIMO)/.test(p[3])) datos.push(`<li>${esc(autorNatural(p[3]))}</li>`);
@@ -820,6 +883,7 @@ const descBlock = p => `
       ${p[6] ? `<span>Sección: <b>${esc(p[6])}</b></span>` : ""}
       ${p[4] ? `<span>Sello: <b>${esc(p[4])}</b></span>` : ""}
     </div>
+    ${subsBlock(p)}
     ${fichaBtn(p)}
   </div>`;
 
@@ -838,9 +902,23 @@ function exBadge(q) {
   const l = stockDe(q), m = miDe(l), t = totalDe(l), cero = MINE ? !m : !t;
   return `<span class="pe ${cero ? "cero" : ""}">${MINE ? `Aquí ${m} · total ${t}` : t ? `Existencia ${t}` : "Sin existencia"}</span>`;
 }
+// Primero los del mismo subtema; con existencias cargadas, solo los que sí hay. El orden varía según el libro.
+function cercanos(p, pool, n) {
+  if (!subsDe(p).length) return [];
+  let c = pool.filter(q => q !== p && q[1] !== p[1] && comparteSub(p, q));
+  if (STOCK) return porExistencia(c, p, c.length, q => p[3] && q[3] === p[3] ? 1 : 0).filter(q => totalDe(stockDe(q)) > 0).slice(0, n);
+  const az = q => { let h = 7; for (const ch of String(p[1]) + q[1]) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return h; };
+  const real = p[3] && !/^(SIN AUTOR|VARIOS AUTORES)/.test(p[3]);
+  return c.map(q => [q, real && q[3] === p[3] ? 1 : 0, az(q)]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).slice(0, n).map(z => z[0]);
+}
+const completar = (a, b, n) => [...a, ...b.filter(q => !a.includes(q))].slice(0, n);
 function normalPicks(p, n) {
-  let pool = (p[6] && TEMA_N.get(p[6])) || [];
+  const pool = ((p[6] && TEMA_N.get(p[6])) || []).filter(q => compatible(p, q));
   if (!pool.length) return [];
+  const cerca = cercanos(p, pool, n);
+  return cerca.length >= n ? cerca : completar(cerca, delTema(p, pool, n * 2), n);
+}
+function delTema(p, pool, n) {
   if (STOCK) return porExistencia(pool, p, n, q => (p[3] && q[3] === p[3] ? 2 : 0) + (p[4] && q[4] === p[4] ? 1 : 0));
   let h = 0; for (const ch of String(p[0] || p[1])) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   const sc = q => (p[3] && q[3] === p[3] ? 2 : 0) + (p[4] && q[4] === p[4] ? 1 : 0);
@@ -856,10 +934,10 @@ function moreBlock(p) {
   const out = normalPicks(p, privPicks() ? 8 : 4);
   if (!out.length) return "";
   return `<div class="advice more">
-    <h3>Del mismo tema: ${esc(p[6].toLowerCase())}</h3>
+    <h3>${comparteSub(p, out[0]) ? `Parecidos: ${esc(SUBS[subsDe(p).find(i => subsDe(out[0]).includes(i))].n)}` : `Del mismo tema: ${esc(p[6].toLowerCase())}`}</h3>
     <div class="picks four">${out.map(q => `
       <button type="button" class="pick reg" data-i="${reg(q)}">
-        <span class="pp">${q[3] && q[3] === p[3] ? "Mismo autor" : q[4] && q[4] === p[4] ? "Misma editorial" : "Recomendado"}</span>
+        <span class="pp">${q[3] && q[3] === p[3] ? "Mismo autor" : comparteSub(p, q) ? "Mismo subtema" : q[4] && q[4] === p[4] ? "Misma editorial" : "Recomendado"}</span>
         <span class="pt">${esc(q[2])}</span>
         <span class="pr">${enPromo(q) ? `<b>${fmt(promoPrecio(q))}</b><s>${fmt(q[5])}</s><span class="pc">−${PROMO.porcentaje}%</span>` : `<b>${fmt(q[5])}</b>`}</span>
         ${exBadge(q)}
@@ -872,7 +950,10 @@ function picksFor(p) {
   let from = pool.length ? "tema" : "";
   if (!pool.length) { pool = BZ.filter(b => b[4] && b[4] === p[4]); from = pool.length ? "editorial" : ""; }
   if (!pool.length) pool = BZ;
-  if (STOCK) return { out: porExistencia(pool, p, privPicks() ? 6 : 3), from };   // primero lo que tiene existencia
+  const comp = pool.filter(q => compatible(p, q)); if (comp.length) pool = comp;
+  const n = privPicks() ? 6 : 3, cerca = cercanos(p, pool, n);
+  if (cerca.length >= n) return { out: cerca, from };
+  if (STOCK) return { out: completar(cerca, porExistencia(pool, p, n * 2), n), from };   // primero lo que tiene existencia
   // Selección variada pero estable para cada producto
   let h = 0; for (const ch of String(p[0] || p[1])) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   const out = [];
@@ -880,7 +961,7 @@ function picksFor(p) {
     const b = pool[(h + k * 7919) % pool.length];
     if (b[0] !== p[0] && !out.includes(b)) out.push(b);
   }
-  return { out, from };
+  return { out: completar(cerca, out, 3), from };
 }
 
 function showItem(p, repintar) {
@@ -965,16 +1046,16 @@ function showMiss(q, kind) {
 }
 
 const MAX = 60;
-function showList(ps, q) {
+function showList(ps, q, de) {   // de: libro desde el que se tocó un subtema
   CUR = null;
   const nb = ps.filter(isBz).length;
   result.innerHTML = `
-    <div class="list-top"><b>${ps.length.toLocaleString("es-GT")} ${ps.length === 1 ? "resultado" : "resultados"} para “${esc(q)}”</b>
-      <span>${nb ? `${nb.toLocaleString("es-GT")} en bazar, primero en la lista` : "Ninguno en bazar"}${ps.length > MAX ? ` · mostrando ${MAX}, agrega palabras para afinar` : ""}</span></div>
+    <div class="list-top">${de ? `<button type="button" class="volver" data-i="${reg(de)}">← Volver al libro</button>` : ""}<b>${ps.length.toLocaleString("es-GT")} ${ps.length === 1 ? "resultado" : "resultados"} para “${esc(q)}”</b>
+      <span>${nb ? `${nb.toLocaleString("es-GT")} en bazar${STOCK ? "" : ", primero en la lista"}` : "Ninguno en bazar"}${ps.length > MAX ? ` · mostrando ${MAX}${de ? "" : ", agrega palabras para afinar"}` : ""}</span></div>
     <ol class="matches">${ps.slice(0, MAX).map(p => { const s = isBz(p); return `
       <li tabindex="0" data-i="${reg(p)}" class="${s ? "sale" : ""}">
         <span class="mt">${highlight(p[2], q)}</span>
-        <span class="ms">${highlight([p[3], p[4]].filter(Boolean).join(" · "), q)}${p[0] ? ` · <span class="mono">${esc(p[0])}</span>` : ""}${p[1] ? ` · PLU <span class="mono">${esc(p[1])}</span>` : ""}${extraDe(p) && extraDe(p).t ? ` · <span class="tn">Tomo ${esc(extraDe(p).t)}</span>` : ""}</span>
+        <span class="ms">${highlight([p[3], p[4]].filter(Boolean).join(" · "), q)}${p[0] ? ` · <span class="mono">${esc(p[0])}</span>` : ""}${p[1] ? ` · PLU <span class="mono">${esc(p[1])}</span>` : ""}${extraDe(p) && extraDe(p).t ? ` · <span class="tn">Tomo ${esc(extraDe(p).t)}</span>` : ""}${idiomaDe(p) ? ` · <span class="tn">${IDIOMA_TXT[idiomaDe(p)] || "Otro idioma"}</span>` : ""}</span>
         <span class="mp">${s ? `<em>−${p[8]}% bazar</em><b>${fmt(p[7])}</b><s>${fmt(p[5])}</s>` : enPromo(p) ? `<span class="pc">−${PROMO.porcentaje}% ${esc(PROMO.nombre || "Promoción")}</span><b>${fmt(promoPrecio(p))}</b><s>${fmt(p[5])}</s>` : `<b>${p[5] ? fmt(p[5]) : "—"}</b><span class="n">Precio normal</span>`}${STOCK && EX_ON ? `<span class="ex">${exTxt(p)}</span>` : ""}</span>
       </li>`; }).join("")}</ol>`;
 }
